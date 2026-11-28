@@ -314,7 +314,7 @@ class OnBoardingServiceImplTest {
  
         given(myRoomMateService.isExistRoomMate(member)).willReturn(false);
         MemberPrivacy privacy = mock(MemberPrivacy.class);
-        given(memberPrivacyService.findByMemberId(member.getId())).willReturn(List.of(privacy));
+        given(memberPrivacyService.findByMemberId(memberId)).willReturn(List.of(privacy));
  
         ProfileVisibilityDto.Response response = onBoardingService.changeProfileStatus(request, memberId);
  

@@ -4,6 +4,7 @@ import org.example.knockin.meta.service.impl.RegionServiceImpl;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -37,8 +38,6 @@ import org.example.knockin.board.config.RoommateBoardPolicy;
 import org.example.knockin.life.service.impl.MemberLifePatternService;
 import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
 import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.entity.MemberRole;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.meta.entity.Search;
 import org.example.knockin.meta.event.SearchHistoryEventListener;
@@ -47,7 +46,6 @@ import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
 import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
 import org.example.knockin.meta.service.impl.SearchServiceImpl;
 import org.example.knockin.util.service.RoommateScoreService;
-import org.example.knockin.verification.entity.LoginProviderType;
 import org.example.knockin.verification.repository.AuthenticationRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -78,10 +76,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 @DisplayName("검색 이력 이벤트의 트랜잭션 및 비동기 처리")
 class SearchHistoryEventIntegrationTest {
 
+    private static final Long MEMBER_ID = 42L;
+
     @Autowired private RoommateBoardService boardService;
     @Autowired private RoommateBoardRepository boardRepository;
     @Autowired private SearchRepository searchRepository;
-    @Autowired private MemberRepository memberRepository;
     @Autowired private ApplicationEventPublisher eventPublisher;
     @Autowired private EntityManager entityManager;
     @Autowired private EntityManagerFactory entityManagerFactory;
@@ -89,30 +88,18 @@ class SearchHistoryEventIntegrationTest {
     @Autowired private ControlledExecutor executor;
 
     private final List<WriteObservation> writes = new CopyOnWriteArrayList<>();
-    private Long memberId;
 
     @BeforeEach
     void setUp() throws Exception {
         executor.awaitIdle();
         executor.resetSubmittedCount();
-        reset(boardRepository, searchRepository, memberRepository);
+        reset(boardRepository, searchRepository);
         writes.clear();
 
-        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            entityManager.createQuery("delete from Search").executeUpdate();
-            entityManager.createQuery("delete from Member").executeUpdate();
-            Member member = Member.builder()
-                    .providerType(LoginProviderType.KAKAO)
-                    .providerId("search-history-integration")
-                    .role(MemberRole.USER)
-                    .build();
-            entityManager.persist(member);
-            memberId = member.getId();
-        });
+        new TransactionTemplate(transactionManager).executeWithoutResult(status ->
+                entityManager.createQuery("delete from Search").executeUpdate());
 
         // The repository adapters keep the context small while writes use real JPA and H2.
-        when(memberRepository.getReferenceById(anyLong())).thenAnswer(invocation ->
-                entityManager.getReference(Member.class, invocation.getArgument(0, Long.class)));
         when(searchRepository.save(any(Search.class))).thenAnswer(invocation -> {
             writes.add(new WriteObservation(
                     Thread.currentThread(),
@@ -139,7 +126,7 @@ class SearchHistoryEventIntegrationTest {
         AtomicReference<EntityManager> queryEntityManager = new AtomicReference<>();
         BoardListDto.Request request = request("  원룸  ");
         PageRequest pageable = PageRequest.of(0, 20);
-        when(boardRepository.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(memberId)))
+        when(boardRepository.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(MEMBER_ID)))
                 .thenAnswer(invocation -> {
                     assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
                     assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isTrue();
@@ -151,7 +138,7 @@ class SearchHistoryEventIntegrationTest {
                 });
         executor.pause();
 
-        var result = boardService.getBoardList(request, pageable, memberId);
+        var result = boardService.getBoardList(request, pageable, MEMBER_ID);
 
         assertThat(result.isEmpty()).isTrue();
         executor.awaitTaskStarted();
@@ -167,16 +154,18 @@ class SearchHistoryEventIntegrationTest {
         assertThat(write.readOnly()).isFalse();
         assertThat(queryEntityManager.get()).isNotNull();
         assertThat(write.entityManager()).isNotNull().isNotSameAs(queryEntityManager.get());
-        assertThat(savedKeywords()).containsExactly("원룸");
+        assertThat(savedSearches())
+                .extracting(Search::getMemberId, Search::getKeyword)
+                .containsExactly(tuple(MEMBER_ID, "원룸"));
     }
 
     @Test
     @DisplayName("목록 조회가 롤백되면 검색 이력 이벤트는 실행하지 않는다")
     void doesNotSaveWhenQueryRollsBack() throws Exception {
-        when(boardRepository.search(any(BoardListDto.Request.class), any(), any(LocalDateTime.class), eq(memberId)))
+        when(boardRepository.search(any(BoardListDto.Request.class), any(), any(LocalDateTime.class), eq(MEMBER_ID)))
                 .thenThrow(new IllegalStateException("board query failed"));
 
-        assertThatThrownBy(() -> boardService.getBoardList(request("원룸"), PageRequest.of(0, 20), memberId))
+        assertThatThrownBy(() -> boardService.getBoardList(request("원룸"), PageRequest.of(0, 20), MEMBER_ID))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("board query failed");
         executor.awaitIdle();
@@ -189,7 +178,7 @@ class SearchHistoryEventIntegrationTest {
     @Test
     @DisplayName("트랜잭션 없이 발행한 검색 이력 이벤트는 실행하지 않는다")
     void doesNotSaveWhenPublishedOutsideTransaction() throws Exception {
-        eventPublisher.publishEvent(new BoardKeywordSearchedEvent(memberId, "원룸"));
+        eventPublisher.publishEvent(new BoardKeywordSearchedEvent(MEMBER_ID, "원룸"));
         executor.awaitIdle();
 
         assertThat(executor.submittedCount()).isZero();
@@ -198,11 +187,11 @@ class SearchHistoryEventIntegrationTest {
     }
 
     @Test
-    @DisplayName("이력 저장의 외래 키 오류는 목록 응답에 영향을 주지 않고 후속 이벤트도 처리한다")
+    @DisplayName("검색어 길이 제한으로 저장이 실패해도 목록 응답과 후속 이벤트 처리는 성공한다")
     void failedHistoryWriteDoesNotFailQueryOrSubsequentEvents() throws Exception {
         executor.pause();
 
-        var result = boardService.getBoardList(request("삭제된 회원의 검색"), PageRequest.of(0, 20), Long.MAX_VALUE);
+        var result = boardService.getBoardList(request("a".repeat(101)), PageRequest.of(0, 20), MEMBER_ID);
 
         assertThat(result.isEmpty()).isTrue();
         executor.awaitTaskStarted();
@@ -211,11 +200,11 @@ class SearchHistoryEventIntegrationTest {
         assertThat(writes).hasSize(1);
         assertThat(searchCount()).isZero();
 
-        boardService.getBoardList(request("정상 검색"), PageRequest.of(0, 20), memberId);
+        boardService.getBoardList(request("정상 검색"), PageRequest.of(0, 20), MEMBER_ID);
         executor.awaitIdle();
 
         assertThat(writes).hasSize(2);
-        assertThat(savedKeywords()).containsExactly("정상 검색");
+        assertThat(savedSearches()).extracting(Search::getKeyword).containsExactly("정상 검색");
     }
 
     private BoardListDto.Request request(String keyword) {
@@ -231,11 +220,11 @@ class SearchHistoryEventIntegrationTest {
                 entityManager.createQuery("select count(s) from Search s", Long.class).getSingleResult());
     }
 
-    private List<String> savedKeywords() {
+    private List<Search> savedSearches() {
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.setReadOnly(true);
         return transaction.execute(status ->
-                entityManager.createQuery("select s.keyword from Search s order by s.id", String.class).getResultList());
+                entityManager.createQuery("select s from Search s order by s.id", Search.class).getResultList());
     }
 
     private record WriteObservation(Thread thread, boolean transactionActive, boolean readOnly, EntityManager entityManager) {
@@ -261,7 +250,7 @@ class SearchHistoryEventIntegrationTest {
             LocalContainerEntityManagerFactoryBean factory = new LocalContainerEntityManagerFactoryBean();
             factory.setDataSource(dataSource);
             factory.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
-            factory.setManagedTypes(PersistenceManagedTypes.of(Member.class.getName(), Search.class.getName()));
+            factory.setManagedTypes(PersistenceManagedTypes.of(Search.class.getName()));
             factory.setJpaPropertyMap(Map.of("hibernate.hbm2ddl.auto", "create-drop"));
             return factory;
         }
@@ -279,11 +268,6 @@ class SearchHistoryEventIntegrationTest {
         @Bean
         SearchRepository searchRepository() {
             return mock(SearchRepository.class);
-        }
-
-        @Bean
-        MemberRepository memberRepository() {
-            return mock(MemberRepository.class);
         }
 
         @Bean

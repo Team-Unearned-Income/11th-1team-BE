@@ -85,7 +85,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -547,9 +546,6 @@ class BackOfficeServiceImplTest {
         // given
         Long memberId = 1L;
         BoNoticeDto.Request request = new BoNoticeDto.Request("공지 제목", "공지 내용");
-        Member member = mock(Member.class);
-
-        given(memberService.findById(memberId)).willReturn(Optional.of(member));
 
         // when
         BoNoticeDto.Response response = backOfficeService.saveNotice(request, memberId);
@@ -557,22 +553,12 @@ class BackOfficeServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(notificationService).saveNotification(any(Notification.class));
-    }
-
-    @Test
-    @DisplayName("공지사항 등록 시 회원을 찾을 수 없으면 BusinessException 발생")
-    void saveNoticeMemberNotFoundTest() {
-        // given
-        Long memberId = 1L;
-        BoNoticeDto.Request request = new BoNoticeDto.Request("공지 제목", "공지 내용");
-
-        given(memberService.findById(memberId)).willReturn(Optional.empty());
-
-        // when & then
-        assertThatThrownBy(() -> backOfficeService.saveNotice(request, memberId))
-                .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.MEMBER_NOT_FOUND);
+        ArgumentCaptor<Notification> noticeCaptor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationService).saveNotification(noticeCaptor.capture());
+        Notification notice = noticeCaptor.getValue();
+        assertThat(notice.getMemberId()).isEqualTo(memberId);
+        assertThat(notice.getTitle()).isEqualTo(request.getTitle());
+        assertThat(notice.getContents()).isEqualTo(request.getContents());
     }
 
     @Test
@@ -625,14 +611,13 @@ class BackOfficeServiceImplTest {
         Long id = 1L;
         Long memberId = 2L;
         BoNoticeDto.Request request = new BoNoticeDto.Request("수정 제목", "수정 내용");
-        Member member = mock(Member.class);
-        Notification notification = spy(Notification.builder()
+        Notification notification = Notification.builder()
                 .id(id)
+                .memberId(1L)
                 .title("기존 제목")
                 .contents("기존 내용")
-                .build());
+                .build();
 
-        given(memberService.findById(memberId)).willReturn(Optional.of(member));
         given(notificationService.findNotificationById(id)).willReturn(notification);
 
         // when
@@ -641,23 +626,9 @@ class BackOfficeServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(notification).modifyNotification(request, member.getId());
-    }
-
-    @Test
-    @DisplayName("공지사항 수정 시 회원을 찾을 수 없으면 BusinessException 발생")
-    void modifyNoticeMemberNotFoundTest() {
-        // given
-        Long id = 1L;
-        Long memberId = 2L;
-        BoNoticeDto.Request request = new BoNoticeDto.Request("수정 제목", "수정 내용");
-
-        given(memberService.findById(memberId)).willReturn(Optional.empty());
-
-        // when & then
-        assertThatThrownBy(() -> backOfficeService.modifyNotice(request, id, memberId))
-                .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.MEMBER_NOT_FOUND);
+        assertThat(notification.getMemberId()).isEqualTo(memberId);
+        assertThat(notification.getTitle()).isEqualTo(request.getTitle());
+        assertThat(notification.getContents()).isEqualTo(request.getContents());
     }
 
     @Test
@@ -666,13 +637,12 @@ class BackOfficeServiceImplTest {
         // given
         Long id = 1L;
         Long memberId = 2L;
-        Member member = mock(Member.class);
-        Notification notification = spy(Notification.builder()
+        Notification notification = Notification.builder()
                 .id(id)
+                .memberId(1L)
                 .isDeleted(false)
-                .build());
+                .build();
 
-        given(memberService.findById(memberId)).willReturn(Optional.of(member));
         given(notificationService.findNotificationById(id)).willReturn(notification);
 
         // when
@@ -681,22 +651,8 @@ class BackOfficeServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(notification).deleteNotification(member.getId());
-    }
-
-    @Test
-    @DisplayName("공지사항 삭제 시 회원을 찾을 수 없으면 BusinessException 발생")
-    void deleteNoticeMemberNotFoundTest() {
-        // given
-        Long id = 1L;
-        Long memberId = 2L;
-
-        given(memberService.findById(memberId)).willReturn(Optional.empty());
-
-        // when & then
-        assertThatThrownBy(() -> backOfficeService.deleteNotice(id, memberId))
-                .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.MEMBER_NOT_FOUND);
+        assertThat(notification.getMemberId()).isEqualTo(memberId);
+        assertThat(notification.getIsDeleted()).isTrue();
     }
 
     @Test

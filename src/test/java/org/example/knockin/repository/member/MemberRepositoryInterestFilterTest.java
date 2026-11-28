@@ -166,7 +166,7 @@ class MemberRepositoryInterestFilterTest {
     ) {
         Member member = persistMember(providerId, memberState);
         entityManager.persist(MemberPrivacy.builder()
-                .memberId(member)
+                .member(member)
                 .type(MemberPrivacyType.PUBLIC)
                 .build());
         entityManager.persist(BasicInformation.builder()
