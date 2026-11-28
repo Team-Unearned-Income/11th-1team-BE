@@ -63,7 +63,7 @@ class SearchServiceImplTest {
         ArgumentCaptor<Search> searchCaptor = ArgumentCaptor.forClass(Search.class);
         verify(searchRepository).save(searchCaptor.capture());
         assertThat(searchCaptor.getValue()).isSameAs(result);
-        assertThat(result.getMember()).isSameAs(member);
+        assertThat(result.getMemberId()).isSameAs(member);
         assertThat(result.getKeyword()).isEqualTo("원룸");
     }
 }

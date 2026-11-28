@@ -265,8 +265,7 @@ public class BackOfficeServiceImpl {
 
     @Transactional
     public BoNoticeDto.Response saveNotice(BoNoticeDto.Request request, Long memberId) {
-        Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
-        notificationService.saveNotification(Notification.builder().member(member).title(request.getTitle()).contents(request.getContents()).build());
+        notificationService.saveNotification(Notification.builder().memberId(memberId).title(request.getTitle()).contents(request.getContents()).build());
         return BoNoticeDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 
@@ -280,17 +279,15 @@ public class BackOfficeServiceImpl {
 
     @Transactional
     public BoNoticeDto.Response modifyNotice(BoNoticeDto.Request request, Long id, Long memberId) {
-        Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
         Notification notification = notificationService.findNotificationById(id);
-        notification.modifyNotification(request, member);
+        notification.modifyNotification(request, memberId);
         return BoNoticeDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 
     @Transactional
     public BoNoticeDto.Response deleteNotice(Long id, Long memberId) {
-        Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
         Notification notification = notificationService.findNotificationById(id);
-        notification.deleteNotification(member);
+        notification.deleteNotification(memberId);
         return BoNoticeDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 

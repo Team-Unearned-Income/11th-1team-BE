@@ -641,7 +641,7 @@ class BackOfficeServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(notification).modifyNotification(request, member);
+        verify(notification).modifyNotification(request, member.getId());
     }
 
     @Test
@@ -681,7 +681,7 @@ class BackOfficeServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(notification).deleteNotification(member);
+        verify(notification).deleteNotification(member.getId());
     }
 
     @Test

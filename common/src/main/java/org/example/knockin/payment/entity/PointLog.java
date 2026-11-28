@@ -1,12 +1,9 @@
 package org.example.knockin.payment.entity;
 
-
 import jakarta.persistence.*;
 import lombok.*;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.global.entity.CreatedAtEntity;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
+
 @Getter
 @Entity
 @Builder
@@ -26,7 +23,6 @@ public class PointLog extends CreatedAtEntity {
     @Enumerated(EnumType.STRING)
     private VarianceType variance;
 
-    @ManyToOne
-    @JoinColumn(name = "member_id", nullable = false)
-    @OnDelete(action = OnDeleteAction.CASCADE) private Member member;
+    @Column(name = "member_id", nullable = false)
+    private Long memberId;
 }

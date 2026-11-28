@@ -132,7 +132,7 @@ class FaqServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(faq).modifyFaq(request, member);
+        verify(faq).modifyFaq(request, member.getId());
     }
 
     @Test
@@ -172,7 +172,7 @@ class FaqServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(faq).deleteFaq(member);
+        verify(faq).deleteFaq(member.getId());
     }
 
     @Test

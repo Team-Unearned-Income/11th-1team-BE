@@ -510,7 +510,7 @@ class MemberDeleteBatchIntegrationTest {
                     .type(AlarmType.DEFAULT).expiredAt(LocalDateTime.now().plusDays(1)).build();
             AlarmSetting setting = AlarmSetting.builder().memberId(memberId)
                     .alarmSettingType(AlarmSettingType.NOTIFICATION).build();
-            Notification notice = Notification.builder().member(entityManager.find(Member.class, survivorId))
+            Notification notice = Notification.builder().memberId(entityManager.find(Member.class, survivorId))
                     .title("batch notice").contents("notice").build();
             entityManager.persist(ownAlarm);
             entityManager.persist(setting);

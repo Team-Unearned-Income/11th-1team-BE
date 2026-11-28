@@ -537,14 +537,14 @@ public class SeedDataConfig implements CommandLineRunner {
         Faq faq1 = Faq.builder()
                 .title("룸메이트 매칭 서비스 이용 방법")
                 .contents("룸메이트 게시글을 작성하고 원하는 조건의 룸메이트와 채팅을 신청해보세요.")
-                .member(adminMember)
+                .memberId(adminMember.getId())
                 .sort(1)
                 .isDeleted(false)
                 .build();
         Faq faq2 = Faq.builder()
                 .title("신원 인증은 어떻게 하나요?")
                 .contents("학생증 또는 재직증명서를 첨부하여 인증 신청 시 관리자 확인 후 인증이 완료됩니다.")
-                .member(adminMember)
+                .memberId(adminMember.getId())
                 .sort(2)
                 .isDeleted(false)
                 .build();
@@ -654,11 +654,11 @@ public class SeedDataConfig implements CommandLineRunner {
         roomSeekerProfileRegionRepository.save(RoomSeekerProfileRegion.builder().roomSeekerProfile(seekerProfile).regionId(seoul.getId()).build());
 
         // 11. 인기 검색어 덤프 (Search)
-        Search search1 = Search.builder().member(user1).keyword("강남역").build();
-        Search search2 = Search.builder().member(user1).keyword("원룸").build();
-        Search search3 = Search.builder().member(user2).keyword("강남역").build();
-        Search search4 = Search.builder().member(user2).keyword("판교").build();
-        Search search5 = Search.builder().member(user2).keyword("역삼동").build();
+        Search search2 = Search.builder().memberId(user1.getId()).keyword("원룸").build();
+        Search search3 = Search.builder().memberId(user2.getId()).keyword("강남역").build();
+        Search search4 = Search.builder().memberId(user2.getId()).keyword("판교").build();
+        Search search1 = Search.builder().memberId(user1.getId()).keyword("강남역").build();
+        Search search5 = Search.builder().memberId(user2.getId()).keyword("역삼동").build();
         searchRepository.saveAll(List.of(search1, search2, search3, search4, search5));
 
         // 12. 룸메이트 게시글, 옵션 및 첨부파일 (RoommateBoard, Option, File, Interest, Declaration)
@@ -878,7 +878,7 @@ public class SeedDataConfig implements CommandLineRunner {
         alarmRepository.save(alarm1);
 
         Notification notice1 = Notification.builder()
-                .member(adminMember)
+                .memberId(adminMember.getId())
                 .title("서비스 정기 점검 안내")
                 .contents("안정적인 서비스 환경 조성을 위한 시스템 정기 점검이 수행됩니다.")
                 .isDeleted(false)
@@ -892,7 +892,7 @@ public class SeedDataConfig implements CommandLineRunner {
 
         // 20. 결제, 포인트 및 포인트 거래이력 (Payment, Point, PointLog)
         Payment payment = Payment.builder()
-                .member(user1)
+                .memberId(user1.getId())
                 .paymentKey("payment_key_sample_123")
                 .amount(10000L)
                 .type(PaymentType.CARD)
@@ -901,13 +901,13 @@ public class SeedDataConfig implements CommandLineRunner {
         paymentRepository.save(payment);
 
         Point point = Point.builder()
-                .member(user1)
+                .memberId(user1.getId())
                 .points(1000L)
                 .build();
         pointRepository.save(point);
 
         PointLog pointLog = PointLog.builder()
-                .member(user1)
+                .memberId(user1.getId())
                 .points(1000L)
                 .reason("신규 가입 리워드 포인트 지급")
                 .variance(VarianceType.INCREASE)
@@ -1027,7 +1027,7 @@ public class SeedDataConfig implements CommandLineRunner {
             boardOptions.add(RoommateBoardOption.builder().roommateBoard(board).roomExtraOptionId(secondOption.getId()).build());
             boardFiles.add(RoommateBoardFile.builder().roommateBoard(board).fileId(boardFile.getId()).isThumbnail(true).build());
             boardInterests.add(RoommateBoardInterest.builder().memberId(supportMember.getId()).roommateBoard(board).isDeleted(false).build());
-            searches.add(Search.builder().member(member).keyword("부하테스트 " + (i + 1)).build());
+            searches.add(Search.builder().memberId(member.getId()).keyword("부하테스트 " + (i + 1)).build());
 
             Inquiry inquiry = Inquiry.builder()
                     .memberId(member.getId())
@@ -1047,15 +1047,15 @@ public class SeedDataConfig implements CommandLineRunner {
 
 
             payments.add(Payment.builder()
-                    .member(member)
+                    .memberId(member.getId())
                     .paymentKey("load_test_payment_" + (i + 1))
                     .amount(10000L + i)
                     .type(PaymentType.CARD)
                     .status(PaymentStatus.PENDING)
                     .build());
-            points.add(Point.builder().member(member).points(1000L + i).build());
+            points.add(Point.builder().memberId(member.getId()).points(1000L + i).build());
             pointLogs.add(PointLog.builder()
-                    .member(member)
+                    .memberId(member.getId())
                     .points(1000L + i)
                     .reason("부하 테스트 포인트 " + (i + 1))
                     .variance(VarianceType.INCREASE)
@@ -1234,7 +1234,7 @@ public class SeedDataConfig implements CommandLineRunner {
             faqs.add(Faq.builder()
                     .title("부하 테스트 FAQ " + (i + 1))
                     .contents("nGrinder FAQ 조회 테스트 데이터입니다. " + (i + 1))
-                    .member(adminMember).sort(i + 1).isDeleted(false).build());
+                    .memberId(adminMember.getId()).sort(i + 1).isDeleted(false).build());
 
             Authentication authentication = Authentication.builder()
                     .memberId(member.getId()).type(AuthenticationType.STUDENT)
@@ -1309,7 +1309,7 @@ public class SeedDataConfig implements CommandLineRunner {
                     .contents("nGrinder 알림 조회 테스트 데이터입니다.")
                     .expiredAt(LocalDateTime.now().plusDays(30)).isRead(false).build();
             alarms.add(alarm);
-            Notification notification = Notification.builder().member(adminMember)
+            Notification notification = Notification.builder().memberId(adminMember.getId())
                     .title("부하 테스트 공지 " + (i + 1)).contents("nGrinder 공지 조회 테스트 데이터입니다.")
                     .isDeleted(false).build();
             notifications.add(notification);

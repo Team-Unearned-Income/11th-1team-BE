@@ -8,6 +8,7 @@ import org.example.knockin.global.entity.BaseEntity;
 import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
+
 @Getter
 @Entity
 @Builder
@@ -24,9 +25,8 @@ public class Faq extends BaseEntity {
     @Column(nullable = false, length = 500)
     private String contents;
 
-    @ManyToOne
-    @JoinColumn(name = "member_id", nullable = false)
-    @OnDelete(action = OnDeleteAction.CASCADE) private Member member;
+    @Column(name = "member_id", nullable = false)
+    private Long memberId;
 
     @Builder.Default
     @ColumnDefault(value = "false")
@@ -35,15 +35,15 @@ public class Faq extends BaseEntity {
     @Column(name = "sort", nullable = false)
     private Integer sort;
 
-    public void modifyFaq(FaqModifyDto.Request request, Member member) {
+    public void modifyFaq(FaqModifyDto.Request request, Long memberId) {
         this.title = request.getTitle();
         this.contents = request.getContents();
         this.sort = request.getSort();
-        this.member = member;
+        this.memberId = memberId;
     }
 
-    public void deleteFaq(Member member) {
+    public void deleteFaq(Long memberId) {
         this.isDeleted = true;
-        this.member = member;
+        this.memberId = memberId;
     }
 }
