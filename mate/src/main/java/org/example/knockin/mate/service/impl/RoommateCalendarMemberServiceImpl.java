@@ -2,7 +2,6 @@ package org.example.knockin.mate.service.impl;
 
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.mate.entity.RoommateCalendar;
 import org.example.knockin.mate.entity.RoommateCalendarMember;
 import org.example.knockin.mate.entity.RoommateCalendarMemberId;
@@ -16,9 +15,9 @@ public class RoommateCalendarMemberServiceImpl {
 
     private final RoommateCalendarMemberRepository roommateCalendarMemberRepository;
 
-    public List<RoommateCalendarMember> saveAll(RoommateCalendar calendar, List<Member> members) {
-        List<RoommateCalendarMember> calendarMembers = members.stream()
-                .map(member -> RoommateCalendarMember.of(calendar, member))
+    public List<RoommateCalendarMember> saveAll(RoommateCalendar calendar, List<Long> memberIds) {
+        List<RoommateCalendarMember> calendarMembers = memberIds.stream()
+                .map(memberId -> RoommateCalendarMember.of(calendar, memberId))
                 .toList();
         return roommateCalendarMemberRepository.saveAll(calendarMembers);
     }

@@ -812,14 +812,14 @@ public class SeedDataConfig implements CommandLineRunner {
 
         // 17. 룸메이트 하우스 룰 (RoommateHouseRule)
         RoommateHouseRule rule1 = RoommateHouseRule.builder()
-                .member(user1)
+                .memberId(user1.getId())
                 .myRoommate(myRoommate)
                 .title("청소 규칙")
                 .contents("화장실 청소는 매주 토요일 교대로 진행합니다.")
                 .isDeleted(false)
                 .build();
         RoommateHouseRule rule2 = RoommateHouseRule.builder()
-                .member(user1)
+                .memberId(user1.getId())
                 .myRoommate(myRoommate)
                 .title("소음 지정")
                 .contents("밤 11시 이후 이어폰 착용 필수!")
@@ -835,7 +835,7 @@ public class SeedDataConfig implements CommandLineRunner {
 
         RoommateCalendar calendar = RoommateCalendar.builder()
                 .myRoommate(myRoommate)
-                .member(user1)
+                .memberId(user1.getId())
                 .roommateCalendarCategory(calCat)
                 .title("거실 및 주방 청소")
                 .contents("주말 맞이 대청소")
@@ -845,8 +845,8 @@ public class SeedDataConfig implements CommandLineRunner {
                 .build();
         roommateCalendarRepository.save(calendar);
 
-        RoommateCalendarMember calMem1 = RoommateCalendarMember.of(calendar, user1);
-        RoommateCalendarMember calMem2 = RoommateCalendarMember.of(calendar, user2);
+        RoommateCalendarMember calMem1 = RoommateCalendarMember.of(calendar, user1.getId());
+        RoommateCalendarMember calMem2 = RoommateCalendarMember.of(calendar, user2.getId());
         roommateCalendarMemberRepository.saveAll(List.of(calMem1, calMem2));
 
         RepeatRoommateCalendar repeatCal = repeatRoommateCalendarRepository.save(RepeatRoommateCalendar.builder()
@@ -1283,20 +1283,20 @@ public class SeedDataConfig implements CommandLineRunner {
             MyRoommate roommate = MyRoommate.builder().roommateMatchingRequired(matching).isDeleted(false).build();
             roommates.add(roommate);
 
-            houseRules.add(RoommateHouseRule.builder().member(member).myRoommate(roommate)
+            houseRules.add(RoommateHouseRule.builder().memberId(member.getId()).myRoommate(roommate)
                     .title("부하 테스트 생활 규칙 " + (i + 1)).contents("공용 공간을 깨끗하게 사용합니다.")
                     .isDeleted(false).build());
 
             RoommateCalendarCategory category = RoommateCalendarCategory.builder().name("부하 테스트 일정 " + (i + 1)).build();
             calendarCategories.add(category);
-            RoommateCalendar calendar = RoommateCalendar.builder().myRoommate(roommate).member(member)
+            RoommateCalendar calendar = RoommateCalendar.builder().myRoommate(roommate).memberId(member.getId())
                     .roommateCalendarCategory(category).title("부하 테스트 일정 " + (i + 1))
                     .contents("nGrinder 일정 조회 테스트 데이터입니다.")
                     .startDate(LocalDateTime.now()).endDate(LocalDateTime.now().plusHours(1))
                     .isDeleted(false).build();
             calendars.add(calendar);
-            calendarMembers.add(RoommateCalendarMember.of(calendar, member));
-            calendarMembers.add(RoommateCalendarMember.of(calendar, supportMember));
+            calendarMembers.add(RoommateCalendarMember.of(calendar, member.getId()));
+            calendarMembers.add(RoommateCalendarMember.of(calendar, supportMember.getId()));
             RepeatRoommateCalendar repeat = RepeatRoommateCalendar.builder().roommateCalendar(calendar)
                     .repeatType(RepeatType.WEEKLY).endDate(LocalDateTime.now().plusMonths(3)).build();
             repeatingCalendars.add(repeat);

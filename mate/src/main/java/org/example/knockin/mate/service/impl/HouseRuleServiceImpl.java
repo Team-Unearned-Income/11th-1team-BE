@@ -2,7 +2,6 @@ package org.example.knockin.mate.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.MemberErrorCode;
 import org.example.knockin.global.exception.MyRoommateErrorCode;
 import org.example.knockin.mate.dto.HouseRuleDetailDto;
 import org.example.knockin.mate.dto.HouseRuleDto;
@@ -11,8 +10,6 @@ import org.example.knockin.mate.entity.MyRoommate;
 import org.example.knockin.mate.entity.RoommateHouseRule;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.repository.RoommateHouseRuleRepository;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.repository.MemberRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,13 +22,11 @@ import java.util.Objects;
 public class HouseRuleServiceImpl {
 
     private final RoommateHouseRuleRepository roommateHouseRuleRepository;
-    private final MemberRepository memberRepository;
 
     @Transactional
     public HouseRuleDto.Response save(MyRoommate myRoommate, HouseRuleDto.Request request, Long memberId) {
-        Member member = memberRepository.findById(memberId).orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
         RoommateHouseRule roommateHouseRule = RoommateHouseRule.builder()
-                .member(member)
+                .memberId(memberId)
                 .myRoommate(myRoommate)
                 .title(request.getTitle())
                 .contents(request.getContents())

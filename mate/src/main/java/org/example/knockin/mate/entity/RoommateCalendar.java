@@ -4,7 +4,6 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.example.knockin.global.entity.BaseEntity;
 import org.example.knockin.mate.dto.CalendarDto;
-import org.example.knockin.member.entity.Member;
 import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
@@ -29,9 +28,8 @@ public class RoommateCalendar extends BaseEntity {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private MyRoommate myRoommate;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "member_id", nullable = false, comment = "작성자")
-    @OnDelete(action = OnDeleteAction.CASCADE) private Member member;
+    @Column(name = "member_id", nullable = false, comment = "작성자")
+    private Long memberId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "roommate_calendar_category_id", nullable = false)
@@ -62,7 +60,7 @@ public class RoommateCalendar extends BaseEntity {
     }
 
     public boolean isOwner(Long memberId) {
-        return Objects.equals(this.member.getId(), memberId);
+        return Objects.equals(this.memberId, memberId);
     }
 
     public void softDelete() {

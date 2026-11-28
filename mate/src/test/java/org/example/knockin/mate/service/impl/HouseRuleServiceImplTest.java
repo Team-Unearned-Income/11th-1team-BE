@@ -2,9 +2,7 @@ package org.example.knockin.mate.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import java.util.List;
@@ -18,12 +16,8 @@ import org.example.knockin.mate.entity.RoommateHouseRule;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.entity.RoommateRequiredStatus;
 import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.MemberErrorCode;
 import org.example.knockin.global.exception.MyRoommateErrorCode;
-import org.example.knockin.mate.service.impl.HouseRuleServiceImpl;
-import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.mate.repository.RoommateHouseRuleRepository;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,32 +31,18 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class HouseRuleServiceImplTest {
 
     @Mock
-    private MemberRepository memberRepository;
-
-    @Mock
     private RoommateHouseRuleRepository roommateHouseRuleRepository;
 
     @InjectMocks
     private HouseRuleServiceImpl houseRuleService;
-
-    @BeforeEach
-    void setUp() {
-        houseRuleService = new HouseRuleServiceImpl(
-                roommateHouseRuleRepository,
-                memberRepository
-        );
-    }
 
     @Test
     @DisplayName("내 룸메이트가 있으면 하우스룰을 저장하고 수정 시간을 반환한다")
     void saveWhenMyRoommateExists() {
         // Given
         Long memberId = 1L;
-        Member member = member(memberId);
         MyRoommate myRoommate = myRoommate(10L, memberId, 2L);
         HouseRuleDto.Request request = houseRuleRequest("청소 당번", "매주 일요일에 청소한다");
-
-        given(memberRepository.findById(memberId)).willReturn(Optional.of(member));
 
         // When
         HouseRuleDto.Response response = houseRuleService.save(myRoommate, request, memberId);
@@ -71,26 +51,12 @@ class HouseRuleServiceImplTest {
         ArgumentCaptor<RoommateHouseRule> captor = ArgumentCaptor.forClass(RoommateHouseRule.class);
         verify(roommateHouseRuleRepository).save(captor.capture());
         RoommateHouseRule savedRule = captor.getValue();
-        assertThat(savedRule.getMember()).isSameAs(member);
+        assertThat(savedRule.getMemberId()).isEqualTo(memberId);
         assertThat(savedRule.getMyRoommate()).isSameAs(myRoommate);
         assertThat(savedRule.getTitle()).isEqualTo("청소 당번");
         assertThat(savedRule.getContents()).isEqualTo("매주 일요일에 청소한다");
         assertThat(savedRule.getIsDeleted()).isFalse();
         assertThat(response.getUpdatedAt()).isNotNull();
-    }
-
-    @Test
-    @DisplayName("하우스룰 저장 시 회원이 없으면 회원 없음 예외를 던지고 저장하지 않는다")
-    void saveThrowsWhenMemberDoesNotExist() {
-        // Given
-        Long memberId = 1L;
-        given(memberRepository.findById(memberId)).willReturn(Optional.empty());
-
-        // When & Then
-        assertThatThrownBy(() -> houseRuleService.save(myRoommate(10L, memberId, 2L), houseRuleRequest("제목", "내용"), memberId))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        exception -> assertThat(exception.getErrorCode()).isEqualTo(MemberErrorCode.MEMBER_NOT_FOUND));
-        verify(roommateHouseRuleRepository, never()).save(any(RoommateHouseRule.class));
     }
 
     @Test
@@ -252,7 +218,7 @@ class HouseRuleServiceImplTest {
     private RoommateHouseRule houseRule(Long id, String title, String contents, MyRoommate myRoommate) {
         return RoommateHouseRule.builder()
                 .id(id)
-                .member(myRoommate.getRoommateMatchingRequired().getRequester())
+                .memberId(myRoommate.getRoommateMatchingRequired().getRequester().getId())
                 .myRoommate(myRoommate)
                 .title(title)
                 .contents(contents)

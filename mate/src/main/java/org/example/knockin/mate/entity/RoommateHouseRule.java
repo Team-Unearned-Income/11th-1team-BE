@@ -3,7 +3,6 @@ package org.example.knockin.mate.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.knockin.global.entity.CreatedAtEntity;
-import org.example.knockin.member.entity.Member;
 import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
@@ -20,9 +19,8 @@ public class RoommateHouseRule extends CreatedAtEntity {
     @Column(name = "id")
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "member_id")
-    @OnDelete(action = OnDeleteAction.CASCADE) private Member member;
+    @Column(name = "member_id")
+    private Long memberId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "my_roommate_id")

@@ -2,7 +2,6 @@ package org.example.knockin.mate.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.example.knockin.member.entity.Member;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
@@ -21,21 +20,15 @@ public class RoommateCalendarMember {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private RoommateCalendar roommateCalendar;
 
-    @MapsId("memberId")
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "member_id", nullable = false)
-    @OnDelete(action = OnDeleteAction.CASCADE) private Member member;
-
-    public static RoommateCalendarMember of(RoommateCalendar roommateCalendar, Member member) {
+    public static RoommateCalendarMember of(RoommateCalendar roommateCalendar, Long memberId) {
         RoommateCalendarMemberId id = RoommateCalendarMemberId.builder()
-                .memberId(member.getId())
+                .memberId(memberId)
                 .roommateCalendarId(roommateCalendar.getId())
                 .build();
 
         return RoommateCalendarMember.builder()
                 .id(id)
                 .roommateCalendar(roommateCalendar)
-                .member(member)
                 .build();
     }
 

@@ -27,7 +27,7 @@ public class RoommateCalendarMemberRepositoryImpl implements RoommateCalendarMem
                 .select(Projections.constructor(
                         DailyCalendarMemberRow.class,
                         roommateCalendarMember.roommateCalendar.id,
-                        roommateCalendarMember.member.id,
+                        roommateCalendarMember.id.memberId,
                         basicInformation.name
                 ))
                 .from(roommateCalendarMember)
@@ -36,10 +36,10 @@ public class RoommateCalendarMemberRepositoryImpl implements RoommateCalendarMem
                         JPAExpressions
                                 .select(basicInformation.id.max())
                                 .from(basicInformation)
-                                .where(basicInformation.member.id.eq(roommateCalendarMember.member.id))
+                                .where(basicInformation.member.id.eq(roommateCalendarMember.id.memberId))
                 ))
                 .where(roommateCalendarMember.roommateCalendar.id.in(calendarIds))
-                .orderBy(roommateCalendarMember.roommateCalendar.id.asc(), roommateCalendarMember.member.id.asc())
+                .orderBy(roommateCalendarMember.roommateCalendar.id.asc(), roommateCalendarMember.id.memberId.asc())
                 .fetch();
     }
 }
