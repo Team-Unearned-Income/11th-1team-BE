@@ -1,35 +1,33 @@
 package org.example.knockin.chat.service.impl;
 
-import org.example.knockin.alarm.service.impl.ChattingRequiredAlarmServiceImpl;
-
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.board.repository.RoommateBoardRepository;
-import org.example.knockin.global.exception.RoommateBoardErrorCode;
+import org.example.knockin.alarm.event.ChatRequestAlarmEvent;
+import org.example.knockin.board.event.BoardExistsQueryEvent;
 import org.example.knockin.chat.dto.ChatRequestDetailDto;
 import org.example.knockin.chat.dto.ChatRequestDetailDto.Response.Lifestyle;
 import org.example.knockin.chat.dto.ChatRequestDetailDto.Response.MemberInfo;
 import org.example.knockin.chat.dto.ChatRequestDto;
 import org.example.knockin.chat.dto.ChatRequestListDto;
-import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
-import org.example.knockin.member.entity.Member;
+import org.example.knockin.chat.repository.row.ChatRequestListRow;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.CommonErrorCode;
 import org.example.knockin.global.exception.MemberErrorCode;
 import org.example.knockin.global.exception.RequiredErrorCode;
 import org.example.knockin.global.util.DateUtils;
 import org.example.knockin.global.util.HasMemberId;
-import org.example.knockin.chat.repository.row.ChatRequestListRow;
+import org.example.knockin.life.event.MatchingLifestylesQueryEvent;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
+import org.example.knockin.member.event.MemberChatProfilesQueryEvent;
+import org.example.knockin.member.event.MemberExistsQueryEvent;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
-import org.example.knockin.util.service.RoommateScoreService;
-import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
-import org.example.knockin.life.service.impl.MemberLifePatternService;
-import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.util.event.SimpleRoommateScoreQueryEvent;
+import org.example.knockin.util.event.SimpleRoommateScoresQueryEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,26 +41,21 @@ public class ChatRequestServiceImpl {
             ChattingRequiredStatus.CANCELED, "%s님이 매칭 요청을 취소했어요"
     );
 
-    private final MemberRepository memberRepository;
     private final ChattingRequiredServiceImpl chattingRequiredService;
-    private final RoommateBoardRepository roommateBoardRepository;
-    private final ChattingRequiredAlarmServiceImpl chattingRequiredAlarmService;
-    private final BasicInformationServiceImpl basicInformationService;
-    private final MemberLifePatternService memberLifePatternService;
-    private final RoommateScoreService javaRoommateScoreV2Service;
+    private final ApplicationEventPublisher publisher;
 
     @Transactional(readOnly = true)
     public List<ChatRequestListDto.Response> getPendingChatRequestList(Long memberId) {
-        Member member = findMemberByIdOrThrow(memberId);
+        Long member = findMemberByIdOrThrow(memberId);
 
-        List<ChatRequestListRow> requestListRows = chattingRequiredService.findAllPendingByRequesteeId(member.getId());
+        List<ChatRequestListRow> requestListRows = chattingRequiredService.findAllPendingByRequesteeId(member);
         List<Long> requesterIds = requestListRows.stream()
                 .map(ChatRequestListRow::memberId)
                 .distinct()
                 .toList();
         Map<Long, Integer> scoresByMemberId = requesterIds.isEmpty()
                 ? Map.of()
-                : javaRoommateScoreV2Service.calculateSimpleScores(memberId, requesterIds);
+                : new SimpleRoommateScoresQueryEvent(memberId, requesterIds).publish(publisher);
 
         return requestListRows.stream()
                 .map(row -> toResponse(row, scoresByMemberId.get(row.memberId())))
@@ -90,16 +83,16 @@ public class ChatRequestServiceImpl {
         Long myId = isRequester ? chattingRequired.getRequesterId() : chattingRequired.getRequesteeId();
         Long opponentId = isRequester ? chattingRequired.getRequesteeId() : chattingRequired.getRequesterId();
 
-        List<ChattingRoomBasicInfoRow> basicInfoRows = basicInformationService.findChattingRoomBasicInfoRows(List.of(myId, opponentId));
+        List<ChattingRoomBasicInfoRow> basicInfoRows = new MemberChatProfilesQueryEvent(List.of(myId, opponentId)).publish(publisher);
         Map<Long, ChattingRoomBasicInfoRow> basicInfoRowMap = HasMemberId.toMapByMemberId(basicInfoRows);
 
-        List<MatchingLifestyleRow> lifestyleRows = memberLifePatternService.findMatchingRowByMemberIdsIn(List.of(myId, opponentId));
+        List<MatchingLifestyleRow> lifestyleRows = new MatchingLifestylesQueryEvent(List.of(myId, opponentId)).publish(publisher);
         Map<Long, List<MatchingLifestyleRow>> lifeStyleRowMap = HasMemberId.groupingByMemberId(lifestyleRows);
 
         MemberInfo meInfo = toMemberInfo(myId, basicInfoRowMap.get(myId), lifeStyleRowMap.get(myId));
         MemberInfo opponentInfo = toMemberInfo(opponentId, basicInfoRowMap.get(opponentId), lifeStyleRowMap.get(opponentId));
 
-        Integer score = javaRoommateScoreV2Service.calculateSimpleScore(myId, opponentId);
+        Integer score = new SimpleRoommateScoreQueryEvent(myId, opponentId).publish(publisher);
 
         return ChatRequestDetailDto.Response.builder()
                 .requiredId(chattingRequired.getId())
@@ -165,17 +158,15 @@ public class ChatRequestServiceImpl {
     public ChatRequestDto.Response saveChatRequest(Long requesterId, ChatRequestDto.Request request) {
         validateChatRequest(requesterId, request);
 
-        Member requester = findMemberByIdOrThrow(requesterId);
+        Long requester = findMemberByIdOrThrow(requesterId);
 
-        Member requestee = findMemberByIdOrThrow(request.getRequesteeId());
+        Long requestee = findMemberByIdOrThrow(request.getRequesteeId());
 
         validateDuplicatePendingRequest(requester, requestee);
 
-        RoommateBoard roommateBoard = request.getBoardId() == null
-                ? null
-                : roommateBoardRepository.findById(request.getBoardId())
-                        .orElseThrow(() -> new BusinessException(RoommateBoardErrorCode.ROOMMATE_BOARD_NOT_FOUND));
-        ChattingRequired chattingRequired = chattingRequiredService.savePending(requester.getId(), requestee.getId(), roommateBoard == null ? null : roommateBoard.getId());
+        Long boardId = request.getBoardId() == null ? null
+                : new BoardExistsQueryEvent(request.getBoardId()).publish(publisher);
+        ChattingRequired chattingRequired = chattingRequiredService.savePending(requester, requestee, boardId);
         sendAlarm(requestee, requester, chattingRequired);
 
         return new ChatRequestDto.Response(LocalDateTime.now());
@@ -223,19 +214,19 @@ public class ChatRequestServiceImpl {
         }
     }
 
-    private void validateDuplicatePendingRequest(Member requester, Member requestee) {
-        chattingRequiredService.findLatest(requester.getId(), requestee.getId())
+    private void validateDuplicatePendingRequest(Long requester, Long requestee) {
+        chattingRequiredService.findLatest(requester, requestee)
                 .filter(ChattingRequired::isPending)
                 .ifPresent(required -> {
                     throw new BusinessException(RequiredErrorCode.CHATTING_DUPLICATE);
                 });
     }
 
-    private void sendAlarm(Member requestee, Member requester, ChattingRequired chattingRequired) {
-        chattingRequiredAlarmService.send(requestee, requester, chattingRequired.getId(), ALARM_TEMPLATE_BY_STATUS.get(chattingRequired.getStatus()));
+    private void sendAlarm(Long requestee, Long requester, ChattingRequired chattingRequired) {
+        new ChatRequestAlarmEvent(requestee, requester, chattingRequired.getId(),
+                ALARM_TEMPLATE_BY_STATUS.get(chattingRequired.getStatus())).publish(publisher);
     }
-    private Member findMemberByIdOrThrow(Long memberId) {
-        return memberRepository.findById(memberId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+    private Long findMemberByIdOrThrow(Long memberId) {
+        return new MemberExistsQueryEvent(memberId).publish(publisher);
     }
 }

@@ -3,31 +3,21 @@ package org.example.knockin.chat.service.impl;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingScore;
 import org.example.knockin.chat.repository.ChattingScoreRepository;
-import org.example.knockin.chat.entity.ChattingRequired;
-import org.example.knockin.life.entity.MemberLifePatternLog;
-import org.example.knockin.life.entity.MemberLifePatternLogDegree;
-import org.example.knockin.life.entity.PreferenceConditionLog;
-import org.example.knockin.life.entity.PreferenceConditionLogDegree;
-import org.example.knockin.life.entity.PreferenceConditionWeightLog;
-import org.example.knockin.life.entity.PreferenceConditionWeightLogDegree;
-import org.example.knockin.life.repository.MemberLifePatternLogRepository;
-import org.example.knockin.life.repository.PreferenceConditionLogRepository;
-import org.example.knockin.life.repository.PreferenceConditionWeightLogRepository;
-import org.example.knockin.util.service.RoommateScoreService;
-import org.springframework.transaction.annotation.Transactional;
+import org.example.knockin.life.event.LatestLifeLogDegreesQueryEvent;
+import org.example.knockin.util.event.RoommateScoreQueryEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
 public class ChattingScoreServiceImpl {
 
     private final ChattingScoreRepository chattingScoreRepository;
-    private final RoommateScoreService javaRoommateScoreV2Service;
-    private final MemberLifePatternLogRepository memberLifePatternLogRepository;
-    private final PreferenceConditionLogRepository preferenceConditionLogRepository;
-    private final PreferenceConditionWeightLogRepository preferenceConditionWeightLogRepository;
+    private final ApplicationEventPublisher publisher;
 
     @Transactional
     public List<ChattingScore> createAndSaveScores(ChattingRequired chattingRequired) {
@@ -41,18 +31,12 @@ public class ChattingScoreServiceImpl {
     }
 
     private ChattingScore createChattingScore(Long requesterId, Long requesteeId, ChattingRequired chattingRequired) {
-        int score = javaRoommateScoreV2Service.calculateScore(requesterId, requesteeId).getTotalScore();
-        List<MemberLifePatternLog> memberLifePatternLogList = memberLifePatternLogRepository.findLatestLogsWithFetchByMemberId(requesterId);
-        MemberLifePatternLogDegree memberLifePatternLogDegree = memberLifePatternLogList.isEmpty() ? null : memberLifePatternLogList.getFirst().getMemberLifePatternLogDegree();
-        List<PreferenceConditionLog> preferenceConditionLogList = preferenceConditionLogRepository.findLatestLogsWithFetchByMemberId(requesterId);
-        PreferenceConditionLogDegree preferenceConditionLogDegree = preferenceConditionLogList.isEmpty() ? null : preferenceConditionLogList.getFirst().getPreferenceConditionLogDegree();
-        List<PreferenceConditionWeightLog> preferenceConditionWeightLogList = preferenceConditionWeightLogRepository.findLatestLogsWithFetchByMemberId(requesterId);
-        PreferenceConditionWeightLogDegree preferenceConditionWeightLogDegree = preferenceConditionWeightLogList.isEmpty() ? null : preferenceConditionWeightLogList.getFirst().getPreferenceConditionWeightLogDegree();
-
+        int score = new RoommateScoreQueryEvent(requesterId, requesteeId).publish(publisher);
+        LatestLifeLogDegreesQueryEvent.Degrees degrees = new LatestLifeLogDegreesQueryEvent(requesterId).publish(publisher);
         return ChattingScore.builder().chattingRequired(chattingRequired)
-                .memberLifePatternLogDegreeId(memberLifePatternLogDegree == null ? null : memberLifePatternLogDegree.getId())
-                .preferenceConditionLogDegreeId(preferenceConditionLogDegree == null ? null : preferenceConditionLogDegree.getId())
-                .preferenceConditionWeightLogDegreeId(preferenceConditionWeightLogDegree == null ? null : preferenceConditionWeightLogDegree.getId())
+                .memberLifePatternLogDegreeId(degrees.lifestyle())
+                .preferenceConditionLogDegreeId(degrees.preference())
+                .preferenceConditionWeightLogDegreeId(degrees.weight())
                 .score(score).build();
     }
 

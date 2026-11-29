@@ -26,14 +26,6 @@ dependencyManagement {
 dependencies {
     api project(':common')
     implementation project(':global')
-    implementation project(':member')
-    implementation project(':board')
-    implementation project(':life')
-    implementation project(':meta')
-    implementation project(':verification')
-    implementation project(':alarm')
-    implementation project(':mate')
-    implementation project(':util')
 
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'

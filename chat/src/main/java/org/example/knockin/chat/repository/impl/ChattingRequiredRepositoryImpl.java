@@ -1,32 +1,31 @@
 package org.example.knockin.chat.repository.impl;
 
-import static org.example.knockin.member.entity.QBasicInformation.basicInformation;
-import static org.example.knockin.chat.entity.QChattingRequired.chattingRequired;
 import static org.example.knockin.chat.entity.QChatRoomMember.chatRoomMember;
 import static org.example.knockin.chat.entity.QChatRoomMessage.chatRoomMessage;
-import static org.example.knockin.board.entity.QRoommateBoard.roommateBoard;
-import com.querydsl.jpa.JPQLSubQuery;
+import static org.example.knockin.chat.entity.QChattingRequired.chattingRequired;
 import static org.example.knockin.chat.entity.QChattingRoom.chattingRoom;
 import static org.example.knockin.chat.entity.QChattingScore.chattingScore;
 
-import com.querydsl.core.types.Projections;
-import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.example.knockin.board.event.MemberBoardIdsQueryEvent;
 import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
 import org.example.knockin.chat.repository.ChattingRequiredRepositoryCustom;
 import org.example.knockin.chat.repository.row.ChatRequestListRow;
-import org.example.knockin.member.entity.QBasicInformation;
-import org.example.knockin.member.entity.QMember;
+import org.example.knockin.member.event.ExistingMemberIdsQueryEvent;
+import org.example.knockin.member.event.MemberChatProfilesQueryEvent;
+import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
 public class ChattingRequiredRepositoryImpl implements ChattingRequiredRepositoryCustom {
     private final JPAQueryFactory jpaQueryFactory;
+    private final ApplicationEventPublisher publisher;
 
     @Override
     public List<Long> findIdsForMembers(List<Long> memberIds) {
@@ -54,11 +53,11 @@ public class ChattingRequiredRepositoryImpl implements ChattingRequiredRepositor
     public void deleteForMembers(List<Long> memberIds) {
         if (memberIds.isEmpty()) return;
 
-        JPQLSubQuery<Long> boardIds = JPAExpressions.select(roommateBoard.id).from(roommateBoard)
-                .where(roommateBoard.memberId.in(memberIds));
-        jpaQueryFactory.update(chattingRequired)
-                .setNull(chattingRequired.roommateBoardId)
-                .where(chattingRequired.roommateBoardId.in(boardIds)).execute();
+        List<Long> boardIds = new MemberBoardIdsQueryEvent(memberIds).publish(publisher);
+        if (!boardIds.isEmpty()) {
+            jpaQueryFactory.update(chattingRequired).setNull(chattingRequired.roommateBoardId)
+                    .where(chattingRequired.roommateBoardId.in(boardIds)).execute();
+        }
         jpaQueryFactory.delete(chatRoomMessage).where(chatRoomMessage.memberId.in(memberIds)).execute();
         jpaQueryFactory.delete(chatRoomMember).where(chatRoomMember.memberId.in(memberIds)).execute();
         jpaQueryFactory.delete(chattingRequired)
@@ -94,34 +93,20 @@ public class ChattingRequiredRepositoryImpl implements ChattingRequiredRepositor
 
     @Override
     public List<ChatRequestListRow> findAllPendingByRequesteeId(Long requesteeId) {
-        QMember requester = new QMember("requester");
-        QBasicInformation basicInformationSub = new QBasicInformation("basicInformationSub");
-
-        return jpaQueryFactory
-                .select(Projections.constructor(
-                        ChatRequestListRow.class,
-                        chattingRequired.id,
-                        chattingRequired.status,
-                        requester.id,
-                        basicInformation.name,
-                        basicInformation.birth,
-                        basicInformation.gender,
-                        chattingRequired.createdAt
-                ))
-                .from(chattingRequired)
-                .join(requester).on(chattingRequired.requesterId.eq(requester.id))
-                .leftJoin(basicInformation)
-                .on(basicInformation.id.eq(
-                        JPAExpressions
-                                .select(basicInformationSub.id.max())
-                                .from(basicInformationSub)
-                                .where(basicInformationSub.member.eq(requester))
-                ))
-                .where(
-                        chattingRequired.requesteeId.eq(requesteeId),
-                        chattingRequired.status.eq(ChattingRequiredStatus.PENDING)
-                )
-                .orderBy(chattingRequired.createdAt.desc(), chattingRequired.id.desc())
-                .fetch();
+        List<ChattingRequired> requests = jpaQueryFactory.selectFrom(chattingRequired)
+                .where(chattingRequired.requesteeId.eq(requesteeId),
+                        chattingRequired.status.eq(ChattingRequiredStatus.PENDING))
+                .orderBy(chattingRequired.createdAt.desc(), chattingRequired.id.desc()).fetch();
+        if (requests.isEmpty()) return List.of();
+        List<Long> requesterIds = requests.stream().map(ChattingRequired::getRequesterId).distinct().toList();
+        Set<Long> existingIds = new HashSet<>(new ExistingMemberIdsQueryEvent(requesterIds).publish(publisher));
+        Map<Long, ChattingRoomBasicInfoRow> profiles = new MemberChatProfilesQueryEvent(requesterIds).publish(publisher).stream()
+                .collect(Collectors.toMap(ChattingRoomBasicInfoRow::memberId, profile -> profile));
+        return requests.stream().filter(request -> existingIds.contains(request.getRequesterId())).map(request -> {
+            ChattingRoomBasicInfoRow profile = profiles.get(request.getRequesterId());
+            return new ChatRequestListRow(request.getId(), request.getStatus(), request.getRequesterId(),
+                    profile == null ? null : profile.name(), profile == null ? null : profile.birth(),
+                    profile == null ? null : profile.gender(), request.getCreatedAt());
+        }).toList();
     }
 }
