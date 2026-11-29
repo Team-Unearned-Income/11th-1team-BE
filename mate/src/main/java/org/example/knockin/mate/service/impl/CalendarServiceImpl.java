@@ -14,7 +14,6 @@ import org.example.knockin.mate.repository.row.DailyCalendarMemberRow;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
 import org.example.knockin.mate.repository.row.RepeatCalendarExcludeRow;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.row.MemberWithNameRow;
 import org.springframework.stereotype.Service;
@@ -44,59 +43,33 @@ public class CalendarServiceImpl {
     public CalendarDto.Response saveBasic(Long memberId, MyRoommate myRoommate, CalendarDto.Request request) {
         RoommateMatchingRequired roommateMatchingRequired = myRoommate.getRoommateMatchingRequired();
         RoommateCalendarCategory roommateCalendarCategory = saveCalendarCategory(request.getCategoryName());
-        RoommateCalendar roommateCalendar = saveCalendar(memberId, myRoommate, roommateCalendarCategory, request.getCalendar());
+        RoommateCalendar roommateCalendar = roommateCalendarService.save(myRoommate, memberId, roommateCalendarCategory, request.getCalendar());
         saveCalendarMembers(roommateCalendar, roommateMatchingRequired, request.getMemberIds());
         return CalendarDto.Response.builder().updatedAt(LocalDateTime.now()).build();
-    }
-
-    private RoommateCalendar saveCalendar(Long memberId, MyRoommate myRoommate, RoommateCalendarCategory category, CalendarInfoDto dto) {
-        RoommateMatchingRequired roommateMatchingRequired = myRoommate.getRoommateMatchingRequired();
-        Member me = pickMe(memberId, roommateMatchingRequired);
-        return roommateCalendarService.save(myRoommate, me, category, dto);
     }
 
     private RoommateCalendarCategory saveCalendarCategory(String name) {
         return roommateCalendarCategoryService.save(name);
     }
 
-    private List<RoommateCalendarMember> saveCalendarMembers(RoommateCalendar calendar, RoommateMatchingRequired required, List<Long> memberIds) {
-        List<Member> members = pickRoommateMembers(memberIds, required);
-        return saveCalendarMembers(calendar, members);
+    private void saveCalendarMembers(RoommateCalendar calendar, RoommateMatchingRequired required, List<Long> memberIds) {
+        validateCalendarMemberIds(memberIds, required);
+        roommateCalendarMemberService.saveAll(calendar, memberIds);
     }
 
-    private List<RoommateCalendarMember> saveCalendarMembers(RoommateCalendar calendar, List<Member> members) {
-        return roommateCalendarMemberService.saveAll(calendar, members);
-    }
-
-    private List<Member> pickRoommateMembers(List<Long> memberIds, RoommateMatchingRequired required) {
-        Member requester = required.getRequester();
-        Member requestee = required.getRequestee();
-
-        Map<Long, Member> roommateMembers = Map.of(
-                requester.getId(), requester,
-                requestee.getId(), requestee
-        );
-
-        return memberIds.stream()
-                .map(memberId -> {
-                    Member member = roommateMembers.get(memberId);
-                    if (member == null) throw new BusinessException(MyRoommateErrorCode.CALENDER_ACCESS_DENIED);
-                    return member;
-                })
-                .toList();
-    }
-
-    private Member pickMe(Long memberId, RoommateMatchingRequired roommateMatchingRequired) {
-        Member requester = roommateMatchingRequired.getRequester();
-        Member requestee = roommateMatchingRequired.getRequestee();
-        return Objects.equals(requester.getId(), memberId) ? requester : requestee;
+    private void validateCalendarMemberIds(List<Long> memberIds, RoommateMatchingRequired required) {
+        Long requesterId = required.getRequester().getId();
+        Long requesteeId = required.getRequestee().getId();
+        if (memberIds.stream().anyMatch(id -> !Objects.equals(id, requesterId) && !Objects.equals(id, requesteeId))) {
+            throw new BusinessException(MyRoommateErrorCode.CALENDER_ACCESS_DENIED);
+        }
     }
 
     @Transactional
     public RepeatCalendarDto.Response saveRepeat(Long memberId, MyRoommate myRoommate, RepeatCalendarDto.Request request) {
         RoommateMatchingRequired roommateMatchingRequired = myRoommate.getRoommateMatchingRequired();
         RoommateCalendarCategory roommateCalendarCategory = saveCalendarCategory(request.getCategoryName());
-        RoommateCalendar roommateCalendar = saveCalendar(memberId, myRoommate, roommateCalendarCategory, request.getCalendar());
+        RoommateCalendar roommateCalendar = roommateCalendarService.save(myRoommate, memberId, roommateCalendarCategory, request.getCalendar());
         saveCalendarMembers(roommateCalendar, roommateMatchingRequired, request.getMemberIds());
         saveRepeatRoommateCalendar(roommateCalendar, request.getRepeatInfo());
         return RepeatCalendarDto.Response.builder().updatedAt(LocalDateTime.now()).build();
@@ -383,10 +356,7 @@ public class CalendarServiceImpl {
     }
 
     private void modifyCalendarMember(RoommateCalendar calendar, List<Long> requestMemberIds) {
-        List<Member> requestedMembers = pickRoommateMembers(
-                requestMemberIds,
-                calendar.getMyRoommate().getRoommateMatchingRequired()
-        );
+        validateCalendarMemberIds(requestMemberIds, calendar.getMyRoommate().getRoommateMatchingRequired());
 
         List<RoommateCalendarMember> calendarMembers = roommateCalendarMemberService.findByRoommateCalendar(calendar);
         List<Long> existingMemberIds = calendarMembers.stream().map(RoommateCalendarMember::getMemberId).toList();
@@ -394,15 +364,15 @@ public class CalendarServiceImpl {
         Set<Long> existingIdSet = new HashSet<>(existingMemberIds);
         Set<Long> requestIdSet = new HashSet<>(requestMemberIds);
 
-        List<Member> membersToAdd = requestedMembers.stream()
-                .filter(member -> !existingIdSet.contains(member.getId()))
+        List<Long> memberIdsToAdd = requestMemberIds.stream()
+                .filter(id -> !existingIdSet.contains(id))
                 .toList();
 
         List<Long> idsToRemove = existingMemberIds.stream()
                 .filter(id -> !requestIdSet.contains(id))
                 .toList();
 
-        saveCalendarMembers(calendar, membersToAdd);
+        roommateCalendarMemberService.saveAll(calendar, memberIdsToAdd);
         idsToRemove.forEach(memberId -> deleteCalendarMember(calendar.getId(), memberId));
     }
 
@@ -430,7 +400,7 @@ public class CalendarServiceImpl {
     private void modifyOnlyThisRepeatCalendar(Long memberId, MyRoommate myRoommate, RepeatRoommateCalendar repeatCalendar, RepeatCalendarModifyDto.Request request) {
         RoommateMatchingRequired roommateMatchingRequired = myRoommate.getRoommateMatchingRequired();
         RoommateCalendarCategory roommateCalendarCategory = saveCalendarCategory(request.getCategoryName());
-        RoommateCalendar newCalendar = saveCalendar(memberId, myRoommate, roommateCalendarCategory, request.getCalendar());
+        RoommateCalendar newCalendar = roommateCalendarService.save(myRoommate, memberId, roommateCalendarCategory, request.getCalendar());
         saveCalendarMembers(newCalendar, roommateMatchingRequired, request.getMemberIds());
         excludeRoommateCalendarService.save(repeatCalendar, request.getOriginalCalendar().getStartDate());
     }
@@ -440,7 +410,7 @@ public class CalendarServiceImpl {
         repeatCalendar.modify(updatedEndDate, repeatCalendar.getRepeatType());
 
         RoommateCalendarCategory category = saveCalendarCategory(request.getCategoryName());
-        RoommateCalendar newCalendar = saveCalendar(memberId, myRoommate, category, request.getCalendar());
+        RoommateCalendar newCalendar = roommateCalendarService.save(myRoommate, memberId, category, request.getCalendar());
         saveCalendarMembers(newCalendar, myRoommate.getRoommateMatchingRequired(), request.getMemberIds());
 
         saveRepeatRoommateCalendar(newCalendar, request.getRepeatInfo());

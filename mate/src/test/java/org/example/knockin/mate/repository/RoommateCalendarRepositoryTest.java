@@ -202,7 +202,7 @@ class RoommateCalendarRepositoryTest {
     ) {
         RoommateCalendar calendar = RoommateCalendar.builder()
                 .myRoommate(myRoommate)
-                .member(owner)
+                .memberId(owner.getId())
                 .roommateCalendarCategory(category)
                 .title(title)
                 .contents(contents)
@@ -225,7 +225,7 @@ class RoommateCalendarRepositoryTest {
     }
 
     private void persistCalendarMember(RoommateCalendar calendar, Member member) {
-        entityManager.persist(RoommateCalendarMember.of(calendar, member));
+        entityManager.persist(RoommateCalendarMember.of(calendar, member.getId()));
     }
 
     private void persistExclude(RepeatRoommateCalendar repeatCalendar, LocalDateTime excludeAt) {

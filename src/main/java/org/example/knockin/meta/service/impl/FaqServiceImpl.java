@@ -8,12 +8,9 @@ import org.example.knockin.meta.dto.FaqListDto;
 import org.example.knockin.meta.dto.FaqModifyDto;
 import org.example.knockin.meta.dto.FaqSaveDto;
 import org.example.knockin.meta.entity.Faq;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.FaqErrorCode;
 import org.example.knockin.meta.repository.FaqRepository;
-import org.example.knockin.member.service.impl.MemberServiceImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,29 +21,25 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class FaqServiceImpl {
     private final FaqRepository faqRepository;
-    private final MemberServiceImpl memberService;
 
     @Transactional
     public FaqSaveDto.Response saveFaq(FaqSaveDto.Request request, Long memberId) {
-        Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
         if(!faqRepository.findBySort(request.getSort()).isEmpty()) throw new BusinessException(FaqErrorCode.ALREADY_EXIST_SORT);
-        faqRepository.save(Faq.builder().title(request.getTitle()).contents(request.getContents()).sort(request.getSort()).member(member).build());
+        faqRepository.save(Faq.builder().title(request.getTitle()).contents(request.getContents()).sort(request.getSort()).memberId(memberId).build());
         return FaqSaveDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 
     @Transactional
     public FaqModifyDto.Response modifyFaq(FaqModifyDto.Request request, Long memberId) {
-        Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
         Faq faq = faqRepository.findById(request.getId()).orElseThrow(() -> new BusinessException(FaqErrorCode.FAQ_NOT_FOUND));
-        faq.modifyFaq(request, member);
+        faq.modifyFaq(request, memberId);
         return FaqModifyDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 
     @Transactional
     public FaqDeleteDto.Response deleteFaq(Long id, Long memberId) {
-        Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
         Faq faq = faqRepository.findById(id).orElseThrow(() -> new BusinessException(FaqErrorCode.FAQ_NOT_FOUND));
-        faq.deleteFaq(member);
+        faq.deleteFaq(memberId);
         return FaqDeleteDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 

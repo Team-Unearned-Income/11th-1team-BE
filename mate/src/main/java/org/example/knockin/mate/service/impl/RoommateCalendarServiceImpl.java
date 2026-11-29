@@ -4,7 +4,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.mate.dto.CalendarDto.CalendarInfoDto;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.mate.entity.MyRoommate;
 import org.example.knockin.mate.entity.RoommateCalendar;
 import org.example.knockin.mate.entity.RoommateCalendarCategory;
@@ -21,10 +20,10 @@ public class RoommateCalendarServiceImpl {
 
     private final RoommateCalendarRepository roommateCalendarRepository;
 
-    public RoommateCalendar save(MyRoommate myRoommate, Member member, RoommateCalendarCategory category, CalendarInfoDto dto) {
+    public RoommateCalendar save(MyRoommate myRoommate, Long memberId, RoommateCalendarCategory category, CalendarInfoDto dto) {
         RoommateCalendar roommateCalendar = RoommateCalendar.builder()
                 .myRoommate(myRoommate)
-                .member(member)
+                .memberId(memberId)
                 .roommateCalendarCategory(category)
                 .title(dto.getTitle())
                 .contents(dto.getContents())

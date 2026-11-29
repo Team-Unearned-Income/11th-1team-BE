@@ -1,15 +1,17 @@
 package org.example.knockin.mate.repository.impl;
 
-import com.querydsl.core.types.Projections;
-import static org.example.knockin.mate.entity.QRoommateScore.roommateScore;
 import static org.example.knockin.mate.entity.QMyRoommate.myRoommate;
 import static org.example.knockin.mate.entity.QRoommateCalendar.roommateCalendar;
+import static org.example.knockin.mate.entity.QRoommateCalendarMember.roommateCalendarMember;
+import static org.example.knockin.mate.entity.QRoommateHouseRule.roommateHouseRule;
+import static org.example.knockin.mate.entity.QRoommateMatchingRequired.roommateMatchingRequired;
+import static org.example.knockin.mate.entity.QRoommateScore.roommateScore;
+
+import com.querydsl.core.types.Projections;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
-import static org.example.knockin.mate.entity.QRoommateMatchingRequired.roommateMatchingRequired;
-
 import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredInfo;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.repository.RoommateMatchingRequiredRepositoryCustom;
@@ -45,7 +47,7 @@ public class RoommateMatchingRequiredRepositoryImpl implements RoommateMatchingR
                 .from(roommateCalendar)
                 .join(roommateCalendar.myRoommate, myRoommate)
                 .where(myRoommate.roommateMatchingRequired.id.in(matchingRequestIds)
-                        .or(roommateCalendar.member.id.in(memberIds)))
+                        .or(roommateCalendar.memberId.in(memberIds)))
                 .fetch();
     }
 
@@ -53,6 +55,9 @@ public class RoommateMatchingRequiredRepositoryImpl implements RoommateMatchingR
     public void deleteForMembers(List<Long> memberIds, List<Long> chatRoomIds, List<Long> chatScoreIds) {
         if (memberIds.isEmpty()) return;
 
+        jpaQueryFactory.delete(roommateCalendarMember).where(roommateCalendarMember.id.memberId.in(memberIds)).execute();
+        jpaQueryFactory.delete(roommateCalendar).where(roommateCalendar.memberId.in(memberIds)).execute();
+        jpaQueryFactory.delete(roommateHouseRule).where(roommateHouseRule.memberId.in(memberIds)).execute();
         jpaQueryFactory.delete(roommateScore).where(roommateScore.chattingScoreId.in(chatScoreIds)).execute();
         jpaQueryFactory.delete(roommateMatchingRequired)
                 .where(roommateMatchingRequired.requester.id.in(memberIds)

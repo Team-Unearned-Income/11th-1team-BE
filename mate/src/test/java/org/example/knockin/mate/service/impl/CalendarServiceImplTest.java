@@ -130,7 +130,7 @@ class CalendarServiceImplTest {
         verify(roommateCalendarRepository).save(calendarCaptor.capture());
         RoommateCalendar savedCalendar = calendarCaptor.getValue();
         assertThat(savedCalendar.getMyRoommate()).isSameAs(myRoommate);
-        assertThat(savedCalendar.getMember()).isSameAs(myRoommate.getRoommateMatchingRequired().getRequester());
+        assertThat(savedCalendar.getMemberId()).isEqualTo(requesterId);
         assertThat(savedCalendar.getRoommateCalendarCategory().getName()).isEqualTo("생활");
         assertThat(savedCalendar.getTitle()).isEqualTo("장보기");
         assertThat(savedCalendar.getContents()).isEqualTo("저녁 재료 사오기");
@@ -141,14 +141,11 @@ class CalendarServiceImplTest {
         ArgumentCaptor<List<RoommateCalendarMember>> membersCaptor = ArgumentCaptor.forClass(List.class);
         verify(roommateCalendarMemberRepository).saveAll(membersCaptor.capture());
         assertThat(membersCaptor.getValue())
-                .extracting(member -> member.getMember().getId())
+                .extracting(RoommateCalendarMember::getMemberId)
                 .containsExactly(requesterId, requesteeId);
         assertThat(membersCaptor.getValue())
                 .extracting(member -> member.getRoommateCalendar().getId())
                 .containsExactly(100L, 100L);
-        assertThat(membersCaptor.getValue())
-                .extracting(member -> member.getId().getMemberId())
-                .containsExactly(requesterId, requesteeId);
         assertThat(membersCaptor.getValue())
                 .extracting(member -> member.getId().getRoommateCalendarId())
                 .containsExactly(100L, 100L);
@@ -203,7 +200,7 @@ class CalendarServiceImplTest {
                 .willAnswer(invocation -> savedCalendar(200L, invocation.getArgument(0)));
 
         // When
-        RepeatCalendarDto.Response response = calendarService.saveRepeat(requesterId, myRoommate, request);
+        RepeatCalendarDto.Response response = calendarService.saveRepeat(requesteeId, myRoommate, request);
 
         // Then
         ArgumentCaptor<RoommateCalendarCategory> categoryCaptor = ArgumentCaptor.forClass(RoommateCalendarCategory.class);
@@ -214,7 +211,7 @@ class CalendarServiceImplTest {
         verify(roommateCalendarRepository).save(calendarCaptor.capture());
         RoommateCalendar savedCalendar = calendarCaptor.getValue();
         assertThat(savedCalendar.getMyRoommate()).isSameAs(myRoommate);
-        assertThat(savedCalendar.getMember()).isSameAs(myRoommate.getRoommateMatchingRequired().getRequester());
+        assertThat(savedCalendar.getMemberId()).isEqualTo(requesteeId);
         assertThat(savedCalendar.getRoommateCalendarCategory().getName()).isEqualTo("청소");
         assertThat(savedCalendar.getTitle()).isEqualTo("청소");
         assertThat(savedCalendar.getContents()).isEqualTo("거실 청소하기");
@@ -225,7 +222,7 @@ class CalendarServiceImplTest {
         ArgumentCaptor<List<RoommateCalendarMember>> membersCaptor = ArgumentCaptor.forClass(List.class);
         verify(roommateCalendarMemberRepository).saveAll(membersCaptor.capture());
         assertThat(membersCaptor.getValue())
-                .extracting(member -> member.getMember().getId())
+                .extracting(RoommateCalendarMember::getMemberId)
                 .containsExactly(requesterId, requesteeId);
         assertThat(membersCaptor.getValue())
                 .extracting(member -> member.getRoommateCalendar().getId())
@@ -541,7 +538,7 @@ class CalendarServiceImplTest {
 
         given(roommateCalendarRepository.findById(calendarId)).willReturn(Optional.of(calendar));
         given(roommateCalendarMemberRepository.findByRoommateCalendar(calendar))
-                .willReturn(List.of(RoommateCalendarMember.of(calendar, member(ownerId))));
+                .willReturn(List.of(RoommateCalendarMember.of(calendar, ownerId)));
 
         // When
         CalendarDto.Response response = calendarService.modifyCalendar(ownerId, calendarId, request);
@@ -596,8 +593,8 @@ class CalendarServiceImplTest {
         given(roommateCalendarRepository.findById(calendarId)).willReturn(Optional.of(calendar));
         given(roommateCalendarMemberRepository.findByRoommateCalendar(calendar))
                 .willReturn(List.of(
-                        RoommateCalendarMember.of(calendar, member(ownerId)),
-                        RoommateCalendarMember.of(calendar, member(removedMemberId))
+                        RoommateCalendarMember.of(calendar, ownerId),
+                        RoommateCalendarMember.of(calendar, removedMemberId)
                 ));
 
         // When
@@ -1062,7 +1059,7 @@ class CalendarServiceImplTest {
         given(roommateCalendarRepository.findById(calendarId)).willReturn(Optional.of(masterCalendar));
         given(repeatRoommateCalendarRepository.findOneByRoommateCalendar(masterCalendar)).willReturn(Optional.of(repeatCalendar));
         given(roommateCalendarMemberRepository.findByRoommateCalendar(masterCalendar))
-                .willReturn(List.of(RoommateCalendarMember.of(masterCalendar, member(ownerId))));
+                .willReturn(List.of(RoommateCalendarMember.of(masterCalendar, ownerId)));
 
         // When
         RepeatCalendarModifyDto.Response response = calendarService.modifyRepeat(ownerId, calendarId, myRoommate, request);
@@ -1239,7 +1236,7 @@ class CalendarServiceImplTest {
         return RoommateCalendar.builder()
                 .id(id)
                 .myRoommate(myRoommate)
-                .member(member(ownerId))
+                .memberId(ownerId)
                 .roommateCalendarCategory(RoommateCalendarCategory.builder().id(20L).name(categoryName).build())
                 .title(title)
                 .contents(contents)
@@ -1267,7 +1264,7 @@ class CalendarServiceImplTest {
         return RoommateCalendar.builder()
                 .id(id)
                 .myRoommate(calendar.getMyRoommate())
-                .member(calendar.getMember())
+                .memberId(calendar.getMemberId())
                 .roommateCalendarCategory(calendar.getRoommateCalendarCategory())
                 .title(calendar.getTitle())
                 .contents(calendar.getContents())
@@ -1282,7 +1279,7 @@ class CalendarServiceImplTest {
         // Given
         RoommateCalendarServiceImpl service = new RoommateCalendarServiceImpl(roommateCalendarRepository);
         MyRoommate myRoommate = MyRoommate.builder().id(10L).build();
-        Member owner = Member.builder().id(1L).build();
+        Long ownerId = 1L;
         RoommateCalendarCategory category = RoommateCalendarCategory.builder().id(20L).name("청소").build();
         CalendarDto.CalendarInfoDto dto = new CalendarDto.CalendarInfoDto();
         dto.setTitle("거실 청소");
@@ -1293,11 +1290,11 @@ class CalendarServiceImplTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         // When
-        RoommateCalendar saved = service.save(myRoommate, owner, category, dto);
+        RoommateCalendar saved = service.save(myRoommate, ownerId, category, dto);
 
         // Then
         assertThat(saved.getMyRoommate()).isSameAs(myRoommate);
-        assertThat(saved.getMember()).isSameAs(owner);
+        assertThat(saved.getMemberId()).isEqualTo(ownerId);
         assertThat(saved.getRoommateCalendarCategory()).isSameAs(category);
         assertThat(saved.getTitle()).isEqualTo("거실 청소");
         assertThat(saved.getContents()).isEqualTo("저녁 전까지");

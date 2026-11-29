@@ -563,7 +563,7 @@ public class OnBoardingServiceImpl {
         Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
 
         if(myRoomMateService.isExistRoomMate(member)) throw new BusinessException(OnBoardErrorCode.ONBOARD_PROFILE_STATE_CHANGE_ERROR);
-        memberPrivacyService.findByMember(member).getFirst().changeState(request.getStatus());
+        memberPrivacyService.findByMemberId(memberId).getFirst().changeState(request.getStatus());
 
         return ProfileVisibilityDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }

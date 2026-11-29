@@ -72,6 +72,9 @@ import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.entity.RoommateRequiredStatus;
 import org.example.knockin.mate.entity.RoommateCalendar;
 import org.example.knockin.mate.entity.RoommateCalendarCategory;
+import org.example.knockin.mate.entity.RoommateCalendarMember;
+import org.example.knockin.mate.entity.RoommateHouseRule;
+import org.example.knockin.mate.service.impl.RoommateMatchingRequiredServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.batch.core.BatchStatus;
@@ -102,6 +105,7 @@ class MemberDeleteBatchIntegrationTest {
             "alarm", "alarm_setting", "notification_alarm", "chatting_required_alarm",
             "roommate_matching_required_alarm", "roommate_calendar_alarm",
             "roommate_matching_required", "roommate_score", "my_roommate",
+            "roommate_calendar", "roommate_calendar_member", "roommate_house_rule",
             "chatting_required", "chatting_room", "chatting_score", "chat_room_member", "chat_room_message", "chat_room_file");
 
     @Autowired JobOperator jobOperator;
@@ -113,6 +117,7 @@ class MemberDeleteBatchIntegrationTest {
     @Autowired EntityManager entityManager;
     @Autowired ApplicationEventPublisher eventPublisher;
     @Autowired AlarmServiceImpl alarmService;
+    @Autowired RoommateMatchingRequiredServiceImpl roommateMatchingRequiredService;
 
     @BeforeEach
     void resetEligibility() {
@@ -318,19 +323,13 @@ class MemberDeleteBatchIntegrationTest {
     }
 
     @Test
-    void deletionIdEventPreservesSelectionAndDeletesOnlyRelatedAlarms() {
+    void deletionCleanupPreservesUnrelatedRoommateRecordsAndAlarms() {
         new TransactionTemplate(transactionManager).executeWithoutResult(transaction -> {
-            Long unrelatedRoomId = first(ChattingRoom.class).getId();
             Member target = entityManager.find(Member.class, member(false, null));
             Member firstSurvivor = entityManager.find(Member.class, member(false, null));
             Member secondSurvivor = entityManager.find(Member.class, member(false, null));
-            ChattingRequired chatRequest = ChattingRequired.builder()
-                    .requesterId(firstSurvivor.getId()).requesteeId(secondSurvivor.getId())
-                    .status(ChattingRequiredStatus.ACCEPTED).build();
-            entityManager.persist(chatRequest);
-            ChattingRoom selectedRoom = ChattingRoom.builder().chattingRequired(chatRequest).build();
-            entityManager.persist(selectedRoom);
-            assertThat(unrelatedRoomId).isNotEqualTo(selectedRoom.getId());
+            Long unrelatedRoomId = persistChatRoom(firstSurvivor.getId(), secondSurvivor.getId());
+            Long selectedRoomId = persistChatRoom(firstSurvivor.getId(), secondSurvivor.getId());
 
             List<RoommateMatchingRequired> requests = List.of(
                     RoommateMatchingRequired.builder().requester(target).requestee(firstSurvivor)
@@ -338,12 +337,13 @@ class MemberDeleteBatchIntegrationTest {
                     RoommateMatchingRequired.builder().requester(firstSurvivor).requestee(target)
                             .chattingRoomId(unrelatedRoomId).status(RoommateRequiredStatus.ACCEPTED).build(),
                     RoommateMatchingRequired.builder().requester(firstSurvivor).requestee(secondSurvivor)
-                            .chattingRoomId(selectedRoom.getId()).status(RoommateRequiredStatus.ACCEPTED).build(),
+                            .chattingRoomId(selectedRoomId).status(RoommateRequiredStatus.ACCEPTED).build(),
                     RoommateMatchingRequired.builder().requester(firstSurvivor).requestee(secondSurvivor)
                             .chattingRoomId(unrelatedRoomId).status(RoommateRequiredStatus.ACCEPTED).build());
             RoommateCalendarCategory category = RoommateCalendarCategory.builder().name("삭제 검증").build();
             entityManager.persist(category);
             List<Long> selectedCalendarIds = new ArrayList<>();
+            List<Long> preservedCalendarIds = new ArrayList<>();
             List<Long> selectedAlarmIds = new ArrayList<>();
             List<Long> preservedAlarmIds = new ArrayList<>();
             LocalDateTime start = LocalDateTime.of(2026, 11, 17, 10, 0);
@@ -359,9 +359,9 @@ class MemberDeleteBatchIntegrationTest {
                 entityManager.persist(requestAlarm);
                 (index < 3 ? selectedAlarmIds : preservedAlarmIds).add(requestAlarm.getId());
 
-                List<Member> calendarOwners = index < 3 ? List.of(secondSurvivor) : List.of(target, secondSurvivor);
-                for (Member owner : calendarOwners) {
-                    RoommateCalendar calendar = RoommateCalendar.builder().myRoommate(roommate).member(owner)
+                List<Long> calendarOwnerIds = index < 3 ? List.of(secondSurvivor.getId()) : List.of(target.getId(), secondSurvivor.getId());
+                for (Long ownerId : calendarOwnerIds) {
+                    RoommateCalendar calendar = RoommateCalendar.builder().myRoommate(roommate).memberId(ownerId)
                             .roommateCalendarCategory(category).title("일정").startDate(start).endDate(start.plusHours(1)).build();
                     entityManager.persist(calendar);
                     RoommateCalendarAlarm calendarAlarm = RoommateCalendarAlarm.builder()
@@ -369,18 +369,30 @@ class MemberDeleteBatchIntegrationTest {
                             .title("일정 알림").contents("내용").isRead(false)
                             .expiredAt(start.plusDays(1)).type(AlarmType.ROOMMATE_CALENDAR).build();
                     entityManager.persist(calendarAlarm);
-                    if (index < 3 || owner == target) {
+                    if (index < 3 || ownerId.equals(target.getId())) {
                         selectedCalendarIds.add(calendar.getId());
                         selectedAlarmIds.add(calendarAlarm.getId());
                     } else {
+                        preservedCalendarIds.add(calendar.getId());
                         preservedAlarmIds.add(calendarAlarm.getId());
                     }
                 }
             }
+            RoommateCalendar preservedCalendar = entityManager.find(RoommateCalendar.class, preservedCalendarIds.getFirst());
+            RoommateCalendarMember removedParticipant = RoommateCalendarMember.of(preservedCalendar, target.getId());
+            RoommateCalendarMember preservedParticipant = RoommateCalendarMember.of(preservedCalendar, secondSurvivor.getId());
+            RoommateHouseRule removedRule = RoommateHouseRule.builder().myRoommate(preservedCalendar.getMyRoommate())
+                    .memberId(target.getId()).title("삭제할 규칙").build();
+            RoommateHouseRule preservedRule = RoommateHouseRule.builder().myRoommate(preservedCalendar.getMyRoommate())
+                    .memberId(secondSurvivor.getId()).title("유지할 규칙").build();
+            entityManager.persist(removedParticipant);
+            entityManager.persist(preservedParticipant);
+            entityManager.persist(removedRule);
+            entityManager.persist(preservedRule);
             entityManager.flush();
 
             RoommateDeletionIdsQueryEvent event = new RoommateDeletionIdsQueryEvent(
-                    List.of(target.getId()), List.of(selectedRoom.getId()));
+                    List.of(target.getId()), List.of(selectedRoomId));
             eventPublisher.publishEvent(event);
             assertThat(event.getMatchingRequestIds()).containsExactlyInAnyOrder(
                     requests.get(0).getId(), requests.get(1).getId(), requests.get(2).getId());
@@ -396,8 +408,28 @@ class MemberDeleteBatchIntegrationTest {
             selectedAlarmIds.forEach(id -> assertThat(entityManager.find(Alarm.class, id)).isNull());
             preservedAlarmIds.forEach(id -> assertThat(entityManager.find(Alarm.class, id)).isNotNull());
             requests.forEach(request -> assertThat(entityManager.find(RoommateMatchingRequired.class, request.getId())).isNotNull());
+
+            roommateMatchingRequiredService.deleteForMembers(List.of(target.getId()), List.of(selectedRoomId), List.of());
+            entityManager.clear();
+            event.getMatchingRequestIds().forEach(id -> assertThat(entityManager.find(RoommateMatchingRequired.class, id)).isNull());
+            assertThat(entityManager.find(RoommateMatchingRequired.class, requests.getLast().getId())).isNotNull();
+            selectedCalendarIds.forEach(id -> assertThat(entityManager.find(RoommateCalendar.class, id)).isNull());
+            assertThat(entityManager.find(RoommateCalendar.class, preservedCalendar.getId())).isNotNull();
+            assertThat(entityManager.find(RoommateCalendarMember.class, removedParticipant.getId())).isNull();
+            assertThat(entityManager.find(RoommateCalendarMember.class, preservedParticipant.getId())).isNotNull();
+            assertThat(entityManager.find(RoommateHouseRule.class, removedRule.getId())).isNull();
+            assertThat(entityManager.find(RoommateHouseRule.class, preservedRule.getId())).isNotNull();
             transaction.setRollbackOnly();
         });
+    }
+
+    private Long persistChatRoom(Long requesterId, Long requesteeId) {
+        ChattingRequired request = ChattingRequired.builder().requesterId(requesterId).requesteeId(requesteeId)
+                .status(ChattingRequiredStatus.ACCEPTED).build();
+        entityManager.persist(request);
+        ChattingRoom room = ChattingRoom.builder().chattingRequired(request).build();
+        entityManager.persist(room);
+        return room.getId();
     }
 
     private Map<String, Long> externalReferenceCounts() {
@@ -432,6 +464,10 @@ class MemberDeleteBatchIntegrationTest {
                 {"chatting_required_alarm", "chatting_required_id", "chatting_required"},
                 {"roommate_matching_required_alarm", "roommate_matching_required_id", "roommate_matching_required"},
                 {"roommate_calendar_alarm", "roommate_calendar_id", "roommate_calendar"},
+                {"roommate_calendar", "member_id", "member"},
+                {"roommate_calendar_member", "member_id", "member"},
+                {"roommate_calendar_member", "my_roommate_id", "roommate_calendar"},
+                {"roommate_house_rule", "member_id", "member"},
                 {"member_declaration", "reporter_id", "member"},
                 {"member_declaration", "reported_id", "member"},
                 {"roommate_board_declaration", "member_id", "member"},
@@ -510,7 +546,7 @@ class MemberDeleteBatchIntegrationTest {
                     .type(AlarmType.DEFAULT).expiredAt(LocalDateTime.now().plusDays(1)).build();
             AlarmSetting setting = AlarmSetting.builder().memberId(memberId)
                     .alarmSettingType(AlarmSettingType.NOTIFICATION).build();
-            Notification notice = Notification.builder().member(entityManager.find(Member.class, survivorId))
+            Notification notice = Notification.builder().memberId(survivorId)
                     .title("batch notice").contents("notice").build();
             entityManager.persist(ownAlarm);
             entityManager.persist(setting);
