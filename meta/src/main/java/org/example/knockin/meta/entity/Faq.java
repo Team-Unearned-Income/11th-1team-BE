@@ -3,11 +3,8 @@ package org.example.knockin.meta.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.knockin.meta.dto.FaqModifyDto;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.global.entity.BaseEntity;
 import org.hibernate.annotations.ColumnDefault;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
 
 @Getter
 @Entity

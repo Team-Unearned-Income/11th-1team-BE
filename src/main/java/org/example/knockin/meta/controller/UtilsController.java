@@ -76,13 +76,15 @@ public class UtilsController {
 
     @GetMapping("/meta/faq")
     @Operation(summary = "자주묻는 질문 목록 조회")
-    public CommonResponse<FaqListDto.Response> findFaqList(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+    public CommonResponse<FaqListDto.Response> findFaqList(
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return CommonResponse.status(HttpStatus.OK).body(faqService.findFaqList(pageable));
     }
 
     @GetMapping("/meta/faqAll")
     @Operation(summary = "자주묻는 질문 목록,상세 조회")
-    public CommonResponse<FaqAllListDto.Response> findFaqAllList(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+    public CommonResponse<FaqAllListDto.Response> findFaqAllList(
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return CommonResponse.status(HttpStatus.OK).body(faqService.findFaqAllList(pageable));
     }
 
@@ -117,7 +119,9 @@ public class UtilsController {
 
     @PostMapping("/presigned-url")
     @Operation(summary = "R2 PreSigned Url 호출")
-    public CommonResponse<PresignedUrlDto.Response> presignedUploadUrl(@Valid @RequestBody PresignedUrlDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
+    public CommonResponse<PresignedUrlDto.Response> presignedUploadUrl(
+            @Valid @RequestBody PresignedUrlDto.Request request,
+            @AuthenticationPrincipal PrincipalDetails principalDetails) {
         Long memberId = principalDetails.getMember().getId();
         return CommonResponse.status(HttpStatus.OK).body(metaService.presignedUploadUrl(request, memberId));
     }
