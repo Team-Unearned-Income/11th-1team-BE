@@ -1,24 +1,11 @@
 package org.example.knockin.meta.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.agreement.dto.TermsDetailDto;
-import org.example.knockin.agreement.dto.TermsListDto;
-import org.example.knockin.agreement.service.AgreementService;
-import org.example.knockin.life.dto.MetaLifestylePatternsDto;
-import org.example.knockin.life.service.impl.LifeStyleServiceImpl;
 import org.example.knockin.meta.dto.MetaRegionsDto;
 import org.example.knockin.meta.dto.PopularSearchDto;
 import org.example.knockin.meta.dto.PresignedUrlDto;
 import org.example.knockin.meta.entity.Region;
 import org.example.knockin.meta.service.FileService;
-import org.example.knockin.meta.service.impl.RegionServiceImpl;
-import org.example.knockin.meta.service.impl.SearchServiceImpl;
-import org.example.knockin.room.dto.MetaRoomAddOptionsDto;
-import org.example.knockin.room.dto.MetaRoomTypesDto;
-import org.example.knockin.room.entity.RoomExtraOption;
-import org.example.knockin.room.entity.RoomType;
-import org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl;
-import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,11 +17,7 @@ import java.util.stream.IntStream;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class MetaServiceImpl {
-    private final LifeStyleServiceImpl lifeStyleService;
     private final RegionServiceImpl regionService;
-    private final RoomTypeServiceImpl roomTypeService;
-    private final RoomExtraOptionServiceImpl roomExtraOptionService;
-    private final AgreementService agreementService;
     private final SearchServiceImpl searchService;
     private final FileService fileService;
 
@@ -50,41 +33,10 @@ public class MetaServiceImpl {
         return regionService.findByIdInWithChild(regionIds);
     }
 
-    public RoomType findByRoomTypeId(Long roomTypeId) {
-        return roomTypeService.findRoomType(roomTypeId);
-    }
-
-    public List<RoomType> findByRoomTypes(List<Long> roomTypes) {
-        return roomTypeService.findByRoomTypes(roomTypes);
-    }
-
-    public List<RoomExtraOption> findRoomExtraOptionsByIdIn(List<Long> ids) {
-        return roomExtraOptionService.findAllById(ids);
-    }
-
-    public TermsListDto.Response findTermList() {
-        List<TermsListDto.Response.TermsItem> termsItemList = agreementService.findByAgreementsIsCurrentAndIsDeleted();
-        return TermsListDto.Response.builder().terms(termsItemList).build();
-    }
-
-    public TermsDetailDto.Response findTermDetail(Long termsId) {
-        return agreementService.findUserAgreement(termsId);
-    }
-
     public PopularSearchDto.Response findPopSearch() {
         List<PopularSearchDto.Response.RankItem> rankItems = searchService.findPopSearch();
         IntStream.range(0, rankItems.size()).forEach(i -> rankItems.get(i).setId(i + 1L));
         return PopularSearchDto.Response.builder().rank(rankItems).build();
-    }
-
-    public MetaLifestylePatternsDto.Response findLifeStylePatterns() {
-        return MetaLifestylePatternsDto.Response.builder().patterns(lifeStyleService.findLifeStylePatterns()).build();
-    }
-
-    public MetaRoomTypesDto.Response findRoomTypes() {
-        return MetaRoomTypesDto.Response.builder()
-                .roomType(roomTypeService.findAllByIsDeleted(false))
-                .build();
     }
 
     public MetaRegionsDto.Response findRegions() {
@@ -92,11 +44,6 @@ public class MetaServiceImpl {
                 .region(regionService.findAll().stream().map(item ->
                         MetaRegionsDto.Response.RegionItem.builder().id(item.getId()).name(item.getName()).parentId(item.getParent() != null ? item.getParent().getId() : null).build()).toList())
                 .build();
-    }
-
-    public MetaRoomAddOptionsDto.Response findRoomAddOptions() {
-        return MetaRoomAddOptionsDto.Response.builder()
-                .roomAddOption(roomExtraOptionService.findAllByIsDeleted(false)).build();
     }
 
     public PresignedUrlDto.Response presignedUploadUrl(PresignedUrlDto.Request request, Long memberId) {

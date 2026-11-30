@@ -170,7 +170,7 @@ public class OnBoardingServiceImpl {
                         .comeableAt(request.getComeEnableAt()).build());
                 roomProfile = roomOfferProfile;
 
-                metaService.findByRoomTypes(request.getRoomProfile()).forEach(item -> {
+                roomTypeService.findByRoomTypes(request.getRoomProfile()).forEach(item -> {
                     offerRoomTypeList.add(OfferRoomType.builder().roomType(item).roomOfferProfile(roomOfferProfile).build());
                 });
                 roomTypeService.saveOfferRoomTypeAll(offerRoomTypeList);
@@ -195,7 +195,7 @@ public class OnBoardingServiceImpl {
                 });
                 roomSeekerProfileRegionService.saveAll(roomSeekerProfileRegionList);
 
-                metaService.findByRoomTypes(request.getRoomProfile()).forEach(item -> {
+                roomTypeService.findByRoomTypes(request.getRoomProfile()).forEach(item -> {
                     seekerRoomTypes.add(SeekerRoomType.builder().roomType(item).roomSeekerProfile(roomSeekerProfile).build());
                 });
                 roomTypeService.saveSeekerRoomTypeAll(seekerRoomTypes);
@@ -329,7 +329,7 @@ public class OnBoardingServiceImpl {
                 List<RoomSeekerProfileRegion> seekerRegions = metaService.findByRegions(request.getRegion()).stream().map(region -> RoomSeekerProfileRegion.builder().roomSeekerProfile(newSeekerProfile).regionId(region.getId()).build()).toList();
                 roomSeekerProfileRegionService.saveAll(seekerRegions);
 
-                List<SeekerRoomType> seekerRoomTypes = metaService.findByRoomTypes(request.getRoomProfile()).stream().map(roomType -> SeekerRoomType.builder().roomSeekerProfile(newSeekerProfile).roomType(roomType).build()).toList();
+                List<SeekerRoomType> seekerRoomTypes = roomTypeService.findByRoomTypes(request.getRoomProfile()).stream().map(roomType -> SeekerRoomType.builder().roomSeekerProfile(newSeekerProfile).roomType(roomType).build()).toList();
                 roomTypeService.saveSeekerRoomTypeAll(seekerRoomTypes);
             } else if (targetType == RoomProfileType.OFFER) {
                 Region region = metaService.findByRegionId(request.getRegion().getFirst())
@@ -344,11 +344,11 @@ public class OnBoardingServiceImpl {
                         .comeableAt(request.getComeEnableAt())
                         .build());
 
-                List<OfferRoomType> offerRoomTypes = metaService.findByRoomTypes(request.getRoomProfile()).stream().map(roomType -> OfferRoomType.builder().roomOfferProfile(newOfferProfile).roomType(roomType).build()).toList();
+                List<OfferRoomType> offerRoomTypes = roomTypeService.findByRoomTypes(request.getRoomProfile()).stream().map(roomType -> OfferRoomType.builder().roomOfferProfile(newOfferProfile).roomType(roomType).build()).toList();
                 roomTypeService.saveOfferRoomTypeAll(offerRoomTypes);
             }
         } else {
-            List<RoomType> roomTypeList = metaService.findByRoomTypes(request.getRoomProfile());
+            List<RoomType> roomTypeList = roomTypeService.findByRoomTypes(request.getRoomProfile());
 
             if (roomProfile instanceof RoomOfferProfile roomOfferProfile) {
                 Region region = metaService.findByRegionId(request.getRegion().getFirst()).orElseThrow(() -> new BusinessException(MetaErrorCode.REGION_NOT_FOUND));

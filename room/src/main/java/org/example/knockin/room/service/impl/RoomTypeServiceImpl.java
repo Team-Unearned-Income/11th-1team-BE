@@ -61,12 +61,19 @@ public class RoomTypeServiceImpl {
         return roomTypeRepository.findById(roomTypeId).orElseThrow(() -> new BusinessException(RoomTypeErrorCode.ROOM_TYPE_NOT_FOUND));
     }
 
+    // USEME
     public List<RoomType> findByRoomTypes(List<Long> roomTypes) {
         return roomTypeRepository.findByRoomTypes(roomTypes);
     }
 
-    public List<MetaRoomTypesDto.Response.RoomTypeItem> findAllByIsDeleted(boolean isDeleted) {
+    private List<MetaRoomTypesDto.Response.RoomTypeItem> findAllByIsDeleted(boolean isDeleted) {
         return roomTypeRepository.findAllByIsDeleted(isDeleted);
+    }
+
+    public MetaRoomTypesDto.Response findAllRoomTypesIsDeletedIsFalse() {
+        return MetaRoomTypesDto.Response.builder()
+                .roomType(findAllByIsDeleted(false))
+                .build();
     }
 
     @Transactional

@@ -43,6 +43,8 @@ public interface AgreementService {
 
     List<TermsListDto.Response.TermsItem> findByAgreementsIsCurrentAndIsDeleted();
 
+    TermsListDto.Response findTermList();
+
     List<AgreementLog> findByAgreementLogIsCurrent(List<Long> agreementIds);
 
     boolean saveMemberAgreement(List<Long> agreementIds, Long memberId);

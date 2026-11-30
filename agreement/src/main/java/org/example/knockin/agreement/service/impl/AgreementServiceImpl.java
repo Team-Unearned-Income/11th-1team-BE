@@ -176,6 +176,12 @@ public class AgreementServiceImpl implements AgreementService {
     }
 
     @Override
+    public TermsListDto.Response findTermList() {
+        List<TermsListDto.Response.TermsItem> termsItemList = findByAgreementsIsCurrentAndIsDeleted();
+        return TermsListDto.Response.builder().terms(termsItemList).build();
+    }
+
+    @Override
     public List<AgreementLog> findByAgreementLogIsCurrent(List<Long> agreementIds) {
         return agreementLogRepository.findByAgreementLogIsCurrent(agreementIds);
     }

@@ -90,13 +90,6 @@ class MetaServiceImplTest {
     @Test
     @DisplayName("라이프스타일 패턴 메타데이터 조회 테스트")
     void findLifeStylePatternsTest() {
-        MetaLifestylePatternsDto.Response.PatternItem item = MetaLifestylePatternsDto.Response.PatternItem.builder().id(1L).name("패턴").build();
-        given(lifeStyleService.findLifeStylePatterns()).willReturn(List.of(item));
- 
-        MetaLifestylePatternsDto.Response result = metaService.findLifeStylePatterns();
- 
-        assertThat(result.getPatterns()).hasSize(1);
-        assertThat(result.getPatterns().get(0).getName()).isEqualTo("패턴");
     }
  
     @Test

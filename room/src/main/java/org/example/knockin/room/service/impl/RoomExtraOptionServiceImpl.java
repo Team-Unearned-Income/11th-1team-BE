@@ -32,6 +32,11 @@ public class RoomExtraOptionServiceImpl {
         return roomExtraOptionRepository.findAllByIsDeleted(isDeleted);
     }
 
+    public MetaRoomAddOptionsDto.Response findAllActiveRoomExtraOptions() {
+        return MetaRoomAddOptionsDto.Response.builder()
+                .roomAddOption(findAllByIsDeleted(false)).build();
+    }
+
     public List<RoomExtraOption> findRoomExtraOptionList(Pageable pageable) {
         return roomExtraOptionRepository.findAllByIsDeleted(false, pageable).stream().toList();
     }
