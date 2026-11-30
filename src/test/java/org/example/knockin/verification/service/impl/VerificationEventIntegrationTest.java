@@ -7,6 +7,7 @@ import org.example.knockin.alarm.entity.AlarmSettingType;
 import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
 import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
 import org.example.knockin.global.entity.AuthenticateAlarmTemplate;
+import org.example.knockin.alarm.event.AuthenticationEventListener;
 import org.example.knockin.verification.entity.ApproveType;
 import org.example.knockin.verification.entity.Authentication;
 import org.example.knockin.verification.entity.AuthenticationApprove;
@@ -14,8 +15,8 @@ import org.example.knockin.verification.repository.AuthenticationApproveReposito
 import org.example.knockin.verification.repository.AuthenticationRepository;
 import org.example.knockin.verification.service.AuthenticationService;
 import org.example.knockin.verification.service.MailSendService;
-import org.example.knockin.verification.service.VerificationDeleteEvent;
-import org.example.knockin.verification.service.VerificationSaveEvent;
+import org.example.knockin.agreement.event.VerificationDeleteEvent;
+import org.example.knockin.agreement.event.VerificationSaveEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -1,4 +1,4 @@
-package org.example.knockin.inquiry.service;
+package org.example.knockin.alarm.event;
 
 public record InquiryReplyEvent(
         Long memberId,

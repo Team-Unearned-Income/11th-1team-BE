@@ -14,7 +14,7 @@ import org.example.knockin.inquiry.entity.InquiryComment;
 import org.example.knockin.inquiry.repository.InquiryCategoryRepository;
 import org.example.knockin.inquiry.repository.InquiryCommentRepository;
 import org.example.knockin.inquiry.repository.InquiryRepository;
-import org.example.knockin.inquiry.service.InquiryReplyEvent;
+import org.example.knockin.alarm.event.InquiryReplyEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
