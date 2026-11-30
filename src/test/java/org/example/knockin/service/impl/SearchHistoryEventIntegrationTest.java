@@ -1,6 +1,5 @@
 package org.example.knockin.service.impl;
 
-import org.example.knockin.meta.service.impl.RegionServiceImpl;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -25,6 +24,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
+import org.example.knockin.board.config.RoommateBoardPolicy;
 import org.example.knockin.board.dto.BoardListDto;
 import org.example.knockin.board.event.BoardKeywordSearchedEvent;
 import org.example.knockin.board.repository.RoommateBoardRepository;
@@ -33,20 +33,10 @@ import org.example.knockin.board.service.impl.RoommateBoardFileServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardInterestServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardOptionServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
-import org.example.knockin.declaration.service.impl.DeclarationServiceImpl;
-import org.example.knockin.board.config.RoommateBoardPolicy;
-import org.example.knockin.life.service.impl.MemberLifePatternService;
-import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
-import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
-import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.meta.entity.Search;
 import org.example.knockin.meta.event.SearchHistoryEventListener;
 import org.example.knockin.meta.repository.SearchRepository;
-import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
-import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
 import org.example.knockin.meta.service.impl.SearchServiceImpl;
-import org.example.knockin.util.service.RoommateScoreService;
-import org.example.knockin.verification.repository.AuthenticationRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -279,23 +269,8 @@ class SearchHistoryEventIntegrationTest {
         RoommateBoardServiceImpl boardService(RoommateBoardRepository repository, ApplicationEventPublisher publisher) {
             RoommateBoardPolicy policy = new RoommateBoardPolicy();
             policy.setComeableDateVisibleGraceDays(7);
-            return new RoommateBoardServiceImpl(
-                    repository,
-                    mock(MemberRepository.class),
-                    mock(RoomTypeServiceImpl.class),
-                    mock(RegionServiceImpl.class),
-                    mock(RoommateScoreService.class),
-                    mock(RoommateBoardFileServiceImpl.class),
-                    mock(PreferenceConditionServiceImpl.class),
-                    mock(MemberLifePatternService.class),
-                    mock(AuthenticationRepository.class),
-                    mock(RoommateBoardOptionServiceImpl.class),
-                    mock(RoommateBoardInterestServiceImpl.class),
-                    policy,
-                    publisher,
-                    mock(AlarmServiceImpl.class),
-                    mock(PushNotificationServiceImpl.class),
-                    mock(DeclarationServiceImpl.class));
+            return new RoommateBoardServiceImpl(repository, mock(RoommateBoardFileServiceImpl.class),
+                    mock(RoommateBoardOptionServiceImpl.class), mock(RoommateBoardInterestServiceImpl.class), policy, publisher);
         }
 
         @Bean(name = "taskExecutor", destroyMethod = "close")

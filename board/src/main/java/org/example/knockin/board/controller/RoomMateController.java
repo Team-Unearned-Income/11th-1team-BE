@@ -5,19 +5,29 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.board.dto.*;
+import org.example.knockin.board.dto.BoardDetailDto;
 import org.example.knockin.board.dto.BoardDto.Response;
-import org.example.knockin.util.dto.MatchDetailDto;
-import org.example.knockin.util.dto.MatchDto;
-import org.example.knockin.util.dto.MatchListDto;
-import org.example.knockin.util.dto.MatchScoreDto;
+import org.example.knockin.board.dto.BoardDto;
+import org.example.knockin.board.dto.BoardEditDto;
+import org.example.knockin.board.dto.BoardListDto;
+import org.example.knockin.board.dto.BoardModifyDto;
+import org.example.knockin.board.dto.BoardPreSignedDto;
+import org.example.knockin.board.dto.BoardPreSignedModifyDto;
+import org.example.knockin.board.service.RoommateBoardService;
 import org.example.knockin.declaration.dto.MemberReportDto;
 import org.example.knockin.declaration.dto.ReportDto;
 import org.example.knockin.global.api.CommonResponse;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
-import org.example.knockin.board.service.RoommateBoardService;
-import org.example.knockin.mate.service.RoommateMatchingService;
+import org.example.knockin.mate.event.RoommateMatchingDetailQueryEvent;
+import org.example.knockin.mate.event.RoommateMatchingLikeEvent;
+import org.example.knockin.mate.event.RoommateMatchingListQueryEvent;
+import org.example.knockin.mate.event.RoommateMatchingReportEvent;
+import org.example.knockin.util.dto.MatchDetailDto;
+import org.example.knockin.util.dto.MatchDto;
+import org.example.knockin.util.dto.MatchListDto;
+import org.example.knockin.util.dto.MatchScoreDto;
 import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
@@ -45,7 +55,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class RoomMateController {
 
     public final RoommateBoardService roommateBoardService;
-    private final RoommateMatchingService roommateMatchingService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @GetMapping("/boards")
     @Operation(
@@ -168,7 +178,7 @@ public class RoomMateController {
             @ParameterObject @Validated @ModelAttribute MatchListDto.Request request
     ) {
         Long memberId = details == null ? null : details.getMember().getId();
-        Slice<MatchListDto.Response> responses = roommateMatchingService.findMatchingList(memberId, request);
+        Slice<MatchListDto.Response> responses = new RoommateMatchingListQueryEvent(memberId, request).publish(eventPublisher);
         return CommonResponse.status(HttpStatus.OK).body(responses);
     }
 
@@ -179,7 +189,7 @@ public class RoomMateController {
             @PathVariable Long memberId
     ) {
         Long requesterId = details == null ? null : details.getMember().getId();
-        MatchDetailDto.Response response = roommateMatchingService.findMatchingDetail(memberId, requesterId);
+        MatchDetailDto.Response response = new RoommateMatchingDetailQueryEvent(memberId, requesterId).publish(eventPublisher);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -196,7 +206,7 @@ public class RoomMateController {
             @PathVariable Long memberId
     ) {
         Long senderId = details.getMember().getId();
-        MatchDto.Response response = roommateMatchingService.likeMatching(senderId, memberId);
+        MatchDto.Response response = new RoommateMatchingLikeEvent(senderId, memberId).publish(eventPublisher);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -208,8 +218,7 @@ public class RoomMateController {
             @AuthenticationPrincipal PrincipalDetails details
     ) {
         Long reporterId = details.getMember().getId();
-        MemberReportDto.Response response = roommateMatchingService.reportMatching(reporterId, memberId, request);
+        MemberReportDto.Response response = new RoommateMatchingReportEvent(reporterId, memberId, request).publish(eventPublisher);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 }
-

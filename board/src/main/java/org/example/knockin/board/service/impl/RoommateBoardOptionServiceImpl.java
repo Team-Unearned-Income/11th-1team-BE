@@ -9,17 +9,17 @@ import lombok.RequiredArgsConstructor;
 import org.example.knockin.board.dto.BoardDetailDto.Response.RoomExtraOptionInfo;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.entity.RoommateBoardOption;
-import org.example.knockin.room.entity.RoomExtraOption;
+import org.example.knockin.board.repository.RoommateBoardOptionRepository;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.MetaErrorCode;
-import org.example.knockin.board.repository.RoommateBoardOptionRepository;
-import org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl;
+import org.example.knockin.room.event.RoomExtraOptionIdsQueryEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 public class RoommateBoardOptionServiceImpl {
-    private final RoomExtraOptionServiceImpl roomExtraOptionService;
+    private final ApplicationEventPublisher eventPublisher;
     private final RoommateBoardOptionRepository roommateBoardOptionRepository;
 
     public List<RoommateBoardOption> saveByExtraOptionsIds(RoommateBoard roommateBoard, List<Long> ids) {
@@ -28,7 +28,7 @@ public class RoommateBoardOptionServiceImpl {
         }
 
         List<Long> uniqueIds = ids.stream().distinct().toList();
-        List<RoomExtraOption> roomExtraOptions = roomExtraOptionService.findAllById(uniqueIds);
+        List<Long> roomExtraOptions = new RoomExtraOptionIdsQueryEvent(uniqueIds).publish(eventPublisher);
 
         if (uniqueIds.size() != roomExtraOptions.size()) {
             throw new BusinessException(MetaErrorCode.EXTRA_OPTION_NOT_FOUND);
@@ -37,7 +37,7 @@ public class RoommateBoardOptionServiceImpl {
         return saveAll(roommateBoard, roomExtraOptions);
     }
 
-    public List<RoommateBoardOption> saveAll(RoommateBoard roommateBoard, List<RoomExtraOption> roomExtraOptions) {
+    public List<RoommateBoardOption> saveAll(RoommateBoard roommateBoard, List<Long> roomExtraOptions) {
         if (roomExtraOptions.isEmpty()) {
             return List.of();
         }
@@ -45,7 +45,7 @@ public class RoommateBoardOptionServiceImpl {
         List<RoommateBoardOption> roommateBoardOptions = roomExtraOptions.stream()
                 .map(roomExtraOption -> RoommateBoardOption.builder()
                         .roommateBoard(roommateBoard)
-                        .roomExtraOptionId(roomExtraOption.getId())
+                        .roomExtraOptionId(roomExtraOption)
                         .build())
                 .toList();
 

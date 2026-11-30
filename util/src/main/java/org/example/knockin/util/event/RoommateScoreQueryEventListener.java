@@ -1,8 +1,9 @@
 package org.example.knockin.util.event;
 
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Qualifier;
+import java.util.Optional;
 import org.example.knockin.util.service.RoommateScoreService;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -12,6 +13,11 @@ public class RoommateScoreQueryEventListener {
 
     public RoommateScoreQueryEventListener(@Qualifier("javaRoommateScoreV2Service") RoommateScoreService roommateScoreService) {
         this.roommateScoreService = roommateScoreService;
+    }
+
+    @EventListener
+    public void handle(RoommateCompatibilityQueryEvent event) {
+        event.complete(Optional.ofNullable(roommateScoreService.calculateScore(event.getMemberId(), event.getOpponentId())));
     }
 
     @EventListener
