@@ -1,5 +1,6 @@
 package org.example.knockin.room.service.impl;
 
+import org.example.knockin.room.dto.MetaRoomTypesDto;
 import org.example.knockin.room.entity.RoomType;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.RoomTypeErrorCode;
@@ -148,5 +149,22 @@ class RoomTypeServiceImplTest {
         assertThatThrownBy(() -> roomTypeService.findRoomType(id))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", RoomTypeErrorCode.ROOM_TYPE_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("삭제되지 않은 방 형태 메타데이터를 응답으로 감싸 반환한다")
+    void findAllRoomTypesIsDeletedIsFalseTest() {
+        // given
+        MetaRoomTypesDto.Response.RoomTypeItem item = MetaRoomTypesDto.Response.RoomTypeItem.builder()
+                .id(1L).name("원룸").image("http://example.com/icon.png").build();
+        given(roomTypeRepository.findAllByIsDeleted(false)).willReturn(List.of(item));
+
+        // when
+        MetaRoomTypesDto.Response result = roomTypeService.findAllRoomTypesIsDeletedIsFalse();
+
+        // then
+        assertThat(result.getRoomType()).hasSize(1);
+        assertThat(result.getRoomType().get(0).getName()).isEqualTo("원룸");
+        verify(roomTypeRepository).findAllByIsDeleted(false);
     }
 }

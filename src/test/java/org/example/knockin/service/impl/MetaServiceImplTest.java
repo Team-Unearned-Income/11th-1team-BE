@@ -1,21 +1,11 @@
 package org.example.knockin.service.impl;
  
-import org.example.knockin.agreement.dto.TermsDetailDto;
-import org.example.knockin.agreement.dto.TermsListDto;
-import org.example.knockin.agreement.service.impl.AgreementServiceImpl;
 import org.example.knockin.meta.service.impl.MetaServiceImpl;
 import org.example.knockin.meta.dto.MetaRegionsDto;
 import org.example.knockin.meta.dto.PopularSearchDto;
 import org.example.knockin.meta.entity.Region;
 import org.example.knockin.meta.service.impl.RegionServiceImpl;
 import org.example.knockin.meta.service.impl.SearchServiceImpl;
-import org.example.knockin.room.dto.MetaRoomAddOptionsDto;
-import org.example.knockin.room.dto.MetaRoomTypesDto;
-import org.example.knockin.room.entity.RoomType;
-import org.example.knockin.life.service.impl.LifeStyleServiceImpl;
-import org.example.knockin.life.dto.MetaLifestylePatternsDto;
-import org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl;
-import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,52 +17,17 @@ import java.util.List;
 import java.util.Optional;
  
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
  
 @ExtendWith(MockitoExtension.class)
 class MetaServiceImplTest {
  
-    @Mock private LifeStyleServiceImpl lifeStyleService;
     @Mock private RegionServiceImpl regionService;
-    @Mock private RoomTypeServiceImpl roomTypeService;
-    @Mock private RoomExtraOptionServiceImpl roomExtraOptionService;
-    @Mock private AgreementServiceImpl agreementService;
     @Mock private SearchServiceImpl searchService;
  
     @InjectMocks
     private MetaServiceImpl metaService;
- 
-    @Test
-    @DisplayName("약관 목록 조회 테스트")
-    void findTermListTest() {
-        TermsListDto.Response.TermsItem item = TermsListDto.Response.TermsItem.builder()
-                .id(1L).title("약관 제목").build();
-        given(agreementService.findByAgreementsIsCurrentAndIsDeleted()).willReturn(List.of(item));
- 
-        TermsListDto.Response result = metaService.findTermList();
- 
-        assertThat(result.getTerms()).hasSize(1);
-        assertThat(result.getTerms().get(0).getTitle()).isEqualTo("약관 제목");
-        assertThat(result.getTerms().get(0)).isSameAs(item);
-    }
- 
-    @Test
-    @DisplayName("약관 상세 조회 테스트")
-    void findTermDetailTest() {
-        TermsDetailDto.Response detail = TermsDetailDto.Response.builder()
-                .id(1L).contents("약관 내용").build();
-        given(agreementService.findUserAgreement(1L)).willReturn(detail);
- 
-        TermsDetailDto.Response result = metaService.findTermDetail(1L);
- 
-        assertThat(result.getId()).isEqualTo(1L);
-        assertThat(result.getContents()).isEqualTo("약관 내용");
-        assertThat(result).isSameAs(detail);
-        verify(agreementService).findUserAgreement(1L);
-    }
  
     @Test
     @DisplayName("인기 검색어 조회 테스트")
@@ -85,11 +40,6 @@ class MetaServiceImplTest {
         assertThat(result.getRank()).hasSize(1);
         assertThat(result.getRank().get(0).getId()).isEqualTo(1L);
         assertThat(result.getRank().get(0).getKeyword()).isEqualTo("키워드");
-    }
- 
-    @Test
-    @DisplayName("라이프스타일 패턴 메타데이터 조회 테스트")
-    void findLifeStylePatternsTest() {
     }
  
     @Test
@@ -110,32 +60,6 @@ class MetaServiceImplTest {
     }
  
     @Test
-    @DisplayName("방 유형 메타데이터 조회 테스트")
-    void findRoomTypesTest() {
-        MetaRoomTypesDto.Response.RoomTypeItem roomType = MetaRoomTypesDto.Response.RoomTypeItem.builder()
-                .id(1L).name("원룸").image("http://example.com/icon.png").build();
-        given(roomTypeService.findAllByIsDeleted(false)).willReturn(List.of(roomType));
- 
-        MetaRoomTypesDto.Response result = metaService.findRoomTypes();
- 
-        assertThat(result.getRoomType()).hasSize(1);
-        assertThat(result.getRoomType().get(0).getName()).isEqualTo("원룸");
-    }
- 
-    @Test
-    @DisplayName("방 추가 옵션 메타데이터 조회 테스트")
-    void findRoomAddOptionsTest() {
-        MetaRoomAddOptionsDto.Response.RoomAddOptionItem option = MetaRoomAddOptionsDto.Response.RoomAddOptionItem.builder()
-                .id(1L).name("에어컨").image("http://example.com/icon.png").build();
-        given(roomExtraOptionService.findAllByIsDeleted(false)).willReturn(List.of(option));
- 
-        MetaRoomAddOptionsDto.Response result = metaService.findRoomAddOptions();
- 
-        assertThat(result.getRoomAddOption()).hasSize(1);
-        assertThat(result.getRoomAddOption().get(0).getName()).isEqualTo("에어컨");
-    }
- 
-    @Test
     @DisplayName("ID로 지역 찾기 테스트")
     void findByRegionIdTest() {
         Region region = mock(Region.class);
@@ -146,14 +70,4 @@ class MetaServiceImplTest {
         assertThat(result).isPresent();
     }
  
-    @Test
-    @DisplayName("여러 ID로 방 유형 찾기 테스트")
-    void findByRoomTypesTest() {
-        RoomType roomType = mock(RoomType.class);
-        given(roomTypeService.findByRoomTypes(anyList())).willReturn(List.of(roomType));
- 
-        List<RoomType> result = metaService.findByRoomTypes(List.of(1L));
- 
-        assertThat(result).hasSize(1);
-    }
 }

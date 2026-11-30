@@ -196,7 +196,7 @@ class OnBoardingServiceImplTest {
  
         given(metaService.findByRegionId(anyLong())).willReturn(Optional.of(mock(Region.class)));
         given(roomProfileService.save(any(RoomOfferProfile.class))).willReturn(mock(RoomOfferProfile.class));
-        given(metaService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
+        given(roomTypeService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
  
         SaveProfileRoomInfoDto.Response response = onBoardingService.saveRoomInfoLogic(request, memberId);
  
@@ -216,7 +216,7 @@ class OnBoardingServiceImplTest {
  
         given(roomProfileService.save(any(RoomSeekerProfile.class))).willReturn(mock(RoomSeekerProfile.class));
         given(metaService.findByRegions(any())).willReturn(List.of(mock(Region.class)));
-        given(metaService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
+        given(roomTypeService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
  
         SaveProfileRoomInfoDto.Response response = onBoardingService.saveRoomInfoLogic(request, memberId);
  
@@ -241,7 +241,7 @@ class OnBoardingServiceImplTest {
                 .willReturn(List.of(10L));
         given(metaService.findByRegionId(anyLong())).willReturn(Optional.of(mock(Region.class)));
         given(roomProfileService.save(any(RoomOfferProfile.class))).willReturn(mock(RoomOfferProfile.class));
-        given(metaService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
+        given(roomTypeService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
  
         SaveProfileAllDto.Response response = onBoardingService.saveAll(request, memberId);
  
@@ -364,7 +364,7 @@ class OnBoardingServiceImplTest {
         given(roomProfileService.findByMemberId(member.getId())).willReturn(List.of(oldProfile));
         given(roomProfileService.save(any(RoomSeekerProfile.class))).willReturn(mock(RoomSeekerProfile.class));
         given(metaService.findByRegions(any())).willReturn(List.of(mock(Region.class)));
-        given(metaService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
+        given(roomTypeService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
  
         ModifyProfileRoomInfoDto.Response response = onBoardingService.modifyRoomInfoLogic(request, memberId);
  
