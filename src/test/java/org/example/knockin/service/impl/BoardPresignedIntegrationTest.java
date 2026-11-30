@@ -1,6 +1,5 @@
 package org.example.knockin.service.impl;
 
-import org.example.knockin.meta.service.impl.RegionServiceImpl;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -9,33 +8,34 @@ import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.example.knockin.board.config.RoommateBoardPolicy;
+import org.example.knockin.board.dto.BoardModifyDto.Request.ExistingFileDto;
 import org.example.knockin.board.dto.BoardPreSignedDto;
 import org.example.knockin.board.dto.BoardPreSignedModifyDto;
-import org.example.knockin.board.dto.BoardModifyDto.Request.ExistingFileDto;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.entity.RoommateBoardFile;
-import org.example.knockin.meta.entity.File;
-import org.example.knockin.meta.entity.FileType;
-import org.example.knockin.board.repository.RoommateBoardRepository;
 import org.example.knockin.board.repository.RoommateBoardFileRepository;
-import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
+import org.example.knockin.board.repository.RoommateBoardRepository;
 import org.example.knockin.board.service.impl.RoommateBoardFileServiceImpl;
-import org.example.knockin.board.service.impl.RoommateBoardOptionServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardInterestServiceImpl;
+import org.example.knockin.board.service.impl.RoommateBoardOptionServiceImpl;
+import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
 import org.example.knockin.global.config.JpaConfig;
 import org.example.knockin.global.config.QueryDslConfig;
-import org.example.knockin.board.config.RoommateBoardPolicy;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.FileErrorCode;
-import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
 import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.meta.entity.File;
+import org.example.knockin.meta.entity.FileType;
 import org.example.knockin.meta.entity.Region;
 import org.example.knockin.meta.repository.FileRepository;
 import org.example.knockin.meta.service.FileUploadService;
 import org.example.knockin.meta.service.impl.FileServiceImpl;
+import org.example.knockin.meta.service.impl.RegionServiceImpl;
 import org.example.knockin.room.entity.RoomType;
+import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
 import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,9 +52,26 @@ import org.springframework.test.context.transaction.TestTransaction;
 @DataJpaTest(properties = "spring.jpa.show-sql=false")
 @ActiveProfiles("test")
 @Import({JpaConfig.class, QueryDslConfig.class, RoommateBoardPolicy.class, RoommateBoardServiceImpl.class,
-        RoommateBoardFileServiceImpl.class, FileServiceImpl.class})
+        RoommateBoardFileServiceImpl.class, FileServiceImpl.class,
+        org.example.knockin.meta.event.BoardFileEventListener.class,
+        org.example.knockin.meta.event.ChatFileEventListener.class,
+        org.example.knockin.meta.event.RegionQueryEventListener.class,
+        BoardPresignedIntegrationTest.ValidationEvents.class})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class BoardPresignedIntegrationTest {
+    @org.springframework.boot.test.context.TestConfiguration
+    static class ValidationEvents {
+        @org.springframework.context.annotation.Bean
+        org.example.knockin.member.event.MemberChatQueryEventListener memberValidation(MemberRepository members) {
+            return new org.example.knockin.member.event.MemberChatQueryEventListener(members, null, null, null);
+        }
+
+        @org.springframework.context.annotation.Bean
+        org.example.knockin.room.event.BoardRoomValidationEventListener roomValidation(RoomTypeServiceImpl roomTypes) {
+            return new org.example.knockin.room.event.BoardRoomValidationEventListener(roomTypes, null);
+        }
+    }
+
     @Autowired RoommateBoardServiceImpl service;
     @Autowired RoommateBoardRepository boards;
     @Autowired RoommateBoardFileRepository boardFiles;

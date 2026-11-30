@@ -25,16 +25,7 @@ dependencyManagement {
 
 dependencies {
     api project(':common')
-    api project(':global')
-    implementation project(':member')
-    implementation project(':meta')
-    implementation project(':room')
-    implementation project(':life')
-    implementation project(':verification')
-    implementation project(':util')
-    implementation project(':alarm')
-    implementation project(':declaration')
-    implementation project(':mate')
+    implementation project(':global')
 
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'

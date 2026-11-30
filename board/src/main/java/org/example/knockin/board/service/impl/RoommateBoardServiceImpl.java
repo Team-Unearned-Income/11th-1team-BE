@@ -11,64 +11,65 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.board.dto.*;
-import org.example.knockin.declaration.service.DeclarationService;
-import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
-import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
-import org.example.knockin.board.service.RoommateBoardService;
+import org.example.knockin.alarm.event.BoardModerationAlarmEvent;
 import org.example.knockin.board.config.RoommateBoardPolicy;
+import org.example.knockin.board.dto.BoBoardDetailDto;
+import org.example.knockin.board.dto.BoBoardListDto;
+import org.example.knockin.board.dto.BoardDetailDto;
 import org.example.knockin.board.dto.BoardDetailDto.Response.Condition;
 import org.example.knockin.board.dto.BoardDetailDto.Response.ConditionWeight;
 import org.example.knockin.board.dto.BoardDetailDto.Response.FileDetailDto;
 import org.example.knockin.board.dto.BoardDetailDto.Response.Lifestyle;
 import org.example.knockin.board.dto.BoardDetailDto.Response.RoomExtraOptionInfo;
+import org.example.knockin.board.dto.BoardDto;
 import org.example.knockin.board.dto.BoardDto.Request.FileDto;
 import org.example.knockin.board.dto.BoardDto.Response;
+import org.example.knockin.board.dto.BoardEditDto;
 import org.example.knockin.board.dto.BoardEditDto.Response.RegionInfo;
 import org.example.knockin.board.dto.BoardEditDto.Response.RoomTypeInfo;
+import org.example.knockin.board.dto.BoardListDto;
+import org.example.knockin.board.dto.BoardModifyDto;
 import org.example.knockin.board.dto.BoardModifyDto.Request.ExistingFileDto;
 import org.example.knockin.board.dto.BoardModifyDto.Request.NewFileDto;
-import org.example.knockin.util.dto.Compatibility;
-import org.example.knockin.declaration.dto.ReportDto;
-import org.example.knockin.alarm.entity.Alarm;
-import org.example.knockin.alarm.entity.AlarmSettingType;
-import org.example.knockin.alarm.entity.AlarmType;
-import org.example.knockin.verification.entity.AuthenticationType;
+import org.example.knockin.board.dto.BoardPreSignedDto;
+import org.example.knockin.board.dto.BoardPreSignedModifyDto;
+import org.example.knockin.board.dto.MyBoardListDto;
 import org.example.knockin.board.entity.BoardAlarmTemplate;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.entity.RoommateBoardBadgeType;
 import org.example.knockin.board.entity.RoommateBoardFile;
 import org.example.knockin.board.entity.RoommateBoardOption;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.meta.entity.Region;
-import org.example.knockin.room.entity.RoomType;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.CommonErrorCode;
-import org.example.knockin.global.exception.FileErrorCode;
-import org.example.knockin.global.exception.MemberErrorCode;
-import org.example.knockin.global.exception.MetaErrorCode;
-import org.example.knockin.global.exception.RoommateBoardErrorCode;
-import org.example.knockin.global.util.DateUtils;
-import org.example.knockin.global.util.StringUtils;
+import org.example.knockin.board.event.BoardKeywordSearchedEvent;
 import org.example.knockin.board.repository.RoommateBoardRepository;
-import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
 import org.example.knockin.board.repository.row.BasicInfoRow;
 import org.example.knockin.board.repository.row.BoardBaseRow;
 import org.example.knockin.board.repository.row.BoardInterestCountRow;
 import org.example.knockin.board.repository.row.BoardThumbnailRow;
 import org.example.knockin.board.repository.row.EditFormRow;
 import org.example.knockin.board.repository.row.MyRoommateBoardRow;
+import org.example.knockin.board.service.RoommateBoardService;
+import org.example.knockin.declaration.dto.ReportDto;
+import org.example.knockin.declaration.event.BoardReportRequestedEvent;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.CommonErrorCode;
+import org.example.knockin.global.exception.FileErrorCode;
+import org.example.knockin.global.exception.RoommateBoardErrorCode;
+import org.example.knockin.global.util.DateUtils;
+import org.example.knockin.global.util.StringUtils;
+import org.example.knockin.life.event.MemberBoardLifestyleQueryEvent;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeightRow;
-import org.example.knockin.util.service.RoommateScoreService;
-import org.example.knockin.verification.repository.AuthenticationRepository;
-import org.example.knockin.life.service.impl.MemberLifePatternService;
-import org.example.knockin.member.repository.MemberRepository;
-import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
-import org.example.knockin.meta.service.impl.RegionServiceImpl;
-import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
-import org.example.knockin.board.event.BoardKeywordSearchedEvent;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.event.MemberExistsQueryEvent;
+import org.example.knockin.meta.event.RegionExistsQueryEvent;
+import org.example.knockin.room.event.RoomTypeExistsQueryEvent;
+import org.example.knockin.util.dto.Compatibility;
+import org.example.knockin.util.event.RoommateCompatibilityQueryEvent;
+import org.example.knockin.verification.entity.AuthenticationType;
+import org.example.knockin.verification.event.MemberAuthenticationTypesQueryEvent;
+import org.example.knockin.verification.event.MemberAuthenticationsQueryEvent;
+import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -85,21 +86,11 @@ import org.springframework.web.multipart.MultipartFile;
 @Transactional(readOnly = true)
 public class RoommateBoardServiceImpl implements RoommateBoardService {
     private final RoommateBoardRepository roommateBoardRepository;
-    private final MemberRepository memberRepository;
-    private final RoomTypeServiceImpl roomTypeService;
-    private final RegionServiceImpl regionService;
-    private final RoommateScoreService javaRoommateScoreV2Service;
     private final RoommateBoardFileServiceImpl roommateBoardFileService;
-    private final PreferenceConditionServiceImpl preferenceConditionService;
-    private final MemberLifePatternService memberLifePatternService;
-    private final AuthenticationRepository authenticationRepository;
     private final RoommateBoardOptionServiceImpl roommateBoardOptionService;
     private final RoommateBoardInterestServiceImpl roommateBoardInterestService;
     private final RoommateBoardPolicy roommateBoardPolicy;
     private final ApplicationEventPublisher eventPublisher;
-    private final AlarmServiceImpl alarmService;
-    private final PushNotificationServiceImpl pushNotificationService;
-    private final DeclarationService declarationService;
 
     @Override
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
@@ -115,13 +106,11 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
     @Override
     @Transactional
     public BoardDto.Response save(BoardDto.Request request, Long memberId, List<MultipartFile> files) {
-        Member member = memberRepository.findById(memberId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+        Long validatedMemberId = new MemberExistsQueryEvent(memberId).publish(eventPublisher);
 
-        RoomType roomType = roomTypeService.findRoomType(request.getRoomTypeId());
+        Long roomTypeId = new RoomTypeExistsQueryEvent(request.getRoomTypeId()).publish(eventPublisher);
 
-        Region region = regionService.findById(request.getRegionId())
-                .orElseThrow(() -> new BusinessException(MetaErrorCode.REGION_NOT_FOUND));
+        Long regionId = new RegionExistsQueryEvent(request.getRegionId()).publish(eventPublisher);
 
         List<FileDto> fileDtos = request.getImages();
 
@@ -132,7 +121,7 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
 
         List<MultipartFile> imageFiles = toImageFilesFromSaveRequest(fileDtos, files);
         List<Boolean> thumbnails = toThumbnailsFromSaveRequest(fileDtos);
-        RoommateBoard savedRoommateBoard = saveRoommateBoard(request, member, roomType, region);
+        RoommateBoard savedRoommateBoard = saveRoommateBoard(request, validatedMemberId, roomTypeId, regionId);
         saveRoommateBoardFiles(savedRoommateBoard, imageFiles, thumbnails);
 
         roommateBoardOptionService.saveByExtraOptionsIds(savedRoommateBoard, request.getExtraOptionIds());
@@ -156,13 +145,13 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
             validateThumbnailCount(images.stream().filter(BoardPreSignedDto.Request.FileDto::isThumbnail).count());
         }
 
-        Member member = memberRepository.findById(memberId).orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
-        RoomType roomType = roomTypeService.findRoomType(request.getRoomTypeId());
-        Region region = regionService.findById(request.getRegionId()).orElseThrow(() -> new BusinessException(MetaErrorCode.REGION_NOT_FOUND));
+        Long validatedMemberId = new MemberExistsQueryEvent(memberId).publish(eventPublisher);
+        Long roomTypeId = new RoomTypeExistsQueryEvent(request.getRoomTypeId()).publish(eventPublisher);
+        Long regionId = new RegionExistsQueryEvent(request.getRegionId()).publish(eventPublisher);
         RoommateBoard board = roommateBoardRepository.save(RoommateBoard.builder()
-                .memberId(member.getId()).title(request.getTitle()).contents(request.getContents())
+                .memberId(validatedMemberId).title(request.getTitle()).contents(request.getContents())
                 .deposit(request.getDeposit()).monthlyRent(request.getMountlyRent()).managementCost(request.getManagementCost())
-                .roomTypeId(roomType.getId()).regionId(region.getId()).comeableDateNegotiable(request.getComeableDateNegotiable())
+                .roomTypeId(roomTypeId).regionId(regionId).comeableDateNegotiable(request.getComeableDateNegotiable())
                 .comeableDate(request.getComeableDate()).build());
         roommateBoardOptionService.saveByExtraOptionsIds(board, request.getExtraOptionIds());
         roommateBoardFileService.saveAllPreSigned(board, images, memberId);
@@ -184,16 +173,16 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
         }
     }
 
-    private RoommateBoard saveRoommateBoard(BoardDto.Request request, Member member, RoomType roomType, Region region) {
+    private RoommateBoard saveRoommateBoard(BoardDto.Request request, Long memberId, Long roomTypeId, Long regionId) {
         RoommateBoard roommateBoard = RoommateBoard.builder()
-                .memberId(member.getId())
+                .memberId(memberId)
                 .title(request.getTitle())
                 .contents(request.getContents())
                 .deposit(request.getDeposit())
                 .monthlyRent(request.getMountlyRent())
                 .managementCost(request.getManagementCost())
-                .roomTypeId(roomType.getId())
-                .regionId(region.getId())
+                .roomTypeId(roomTypeId)
+                .regionId(regionId)
                 .comeableDateNegotiable(request.getComeableDateNegotiable())
                 .comeableDate(request.getComeableDate())
                 .build();
@@ -240,7 +229,7 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
                         (first, second) -> first
                 ));
         Map<Long, List<AuthenticationType>> authenticationsByMemberId =
-                authenticationRepository.findAcceptedByMemberIds(memberIds).stream()
+                findAuthentications(memberIds).stream()
                         .collect(Collectors.groupingBy(
                                 MemberAuthenticationRow::memberId,
                                 Collectors.mapping(MemberAuthenticationRow::type, Collectors.toList())
@@ -336,10 +325,10 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
 
         List<BoardDetailDto.Response.FileDetailDto> images = roommateBoardFileService.findFileDetailDtoByBoardId(boardId);
         List<RoomExtraOptionInfo> roomExtraOptions = roommateBoardOptionService.findExtraOptionsByBoardId(boardId);
-        List<Long> scoreLookupMemberIds = List.of(ownerId);
-        List<MatchingLifestyleRow> lifestyleRows = memberLifePatternService.findMatchingRowByMemberIdsIn(scoreLookupMemberIds);
-        List<MatchingPreferenceConditionRow> conditionRows = preferenceConditionService.findRowByMemberIdsIn(scoreLookupMemberIds);
-        List<MatchingPreferenceConditionWeightRow> conditionWeightRows = preferenceConditionService.findWeightRowByMemberIdsIn(scoreLookupMemberIds);
+        MemberBoardLifestyleQueryEvent.Details details = new MemberBoardLifestyleQueryEvent(ownerId, false).publish(eventPublisher);
+        List<MatchingLifestyleRow> lifestyleRows = details.lifestyles();
+        List<MatchingPreferenceConditionRow> conditionRows = details.conditions();
+        List<MatchingPreferenceConditionWeightRow> conditionWeightRows = details.weights();
 
         List<Lifestyle> lifestyles = lifestyleRows.stream()
                 .filter(row -> Objects.equals(row.memberId(), ownerId))
@@ -353,8 +342,8 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
                 .filter(row -> Objects.equals(row.memberId(), ownerId))
                 .map(this::toConditionWeight)
                 .toList();
-        Compatibility compatibility = javaRoommateScoreV2Service.calculateScore(memberId, ownerId);
-        List<AuthenticationType> authenticationTypes = authenticationRepository.getAcceptedAuthenticationTypeByMemberId(ownerId);
+        Compatibility compatibility = new RoommateCompatibilityQueryEvent(memberId, ownerId).publish(eventPublisher).orElse(null);
+        List<AuthenticationType> authenticationTypes = findAuthenticationTypes(ownerId);
 
         boolean interested = roommateBoardInterestService.existsActiveByBoardIdAndMemberId(boardId, memberId);
         boolean mine = ownerId.equals(memberId);
@@ -476,9 +465,10 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
         List<FileDetailDto> images = roommateBoardFileService.findFileDetailDtoByBoardId(boardId);
         List<RoomExtraOptionInfo> roomExtraOptions = roommateBoardOptionService.findExtraOptionsByBoardId(boardId);
 
-        List<Lifestyle> lifestyles = memberLifePatternService.findLifestyleRowsByMemberId(memberId).stream().map(this::toLifestyle).toList();
-        List<Condition> conditions = preferenceConditionService.findConditionRowsByMemberId(memberId).stream().map(this::toCondition).toList();
-        List<ConditionWeight> conditionWeights = preferenceConditionService.findConditionWeightRowsByMemberId(memberId).stream().map(this::toConditionWeight).toList();
+        MemberBoardLifestyleQueryEvent.Details details = new MemberBoardLifestyleQueryEvent(memberId, true).publish(eventPublisher);
+        List<Lifestyle> lifestyles = details.lifestyles().stream().map(this::toLifestyle).toList();
+        List<Condition> conditions = details.conditions().stream().map(this::toCondition).toList();
+        List<ConditionWeight> conditionWeights = details.weights().stream().map(this::toConditionWeight).toList();
 
         return BoardEditDto.Response.builder()
                 .images(images)
@@ -514,13 +504,12 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
 
         checkingIsOwner(roommateBoard, memberId);
 
-        RoomType roomType = roomTypeService.findRoomType(request.getRoomTypeId());
-        Region region = regionService.findById(request.getRegionId())
-                .orElseThrow(() -> new BusinessException(MetaErrorCode.REGION_NOT_FOUND));
+        Long roomTypeId = new RoomTypeExistsQueryEvent(request.getRoomTypeId()).publish(eventPublisher);
+        Long regionId = new RegionExistsQueryEvent(request.getRegionId()).publish(eventPublisher);
 
         roommateBoard.modifyBasicInfo(request);
-        roommateBoard.modifyRoomType(roomType.getId());
-        roommateBoard.modifyRegion(region.getId());
+        roommateBoard.modifyRoomType(roomTypeId);
+        roommateBoard.modifyRegion(regionId);
 
         List<RoommateBoardOption> existingBoardOptions = roommateBoardOptionService.findWithRoomExtraOptionByBoardId(boardId);
         roommateBoardOptionService.deleteByExtraOptionIds(existingBoardOptions, request.getDeleteExtraOptionIds());
@@ -570,11 +559,11 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
             validateThumbnailCount(existingImages.stream().filter(ExistingFileDto::isThumbnail).count() + newImages.stream().filter(BoardPreSignedModifyDto.Request.FileDto::isThumbnail).count());
         }
 
-        RoomType roomType = roomTypeService.findRoomType(request.getRoomTypeId());
-        Region region = regionService.findById(request.getRegionId()).orElseThrow(() -> new BusinessException(MetaErrorCode.REGION_NOT_FOUND));
+        Long roomTypeId = new RoomTypeExistsQueryEvent(request.getRoomTypeId()).publish(eventPublisher);
+        Long regionId = new RegionExistsQueryEvent(request.getRegionId()).publish(eventPublisher);
         board.modifyBasicInfo(request);
-        board.modifyRoomType(roomType.getId());
-        board.modifyRegion(region.getId());
+        board.modifyRoomType(roomTypeId);
+        board.modifyRegion(regionId);
 
         List<RoommateBoardOption> existingOptions = roommateBoardOptionService.findWithRoomExtraOptionByBoardId(boardId);
         roommateBoardOptionService.deleteByExtraOptionIds(existingOptions, request.getDeleteExtraOptionIds());
@@ -709,7 +698,7 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
                         (first, second) -> first
                 ));
         Map<Long, List<AuthenticationType>> authenticationsByMemberId =
-                authenticationRepository.findAcceptedByMemberIds(memberIds).stream()
+                findAuthentications(memberIds).stream()
                         .collect(Collectors.groupingBy(
                                 MemberAuthenticationRow::memberId,
                                 Collectors.mapping(MemberAuthenticationRow::type, Collectors.toList())
@@ -761,10 +750,9 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
         RoommateBoard roommateBoard = roommateBoardRepository.findByIdForUpdate(boardId)
                 .orElseThrow(() -> new BusinessException(RoommateBoardErrorCode.ROOMMATE_BOARD_NOT_FOUND));
 
-        Member member = memberRepository.findById(memberId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+        Long validatedMemberId = new MemberExistsQueryEvent(memberId).publish(eventPublisher);
 
-        roommateBoardInterestService.toggle(member.getId(), roommateBoard);
+        roommateBoardInterestService.toggle(validatedMemberId, roommateBoard);
 
         return new BoardDto.Response(LocalDateTime.now());
     }
@@ -792,10 +780,9 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
         RoommateBoard roommateBoard = roommateBoardRepository.findById(boardId)
                 .orElseThrow(() -> new BusinessException(RoommateBoardErrorCode.ROOMMATE_BOARD_NOT_FOUND));
 
-        Member member = memberRepository.findById(memberId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+        Long validatedMemberId = new MemberExistsQueryEvent(memberId).publish(eventPublisher);
 
-        declarationService.reportBoard(roommateBoard.getId(), member.getId(), request.getContents());
+        new BoardReportRequestedEvent(roommateBoard.getId(), validatedMemberId, request.getContents()).publish(eventPublisher);
 
         return new ReportDto.Response(LocalDateTime.now());
     }
@@ -816,19 +803,10 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
         RoommateBoard roommateBoard = roommateBoardRepository.findById(id).orElseThrow(() -> new BusinessException(RoommateBoardErrorCode.ROOMMATE_BOARD_NOT_FOUND));
         roommateBoard.softDelete(rejectReason);
 
-        Member member = memberRepository.findById(roommateBoard.getMemberId())
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
-        Alarm alarm = Alarm.builder()
-                .title(BoardAlarmTemplate.DELETE_BOARD.formatTitle())
-                .contents(BoardAlarmTemplate.DELETE_BOARD.formatContents(rejectReason))
-                .isRead(false)
-                .memberId(member.getId())
-                .expiredAt(LocalDateTime.now().plusDays(1))
-                .type(AlarmType.DEFAULT)
-                .build();
-
-        alarmService.sendToClient(member.getId(), BoardAlarmTemplate.DELETE_BOARD.name(), alarm);
-        pushNotificationService.send(member, AlarmSettingType.NOTIFICATION, BoardAlarmTemplate.DELETE_BOARD.formatTitle(), BoardAlarmTemplate.DELETE_BOARD.formatContents(rejectReason), BoardAlarmTemplate.DELETE_BOARD.formatDeepLink());
+        new BoardModerationAlarmEvent(roommateBoard.getMemberId(),
+                BoardAlarmTemplate.DELETE_BOARD.formatTitle(), BoardAlarmTemplate.DELETE_BOARD.formatContents(rejectReason),
+                BoardAlarmTemplate.DELETE_BOARD.formatDeepLink(), BoardAlarmTemplate.DELETE_BOARD.name())
+                .publish(eventPublisher);
 
         return roommateBoard;
     }
@@ -839,30 +817,23 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
         RoommateBoard roommateBoard = roommateBoardRepository.findById(id).orElseThrow(() -> new BusinessException(RoommateBoardErrorCode.ROOMMATE_BOARD_NOT_FOUND));
         roommateBoard.recoverDelete();
 
-        Member member = memberRepository.findById(roommateBoard.getMemberId())
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
-        Alarm alarm = Alarm.builder()
-                .title(BoardAlarmTemplate.RECOVER_BOARD.formatTitle())
-                .contents(BoardAlarmTemplate.RECOVER_BOARD.formatContents())
-                .isRead(false)
-                .memberId(member.getId())
-                .expiredAt(LocalDateTime.now().plusDays(1))
-                .type(AlarmType.DEFAULT)
-                .build();
-
-        alarmService.sendToClient(member.getId(), BoardAlarmTemplate.RECOVER_BOARD.name(), alarm);
-        pushNotificationService.send(member, AlarmSettingType.NOTIFICATION,BoardAlarmTemplate.RECOVER_BOARD.formatTitle(), BoardAlarmTemplate.RECOVER_BOARD.formatContents(), BoardAlarmTemplate.RECOVER_BOARD.formatDeepLink(roommateBoard.getId()));
+        new BoardModerationAlarmEvent(roommateBoard.getMemberId(),
+                BoardAlarmTemplate.RECOVER_BOARD.formatTitle(), BoardAlarmTemplate.RECOVER_BOARD.formatContents(),
+                BoardAlarmTemplate.RECOVER_BOARD.formatDeepLink(roommateBoard.getId()), BoardAlarmTemplate.RECOVER_BOARD.name())
+                .publish(eventPublisher);
 
         return roommateBoard;
     }
 
-    private String getFullRegionName(Region regionEntity) {
-        List<String> regionNames = new ArrayList<>();
-        Region current = regionEntity;
-        while (current != null) {
-            regionNames.addFirst(current.getName());
-            current = current.getParent();
-        }
-        return String.join(" ", regionNames);
+    private List<MemberAuthenticationRow> findAuthentications(List<Long> memberIds) {
+        MemberAuthenticationsQueryEvent event = new MemberAuthenticationsQueryEvent(memberIds);
+        eventPublisher.publishEvent(event);
+        return event.getResult();
+    }
+
+    private List<AuthenticationType> findAuthenticationTypes(Long memberId) {
+        MemberAuthenticationTypesQueryEvent event = new MemberAuthenticationTypesQueryEvent(memberId);
+        eventPublisher.publishEvent(event);
+        return event.getResult();
     }
 }

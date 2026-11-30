@@ -1,103 +1,115 @@
 package org.example.knockin.service.impl;
 
-import org.example.knockin.meta.service.impl.RegionServiceImpl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.StreamSupport;
-import org.example.knockin.board.dto.BoBoardDetailDto;
-import org.example.knockin.board.dto.BoBoardListDto;
-import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
+import org.example.knockin.alarm.event.BoardModerationAlarmEventListener;
 import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
 import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
-import org.example.knockin.verification.repository.AuthenticationRepository;
+import org.example.knockin.board.config.RoommateBoardPolicy;
+import org.example.knockin.board.dto.BoBoardDetailDto;
+import org.example.knockin.board.dto.BoBoardListDto;
 import org.example.knockin.board.dto.BoardDetailDto;
+import org.example.knockin.board.dto.BoardDetailDto.Response.RoomExtraOptionInfo;
 import org.example.knockin.board.dto.BoardDto;
-import org.example.knockin.board.dto.BoardPreSignedDto;
+import org.example.knockin.board.dto.BoardDto.Request.FileDto;
 import org.example.knockin.board.dto.BoardEditDto;
 import org.example.knockin.board.dto.BoardListDto;
 import org.example.knockin.board.dto.BoardModifyDto;
-import org.example.knockin.board.service.impl.RoommateBoardFileServiceImpl;
-import org.example.knockin.board.service.impl.RoommateBoardInterestServiceImpl;
-import org.example.knockin.board.service.impl.RoommateBoardOptionServiceImpl;
-import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
-import org.example.knockin.board.config.RoommateBoardPolicy;
-import org.example.knockin.board.dto.BoardDetailDto.Response.RoomExtraOptionInfo;
-import org.example.knockin.board.dto.BoardDto.Request.FileDto;
 import org.example.knockin.board.dto.BoardModifyDto.Request.ExistingFileDto;
 import org.example.knockin.board.dto.BoardModifyDto.Request.NewFileDto;
-import org.example.knockin.util.dto.Compatibility;
-import org.example.knockin.declaration.dto.ReportDto;
-import org.example.knockin.verification.entity.AuthenticationType;
+import org.example.knockin.board.dto.BoardPreSignedDto;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.entity.RoommateBoardBadgeType;
-import org.example.knockin.declaration.entity.RoommateBoardDeclaration;
 import org.example.knockin.board.entity.RoommateBoardFile;
 import org.example.knockin.board.entity.RoommateBoardInterest;
 import org.example.knockin.board.entity.RoommateBoardOption;
-import org.example.knockin.member.repository.MemberRepository;
-import org.example.knockin.meta.entity.File;
-import org.example.knockin.meta.entity.FileType;
-import org.example.knockin.life.service.impl.MemberLifePatternService;
-import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
-import org.example.knockin.life.entity.LifePatternType;
-import org.example.knockin.member.entity.Gender;
-import org.example.knockin.global.util.DateUtils;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.meta.entity.Region;
 import org.example.knockin.board.event.BoardKeywordSearchedEvent;
-import org.example.knockin.room.entity.RoomExtraOption;
-import org.example.knockin.room.entity.RoomType;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.CommonErrorCode;
-import org.example.knockin.global.exception.FileErrorCode;
-import org.example.knockin.global.exception.MemberErrorCode;
-import org.example.knockin.global.exception.MetaErrorCode;
-import org.example.knockin.global.exception.RoommateBoardErrorCode;
-import org.example.knockin.global.exception.RoomTypeErrorCode;
-import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
-import org.example.knockin.declaration.repository.RoommateBoardDeclarationRepository;
 import org.example.knockin.board.repository.RoommateBoardFileRepository;
 import org.example.knockin.board.repository.RoommateBoardInterestRepository;
 import org.example.knockin.board.repository.RoommateBoardOptionRepository;
 import org.example.knockin.board.repository.RoommateBoardRepository;
 import org.example.knockin.board.repository.row.BasicInfoRow;
 import org.example.knockin.board.repository.row.BoardBaseRow;
+import org.example.knockin.board.repository.row.BoardInterestCountRow;
 import org.example.knockin.board.repository.row.BoardThumbnailRow;
 import org.example.knockin.board.repository.row.EditFormRow;
-import org.example.knockin.meta.repository.FileRepository;
+import org.example.knockin.board.service.impl.RoommateBoardFileServiceImpl;
+import org.example.knockin.board.service.impl.RoommateBoardInterestServiceImpl;
+import org.example.knockin.board.service.impl.RoommateBoardOptionServiceImpl;
+import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
+import org.example.knockin.declaration.dto.ReportDto;
+import org.example.knockin.declaration.entity.RoommateBoardDeclaration;
+import org.example.knockin.declaration.event.BoardReportEventListener;
+import org.example.knockin.declaration.repository.MemberDeclarationRepository;
+import org.example.knockin.declaration.repository.RoommateBoardDeclarationRepository;
+import org.example.knockin.declaration.service.impl.DeclarationServiceImpl;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.CommonErrorCode;
+import org.example.knockin.global.exception.FileErrorCode;
+import org.example.knockin.global.exception.MemberErrorCode;
+import org.example.knockin.global.exception.MetaErrorCode;
+import org.example.knockin.global.exception.RoomTypeErrorCode;
+import org.example.knockin.global.exception.RoommateBoardErrorCode;
+import org.example.knockin.global.util.DateUtils;
+import org.example.knockin.life.entity.LifePatternType;
+import org.example.knockin.life.event.MemberBoardLifestyleQueryEventListener;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeightRow;
-import org.example.knockin.board.repository.row.BoardInterestCountRow;
+import org.example.knockin.life.service.impl.MemberLifePatternService;
+import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
+import org.example.knockin.member.entity.Gender;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.event.MemberChatQueryEventListener;
+import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.meta.entity.File;
+import org.example.knockin.meta.entity.FileType;
+import org.example.knockin.meta.entity.Region;
+import org.example.knockin.meta.event.BoardFileEventListener;
+import org.example.knockin.meta.event.ChatFileEventListener;
+import org.example.knockin.meta.event.RegionQueryEventListener;
+import org.example.knockin.meta.repository.FileRepository;
 import org.example.knockin.meta.service.FileService;
+import org.example.knockin.meta.service.impl.RegionServiceImpl;
+import org.example.knockin.room.entity.RoomExtraOption;
+import org.example.knockin.room.entity.RoomType;
+import org.example.knockin.room.event.BoardRoomValidationEventListener;
+import org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl;
+import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
+import org.example.knockin.support.ChatEventTestPublisher;
+import org.example.knockin.util.dto.Compatibility;
+import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import org.example.knockin.util.service.RoommateScoreService;
+import org.example.knockin.verification.entity.AuthenticationType;
+import org.example.knockin.verification.event.MemberAuthenticationsQueryEventListener;
+import org.example.knockin.verification.repository.AuthenticationRepository;
+import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.example.knockin.declaration.service.impl.DeclarationServiceImpl;
-import org.example.knockin.declaration.repository.MemberDeclarationRepository;
-import org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InOrder;
@@ -178,11 +190,18 @@ class RoommateBoardServiceImplTest {
     @Mock
     private RoomExtraOptionServiceImpl roomExtraOptionService;
 
+    private ChatEventTestPublisher events;
+
+    @AfterEach
+    void closeEvents() {
+        events.close();
+    }
+
     @BeforeEach
     void setUp() {
         // Keep the existing repository-level scenarios across the extracted board services.
-        roommateBoardFileService = spy(new RoommateBoardFileServiceImpl(roommateBoardFileRepository, fileService, fileRepository));
-        roommateBoardOptionService = spy(new RoommateBoardOptionServiceImpl(roomExtraOptionService, roommateBoardOptionRepository));
+        roommateBoardFileService = spy(new RoommateBoardFileServiceImpl(roommateBoardFileRepository, eventPublisher));
+        roommateBoardOptionService = spy(new RoommateBoardOptionServiceImpl(eventPublisher, roommateBoardOptionRepository));
         roommateBoardInterestService = spy(new RoommateBoardInterestServiceImpl(roommateBoardInterestRepository));
         DeclarationServiceImpl declarationService = new DeclarationServiceImpl(
                 mock(MemberDeclarationRepository.class), roommateBoardDeclarationRepository);
@@ -191,11 +210,25 @@ class RoommateBoardServiceImplTest {
         roommateBoardPolicy.setThumbnailImageMaxCount(1);
         roommateBoardPolicy.setComeableDateVisibleGraceDays(7);
         roommateBoardPolicy.setHotBadgeMinInterestCount(10);
+        events = new ChatEventTestPublisher(
+                new MemberChatQueryEventListener(memberRepository, null, null, null),
+                new BoardRoomValidationEventListener(roomTypeService, roomExtraOptionService),
+                new RegionQueryEventListener(regionService),
+                new BoardFileEventListener(fileService, fileRepository),
+                new ChatFileEventListener(fileService, fileRepository),
+                new MemberBoardLifestyleQueryEventListener(memberLifePatternService, preferenceConditionService),
+                new RoommateScoreQueryEventListener(roommateScoreService),
+                new MemberAuthenticationsQueryEventListener(authenticationRepository),
+                new BoardModerationAlarmEventListener(memberRepository, alarmService, pushNotificationService),
+                new BoardReportEventListener(declarationService, null));
+        org.mockito.Mockito.lenient().doAnswer(invocation -> {
+            events.publishEvent(invocation.getArgument(0, Object.class));
+            return null;
+        }).when(eventPublisher).publishEvent(any(Object.class));
         roommateBoardService = new RoommateBoardServiceImpl(
-                roommateBoardRepository, memberRepository, roomTypeService, regionService, roommateScoreService,
-                roommateBoardFileService, preferenceConditionService, memberLifePatternService,
-                authenticationRepository, roommateBoardOptionService, roommateBoardInterestService,
-                roommateBoardPolicy, eventPublisher, alarmService, pushNotificationService, declarationService);
+                roommateBoardRepository, roommateBoardFileService, roommateBoardOptionService,
+                roommateBoardInterestService, roommateBoardPolicy, eventPublisher);
+
     }
 
     @Captor
@@ -1997,7 +2030,7 @@ class RoommateBoardServiceImplTest {
         when(roomTypeService.findRoomType(1L)).thenReturn(RoomType.builder().id(1L).build());
         when(regionService.findById(2L)).thenReturn(Optional.of(Region.builder().id(2L).build()));
         when(roommateBoardRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        var file = File.builder().savedFileName("https://images.example.com/owned-key").build();
+        var file = File.builder().id(123L).savedFileName("https://images.example.com/owned-key").build();
         when(fileService.savePresigned("owned-key", "room.jpg", 42L, FileType.ROOMMATE_BOARD_IMAGE)).thenReturn(file);
         roommateBoardService.saveBoardPreSigned(request, 42L);
         verify(roommateBoardFileRepository).save(boardFileCaptor.capture());

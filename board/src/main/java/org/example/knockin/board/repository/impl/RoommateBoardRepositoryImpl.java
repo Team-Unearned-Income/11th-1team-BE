@@ -3,49 +3,50 @@ package org.example.knockin.board.repository.impl;
 import static org.example.knockin.board.entity.QRoommateBoard.roommateBoard;
 import static org.example.knockin.board.entity.QRoommateBoardFile.roommateBoardFile;
 import static org.example.knockin.board.entity.QRoommateBoardInterest.roommateBoardInterest;
-import static org.example.knockin.member.entity.QBasicInformationFile.basicInformationFile;
-import static org.example.knockin.meta.entity.QFile.file;
 import static org.example.knockin.member.entity.QBasicInformation.basicInformation;
+import static org.example.knockin.member.entity.QBasicInformationFile.basicInformationFile;
 import static org.example.knockin.member.entity.QBlock.block;
 import static org.example.knockin.member.entity.QMember.member;
 import static org.example.knockin.member.entity.QState.state;
+import static org.example.knockin.meta.entity.QFile.file;
 import static org.example.knockin.meta.entity.QRegion.region;
-import static org.example.knockin.room.entity.QRoomType.roomType;
 
+import com.querydsl.core.Tuple;
 import com.querydsl.core.types.*;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.jpa.JPAExpressions;
-import com.querydsl.jpa.JPQLSubQuery;
-import static org.example.knockin.declaration.entity.QRoommateBoardDeclaration.roommateBoardDeclaration;
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-
-import jakarta.persistence.LockModeType;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.example.knockin.board.dto.BoBoardDetailDto;
+import org.example.knockin.board.dto.BoBoardListDto;
+import org.example.knockin.board.dto.BoardListDto;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.repository.RoommateBoardRepositoryCustom;
 import org.example.knockin.board.repository.row.BasicInfoRow;
 import org.example.knockin.board.repository.row.BoardBaseRow;
 import org.example.knockin.board.repository.row.EditFormRow;
 import org.example.knockin.board.repository.row.MyRoommateBoardRow;
-import org.example.knockin.board.dto.BoBoardDetailDto;
-import org.example.knockin.board.dto.BoBoardListDto;
-import org.example.knockin.board.dto.BoardListDto;
+import org.example.knockin.declaration.event.BoardReportsDeleteEvent;
+import org.example.knockin.global.util.QueryDslUtils;
 import org.example.knockin.member.entity.Gender;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberState;
-import org.example.knockin.global.util.QueryDslUtils;
 import org.example.knockin.member.entity.QBasicInformation;
 import org.example.knockin.member.entity.QBasicInformationFile;
-import org.example.knockin.meta.entity.QFile;
 import org.example.knockin.meta.entity.QRegion;
-import org.example.knockin.room.entity.QRoomTypeFile;
+import org.example.knockin.room.event.RoomTypeCatalogQueryEvent;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -59,14 +60,14 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCustom {
     private final JPAQueryFactory jpaQueryFactory;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public void deleteForMembers(List<Long> memberIds) {
         if (memberIds.isEmpty()) return;
-        JPQLSubQuery<Long> boardIds = JPAExpressions.select(roommateBoard.id).from(roommateBoard)
-                .where(roommateBoard.memberId.in(memberIds));
-        jpaQueryFactory.delete(roommateBoardDeclaration)
-                .where(roommateBoardDeclaration.roommateBoardId.in(boardIds)).execute();
+        List<Long> boardIds = jpaQueryFactory.select(roommateBoard.id).from(roommateBoard)
+                .where(roommateBoard.memberId.in(memberIds)).fetch();
+        new BoardReportsDeleteEvent(boardIds).publish(eventPublisher);
         jpaQueryFactory.delete(roommateBoardInterest)
                 .where(roommateBoardInterest.memberId.in(memberIds)).execute();
         jpaQueryFactory.delete(roommateBoard).where(roommateBoard.memberId.in(memberIds)).execute();
@@ -74,6 +75,7 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
 
     @Override
     public Slice<BoardBaseRow> search(BoardListDto.Request request, Pageable pageable, LocalDateTime endDate, @Nullable Long requesterId) {
+        Map<Long, RoomTypeCatalogQueryEvent.Info> roomTypes = new RoomTypeCatalogQueryEvent().publish(eventPublisher);
         QRegion boardRegion = new QRegion("searchBoardRegion");
         QRegion parentRegion = new QRegion("searchParentRegion");
         QRegion grandParentRegion = new QRegion("searchGrandParentRegion");
@@ -82,7 +84,7 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
         String keyword = request.getKeyword();
 
         Predicate[] searchCondition = {
-                keywordContains(keyword, boardRegion, parentRegion, grandParentRegion),
+                keywordContains(keyword, boardRegion, parentRegion, grandParentRegion, roomTypes),
                 regionIn(request.getRegionIds(), boardRegion, parentRegion, grandParentRegion),
                 roomTypeIn(request.getRoomTypeIds()),
                 genderEq(request.getGender()),
@@ -96,16 +98,14 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
         };
 
         List<BoardBaseRow> content = jpaQueryFactory
-                .select(Projections.constructor(
-                        BoardBaseRow.class,
-                        roommateBoard.id,
+                .select(roommateBoard.id,
                         roommateBoard.title,
                         roommateBoard.deposit,
                         roommateBoard.monthlyRent,
                         roommateBoard.managementCost,
                         roommateBoard.comeableDate,
                         roommateBoard.hits,
-                        roomType.name,
+                        roommateBoard.roomTypeId,
                         boardRegion.name,
                         parentRegion.name,
                         grandParentRegion.name,
@@ -114,10 +114,9 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                         file.savedFileName,
                         latestBasicInformation.birth,
                         latestBasicInformation.gender,
-                        roommateBoard.createdAt
-                ))
+                        roommateBoard.createdAt)
                 .from(roommateBoard)
-                .join(roomType).on(roommateBoard.roomTypeId.eq(roomType.id))
+                .where(roommateBoard.roomTypeId.in(roomTypes.keySet()))
                 .join(boardRegion).on(roommateBoard.regionId.eq(boardRegion.id))
                 .leftJoin(boardRegion.parent, parentRegion)
                 .leftJoin(parentRegion.parent, grandParentRegion)
@@ -137,7 +136,24 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                 .orderBy(toBoardOrderSpecifiers(pageable.getSort()))
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize() + 1)
-                .fetch();
+                .fetch().stream().map(row -> new BoardBaseRow(
+                        row.get(roommateBoard.id),
+                        row.get(roommateBoard.title),
+                        row.get(roommateBoard.deposit),
+                        row.get(roommateBoard.monthlyRent),
+                        row.get(roommateBoard.managementCost),
+                        row.get(roommateBoard.comeableDate),
+                        row.get(roommateBoard.hits),
+                        roomTypes.get(row.get(roommateBoard.roomTypeId)).name(),
+                        row.get(boardRegion.name),
+                        row.get(parentRegion.name),
+                        row.get(grandParentRegion.name),
+                        row.get(member.id),
+                        row.get(latestBasicInformation.name),
+                        row.get(file.savedFileName),
+                        row.get(latestBasicInformation.birth),
+                        row.get(latestBasicInformation.gender),
+                        row.get(roommateBoard.createdAt))).collect(Collectors.toCollection(ArrayList::new));
 
         boolean hasNext = content.size() > pageable.getPageSize();
 
@@ -220,19 +236,18 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
 
     @Override
     public Optional<BasicInfoRow> getBasicInfo(Long boardId) {
+        Map<Long, RoomTypeCatalogQueryEvent.Info> roomTypes = new RoomTypeCatalogQueryEvent().publish(eventPublisher);
         QRegion boardRegion = new QRegion("boardRegion");
         QRegion parentRegion = new QRegion("parentRegion");
         QRegion grandParentRegion = new QRegion("grandParentRegion");
 
-        BasicInfoRow basicInfo = jpaQueryFactory
-                .select(Projections.constructor(
-                        BasicInfoRow.class,
-                        roommateBoard.id,
+        Tuple basicInfo = jpaQueryFactory
+                .select(roommateBoard.id,
                         roommateBoard.title,
                         roommateBoard.deposit,
                         roommateBoard.managementCost,
                         roommateBoard.monthlyRent,
-                        roomType.name,
+                        roommateBoard.roomTypeId,
                         boardRegion.name,
                         parentRegion.name,
                         grandParentRegion.name,
@@ -245,19 +260,17 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                         basicInformation.name,
                         file.savedFileName,
                         basicInformation.birth,
-                        basicInformation.gender
-                ))
+                        basicInformation.gender)
                 .from(roommateBoard)
                 .where(
                         roommateBoard.id.eq(boardId),
                         roommateBoard.isDeleted.isFalse()
                 )
-                .join(roomType).on(roommateBoard.roomTypeId.eq(roomType.id))
+                .where(roommateBoard.roomTypeId.in(roomTypes.keySet()))
                 .join(boardRegion).on(roommateBoard.regionId.eq(boardRegion.id))
                 .leftJoin(boardRegion.parent, parentRegion)
                 .leftJoin(parentRegion.parent, grandParentRegion)
                 .join(member).on(roommateBoard.memberId.eq(member.id))
-                // 1:N 관계이지만 서비스적으로 1:1 유지 가정
                 .leftJoin(basicInformation)
                 .on(basicInformation.id.eq(
                         JPAExpressions
@@ -265,7 +278,6 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                                 .from(basicInformation)
                                 .where(basicInformation.member.id.eq(member.id))
                 ))
-                // 1:N 관계이지만 서비스적으로 1:1 유지 가정
                 .leftJoin(basicInformationFile)
                 .on(basicInformationFile.id.eq(
                         JPAExpressions
@@ -277,11 +289,31 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                 .on(file.isDeleted.isFalse())
                 .fetchOne();
 
-        return Optional.ofNullable(basicInfo);
+        return Optional.ofNullable(basicInfo).map(row -> new BasicInfoRow(
+                        row.get(roommateBoard.id),
+                        row.get(roommateBoard.title),
+                        row.get(roommateBoard.deposit),
+                        row.get(roommateBoard.managementCost),
+                        row.get(roommateBoard.monthlyRent),
+                        roomTypes.get(row.get(roommateBoard.roomTypeId)).name(),
+                        row.get(boardRegion.name),
+                        row.get(parentRegion.name),
+                        row.get(grandParentRegion.name),
+                        row.get(roommateBoard.comeableDateNegotiable),
+                        row.get(roommateBoard.comeableDate),
+                        row.get(roommateBoard.createdAt),
+                        row.get(roommateBoard.hits),
+                        row.get(roommateBoard.contents),
+                        row.get(member.id),
+                        row.get(basicInformation.name),
+                        row.get(file.savedFileName),
+                        row.get(basicInformation.birth),
+                        row.get(basicInformation.gender)));
     }
 
     @Override
     public Page<MyRoommateBoardRow> findMyBoardList(Pageable page, Member memberEntity) {
+        Map<Long, RoomTypeCatalogQueryEvent.Info> roomTypes = new RoomTypeCatalogQueryEvent().publish(eventPublisher);
         QRegion boardRegion = new QRegion("searchBoardRegion");
         QRegion parentRegion = new QRegion("searchParentRegion");
         QRegion grandParentRegion = new QRegion("searchGrandParentRegion");
@@ -289,16 +321,14 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
         QBasicInformationFile latestBasicInformationFile = new QBasicInformationFile("searchLatestBasicInformationFile");
 
         List<MyRoommateBoardRow> content = jpaQueryFactory
-                .select(Projections.constructor(
-                        MyRoommateBoardRow.class,
-                        roommateBoard.id,
+                .select(roommateBoard.id,
                         roommateBoard.title,
                         roommateBoard.deposit,
                         roommateBoard.monthlyRent,
                         roommateBoard.managementCost,
                         roommateBoard.comeableDate,
                         roommateBoard.hits,
-                        roomType.name,
+                        roommateBoard.roomTypeId,
                         boardRegion.name,
                         parentRegion.name,
                         grandParentRegion.name,
@@ -307,10 +337,9 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                         file.savedFileName,
                         latestBasicInformation.birth,
                         latestBasicInformation.gender,
-                        roommateBoard.createdAt
-                ))
+                        roommateBoard.createdAt)
                 .from(roommateBoard)
-                .join(roomType).on(roommateBoard.roomTypeId.eq(roomType.id))
+                .where(roommateBoard.roomTypeId.in(roomTypes.keySet()))
                 .join(boardRegion).on(roommateBoard.regionId.eq(boardRegion.id))
                 .leftJoin(boardRegion.parent, parentRegion)
                 .leftJoin(parentRegion.parent, grandParentRegion)
@@ -330,12 +359,29 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                 .orderBy(toBoardOrderSpecifiers(page.getSort()))
                 .offset(page.getOffset())
                 .limit(page.getPageSize())
-                .fetch();
+                .fetch().stream().map(row -> new MyRoommateBoardRow(
+                        row.get(roommateBoard.id),
+                        row.get(roommateBoard.title),
+                        row.get(roommateBoard.deposit),
+                        row.get(roommateBoard.monthlyRent),
+                        row.get(roommateBoard.managementCost),
+                        row.get(roommateBoard.comeableDate),
+                        row.get(roommateBoard.hits),
+                        roomTypes.get(row.get(roommateBoard.roomTypeId)).name(),
+                        row.get(boardRegion.name),
+                        row.get(parentRegion.name),
+                        row.get(grandParentRegion.name),
+                        row.get(member.id),
+                        row.get(latestBasicInformation.name),
+                        row.get(file.savedFileName),
+                        row.get(latestBasicInformation.birth),
+                        row.get(latestBasicInformation.gender),
+                        row.get(roommateBoard.createdAt))).collect(Collectors.toCollection(ArrayList::new));
 
         Long total = jpaQueryFactory
                 .select(roommateBoard.count())
                 .from(roommateBoard)
-                .join(roomType).on(roommateBoard.roomTypeId.eq(roomType.id))
+                .where(roommateBoard.roomTypeId.in(roomTypes.keySet()))
                 .join(boardRegion).on(roommateBoard.regionId.eq(boardRegion.id))
                 .leftJoin(boardRegion.parent, parentRegion)
                 .leftJoin(parentRegion.parent, grandParentRegion)
@@ -346,50 +392,50 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
     }
 
     public Optional<EditFormRow> getEditRow(Long boardId) {
+        Map<Long, RoomTypeCatalogQueryEvent.Info> roomTypes = new RoomTypeCatalogQueryEvent().publish(eventPublisher);
         QRegion boardRegion = new QRegion("boardRegion");
         QRegion parentRegion = new QRegion("parentRegion");
         QRegion grandParentRegion = new QRegion("grandParentRegion");
-        QRoomTypeFile selectedRoomTypeFile = new QRoomTypeFile("selectedEditRoomTypeFile");
-        QRoomTypeFile latestRoomTypeFile = new QRoomTypeFile("latestEditRoomTypeFile");
-        QFile roomTypeImageFile = new QFile("editRoomTypeImageFile");
 
-        return Optional.ofNullable(jpaQueryFactory
-                .select(Projections.constructor(
-                        EditFormRow.class,
-                        roommateBoard.title,
+
+        Tuple editRow = jpaQueryFactory
+                .select(roommateBoard.title,
                         roommateBoard.deposit,
                         roommateBoard.monthlyRent,
                         roommateBoard.managementCost,
                         roommateBoard.roomTypeId,
-                        roomType.name,
-                        roomTypeImageFile.savedFileName,
                         boardRegion.id,
                         boardRegion.name,
                         parentRegion.name,
                         grandParentRegion.name,
                         roommateBoard.comeableDateNegotiable,
                         roommateBoard.comeableDate,
-                        roommateBoard.contents
-                ))
+                        roommateBoard.contents)
                 .from(roommateBoard)
                 .where(
                         roommateBoard.id.eq(boardId),
                         roommateBoard.isDeleted.isFalse()
                 )
-                .join(roomType).on(roommateBoard.roomTypeId.eq(roomType.id))
-                .leftJoin(selectedRoomTypeFile)
-                .on(selectedRoomTypeFile.id.eq(
-                        JPAExpressions
-                                .select(latestRoomTypeFile.id.max())
-                                .from(latestRoomTypeFile)
-                                .where(latestRoomTypeFile.roomType.eq(roomType))
-                ))
-                .leftJoin(roomTypeImageFile).on(selectedRoomTypeFile.fileId.eq(roomTypeImageFile.id))
-                .on(roomTypeImageFile.isDeleted.isFalse())
+                .where(roommateBoard.roomTypeId.in(roomTypes.keySet()))
                 .join(boardRegion).on(roommateBoard.regionId.eq(boardRegion.id))
                 .leftJoin(boardRegion.parent, parentRegion)
                 .leftJoin(parentRegion.parent, grandParentRegion)
-                .fetchOne());
+                .fetchOne();
+        return Optional.ofNullable(editRow).map(row -> new EditFormRow(
+                        row.get(roommateBoard.title),
+                        row.get(roommateBoard.deposit),
+                        row.get(roommateBoard.monthlyRent),
+                        row.get(roommateBoard.managementCost),
+                        row.get(roommateBoard.roomTypeId),
+                        roomTypes.get(row.get(roommateBoard.roomTypeId)).name(),
+                        roomTypes.get(row.get(roommateBoard.roomTypeId)).imageUrl(),
+                        row.get(boardRegion.id),
+                        row.get(boardRegion.name),
+                        row.get(parentRegion.name),
+                        row.get(grandParentRegion.name),
+                        row.get(roommateBoard.comeableDateNegotiable),
+                        row.get(roommateBoard.comeableDate),
+                        row.get(roommateBoard.contents)));
     }
 
     @Override
@@ -477,12 +523,16 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
             String keyword,
             QRegion boardRegion,
             QRegion parentRegion,
-            QRegion grandParentRegion
+            QRegion grandParentRegion,
+            Map<Long, RoomTypeCatalogQueryEvent.Info> roomTypes
     ) {
         if (!StringUtils.hasText(keyword)) return null;
         String normalizedKeyword = keyword.trim();
         return roommateBoard.title.containsIgnoreCase(normalizedKeyword)
-                .or(roomType.name.containsIgnoreCase(normalizedKeyword))
+                .or(roommateBoard.roomTypeId.in(roomTypes.values().stream()
+                        .filter(type -> type.name().toLowerCase(Locale.ROOT)
+                                .contains(normalizedKeyword.toLowerCase(Locale.ROOT)))
+                        .map(RoomTypeCatalogQueryEvent.Info::id).toList()))
                 .or(boardRegion.name.containsIgnoreCase(normalizedKeyword))
                 .or(parentRegion.name.containsIgnoreCase(normalizedKeyword))
                 .or(grandParentRegion.name.containsIgnoreCase(normalizedKeyword));

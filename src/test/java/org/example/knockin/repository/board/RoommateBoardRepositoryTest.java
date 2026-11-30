@@ -2,31 +2,30 @@ package org.example.knockin.repository.board;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import jakarta.persistence.EntityManager;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import jakarta.persistence.EntityManager;
 import org.example.knockin.board.dto.BoardDetailDto;
-import org.example.knockin.board.repository.RoommateBoardFileRepository;
-import org.example.knockin.board.repository.RoommateBoardInterestRepository;
-import org.example.knockin.board.repository.RoommateBoardOptionRepository;
-import org.example.knockin.board.repository.RoommateBoardRepository;
-import org.example.knockin.global.config.QueryDslConfig;
-import org.example.knockin.board.dto.BoardListDto;
 import org.example.knockin.board.dto.BoardDetailDto.Response.RoomExtraOptionInfo;
-import org.example.knockin.verification.entity.Authentication;
-import org.example.knockin.verification.entity.AuthenticationType;
-import org.example.knockin.verification.entity.LoginProviderType;
+import org.example.knockin.board.dto.BoardListDto;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.entity.RoommateBoardFile;
 import org.example.knockin.board.entity.RoommateBoardInterest;
 import org.example.knockin.board.entity.RoommateBoardOption;
-import org.example.knockin.member.entity.BasicInformationFile;
-import org.example.knockin.meta.entity.File;
-import org.example.knockin.meta.entity.FileType;
+import org.example.knockin.board.repository.RoommateBoardFileRepository;
+import org.example.knockin.board.repository.RoommateBoardInterestRepository;
+import org.example.knockin.board.repository.RoommateBoardOptionRepository;
+import org.example.knockin.board.repository.RoommateBoardRepository;
+import org.example.knockin.board.repository.row.BasicInfoRow;
+import org.example.knockin.board.repository.row.BoardBaseRow;
+import org.example.knockin.board.repository.row.BoardInterestCountRow;
+import org.example.knockin.board.repository.row.BoardThumbnailRow;
+import org.example.knockin.board.repository.row.EditFormRow;
+import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.life.entity.LifePattern;
 import org.example.knockin.life.entity.LifePatternFile;
 import org.example.knockin.life.entity.LifePatternInformation;
@@ -34,31 +33,32 @@ import org.example.knockin.life.entity.LifePatternType;
 import org.example.knockin.life.entity.MemberLifePattern;
 import org.example.knockin.life.entity.PreferenceCondition;
 import org.example.knockin.life.entity.PreferenceConditionWeight;
-import org.example.knockin.member.entity.BasicInformation;
-import org.example.knockin.member.entity.Block;
-import org.example.knockin.member.entity.Gender;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.entity.MemberRole;
-import org.example.knockin.member.entity.MemberState;
-import org.example.knockin.member.entity.State;
-import org.example.knockin.meta.entity.Region;
-import org.example.knockin.room.entity.RoomExtraOption;
-import org.example.knockin.room.entity.RoomExtraOptionFile;
-import org.example.knockin.room.entity.RoomType;
-import org.example.knockin.room.entity.RoomTypeFile;
-import org.example.knockin.verification.repository.AuthenticationRepository;
-import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
-import org.example.knockin.board.repository.row.BasicInfoRow;
-import org.example.knockin.board.repository.row.BoardBaseRow;
-import org.example.knockin.board.repository.row.BoardInterestCountRow;
-import org.example.knockin.board.repository.row.BoardThumbnailRow;
-import org.example.knockin.board.repository.row.EditFormRow;
 import org.example.knockin.life.repository.MemberLifePatternRepository;
 import org.example.knockin.life.repository.PreferenceConditionRepository;
 import org.example.knockin.life.repository.PreferenceConditionWeightRepository;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeightRow;
+import org.example.knockin.member.entity.BasicInformation;
+import org.example.knockin.member.entity.BasicInformationFile;
+import org.example.knockin.member.entity.Block;
+import org.example.knockin.member.entity.Gender;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.member.entity.MemberState;
+import org.example.knockin.member.entity.State;
+import org.example.knockin.meta.entity.File;
+import org.example.knockin.meta.entity.FileType;
+import org.example.knockin.meta.entity.Region;
+import org.example.knockin.room.entity.RoomExtraOption;
+import org.example.knockin.room.entity.RoomExtraOptionFile;
+import org.example.knockin.room.entity.RoomType;
+import org.example.knockin.room.entity.RoomTypeFile;
+import org.example.knockin.verification.entity.Authentication;
+import org.example.knockin.verification.entity.AuthenticationType;
+import org.example.knockin.verification.entity.LoginProviderType;
+import org.example.knockin.verification.repository.AuthenticationRepository;
+import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -75,7 +75,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import(QueryDslConfig.class)
+@Import({QueryDslConfig.class, org.example.knockin.room.event.BoardRoomMetadataQueryEventListener.class})
 @DisplayName("룸메이트 게시글 Repository")
 class RoommateBoardRepositoryTest {
 
@@ -105,6 +105,38 @@ class RoommateBoardRepositoryTest {
 
     @Autowired
     private EntityManager entityManager;
+
+    @Test
+    @DisplayName("방 유형 이벤트 조회 결과를 페이지네이션 전에 반영하고 누락된 유형의 게시글은 제외한다")
+    void roomTypeMetadataPreservesSearchPaginationAndMyBoardProjection() {
+        LocalDateTime cutoff = LocalDateTime.of(2026, 6, 1, 12, 0);
+        Member writer = persistMember("event-room-type-writer");
+        RoomType type = persistRoomType("Studio");
+        Region region = persistRegion("역삼동", 3, null);
+        RoommateBoard first = persistBoard("first", writer, type, region, cutoff.plusDays(1));
+        RoommateBoard second = persistBoard("second", writer, type, region, cutoff.plusDays(1));
+        RoommateBoard missing = persistBoard("missing", writer, type, region, cutoff.plusDays(1));
+        missing.modifyRoomType(-1L);
+        entityManager.flush();
+        entityManager.clear();
+        var request = defaultRequest();
+        request.setKeyword("  sTuDiO  ");
+        var page = PageRequest.of(0, 1);
+
+        var firstSlice = roommateBoardRepository.search(request, page, cutoff, null);
+        var secondSlice = roommateBoardRepository.search(request, page.next(), cutoff, null);
+        assertThat(firstSlice.getContent()).extracting(BoardBaseRow::boardId).containsExactly(second.getId());
+        assertThat(firstSlice.hasNext()).isTrue();
+        assertThat(secondSlice.getContent()).extracting(BoardBaseRow::boardId).containsExactly(first.getId());
+        assertThat(secondSlice.hasNext()).isFalse();
+        assertThat(firstSlice.getContent().getFirst().roomTypeName()).isEqualTo("Studio");
+        assertThat(roommateBoardRepository.getBasicInfo(missing.getId())).isEmpty();
+        assertThat(roommateBoardRepository.getEditRow(missing.getId())).isEmpty();
+        var ownBoards = roommateBoardRepository.findMyBoardList(PageRequest.of(0, 20), writer);
+        assertThat(ownBoards.getTotalElements()).isEqualTo(2);
+        assertThat(ownBoards.getContent()).extracting(org.example.knockin.board.repository.row.MyRoommateBoardRow::getRoomTypeName)
+                .containsExactly("Studio", "Studio");
+    }
 
     @Test
     @DisplayName("입주 가능시기가 노출 기준일 이전인 게시글은 목록에서 제외한다")
