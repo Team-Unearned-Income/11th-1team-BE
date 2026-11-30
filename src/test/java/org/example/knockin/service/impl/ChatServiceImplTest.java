@@ -6,9 +6,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -16,19 +16,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import org.example.knockin.util.dto.Compatibility;
-import org.example.knockin.life.entity.MemberLifePatternLog;
-import org.example.knockin.life.entity.MemberLifePatternLogDegree;
-import org.example.knockin.life.entity.PreferenceConditionLog;
-import org.example.knockin.life.entity.PreferenceConditionLogDegree;
-import org.example.knockin.life.entity.PreferenceConditionWeightLog;
-import org.example.knockin.life.entity.PreferenceConditionWeightLogDegree;
-import org.example.knockin.life.repository.MemberLifePatternLogRepository;
-import org.example.knockin.life.repository.PreferenceConditionLogRepository;
-import org.example.knockin.life.repository.PreferenceConditionWeightLogRepository;
-
+import org.example.knockin.alarm.event.ChatAlarmEventListener;
 import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
-import org.example.knockin.verification.repository.AuthenticationRepository;
+import org.example.knockin.board.repository.RoommateBoardRepository;
 import org.example.knockin.chat.dto.ChatMessageDto;
 import org.example.knockin.chat.dto.ChatRoomCreateDto;
 import org.example.knockin.chat.dto.ChatRoomDetailDto;
@@ -38,17 +28,8 @@ import org.example.knockin.chat.dto.ChatRoomLeftEvent;
 import org.example.knockin.chat.dto.ChatRoomListDto;
 import org.example.knockin.chat.dto.ChatRoomMessageEvent;
 import org.example.knockin.chat.dto.ChatSocketResponse;
-import org.example.knockin.chat.service.impl.ChatRoomFileServiceImpl;
-import org.example.knockin.chat.service.impl.ChatRoomMemberServiceImpl;
-import org.example.knockin.chat.service.impl.ChatRoomMessageServiceImpl;
-import org.example.knockin.chat.service.impl.ChatServiceImpl;
-import org.example.knockin.chat.service.impl.ChattingRequiredServiceImpl;
-import org.example.knockin.chat.service.impl.ChattingRoomServiceImpl;
-import org.example.knockin.chat.service.impl.ChattingScoreServiceImpl;
 import org.example.knockin.chat.dto.EventType;
 import org.example.knockin.chat.dto.MessageType;
-import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredInfo;
-import org.example.knockin.verification.entity.AuthenticationType;
 import org.example.knockin.chat.entity.ChatRoomFile;
 import org.example.knockin.chat.entity.ChatRoomMember;
 import org.example.knockin.chat.entity.ChatRoomMessage;
@@ -56,43 +37,70 @@ import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
 import org.example.knockin.chat.entity.ChattingRoom;
 import org.example.knockin.chat.entity.ChattingScore;
-import org.example.knockin.member.repository.BasicInformationFileRepository;
-import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
-import org.example.knockin.member.repository.BlockRepository;
-import org.example.knockin.meta.entity.File;
-import org.example.knockin.meta.entity.FileType;
-import org.example.knockin.member.entity.BasicInformation;
-import org.example.knockin.member.entity.Gender;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.entity.MemberState;
-import org.example.knockin.member.entity.State;
-import org.example.knockin.mate.entity.RoommateMatchingRequired;
-import org.example.knockin.mate.entity.RoommateRequiredStatus;
-import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.chat.exception.ChattingErrorCode;
-import org.example.knockin.global.exception.FileErrorCode;
-import org.example.knockin.global.exception.MemberErrorCode;
-import org.example.knockin.global.util.DateUtils;
-import org.example.knockin.board.repository.RoommateBoardRepository;
 import org.example.knockin.chat.repository.ChatRoomFileRepository;
 import org.example.knockin.chat.repository.ChatRoomMemberRepository;
 import org.example.knockin.chat.repository.ChatRoomMessageRepository;
 import org.example.knockin.chat.repository.ChattingRequiredRepository;
 import org.example.knockin.chat.repository.ChattingRoomRepository;
 import org.example.knockin.chat.repository.ChattingScoreRepository;
+import org.example.knockin.chat.repository.row.ChatRoomListRow;
+import org.example.knockin.chat.repository.row.ChatRoomUnreadCountRow;
+import org.example.knockin.chat.service.impl.ChatRoomFileServiceImpl;
+import org.example.knockin.chat.service.impl.ChatRoomMemberServiceImpl;
+import org.example.knockin.chat.service.impl.ChatRoomMessageServiceImpl;
+import org.example.knockin.chat.service.impl.ChatServiceImpl;
+import org.example.knockin.chat.service.impl.ChattingRequiredServiceImpl;
+import org.example.knockin.chat.service.impl.ChattingRoomServiceImpl;
+import org.example.knockin.chat.service.impl.ChattingScoreServiceImpl;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.FileErrorCode;
+import org.example.knockin.global.exception.MemberErrorCode;
+import org.example.knockin.global.util.DateUtils;
+import org.example.knockin.life.entity.MemberLifePatternLog;
+import org.example.knockin.life.entity.MemberLifePatternLogDegree;
+import org.example.knockin.life.entity.PreferenceConditionLog;
+import org.example.knockin.life.entity.PreferenceConditionLogDegree;
+import org.example.knockin.life.entity.PreferenceConditionWeightLog;
+import org.example.knockin.life.entity.PreferenceConditionWeightLogDegree;
+import org.example.knockin.life.event.LifeChatQueryEventListener;
+import org.example.knockin.life.repository.MemberLifePatternLogRepository;
+import org.example.knockin.life.repository.PreferenceConditionLogRepository;
+import org.example.knockin.life.repository.PreferenceConditionWeightLogRepository;
+import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredInfo;
+import org.example.knockin.mate.entity.RoommateMatchingRequired;
+import org.example.knockin.mate.entity.RoommateRequiredStatus;
+import org.example.knockin.mate.event.ChatRoommateEventListener;
+import org.example.knockin.mate.repository.MyRoommateRepository;
+import org.example.knockin.mate.repository.RoommateMatchingRequiredRepository;
 import org.example.knockin.mate.service.impl.RoommateMatchingRequiredServiceImpl;
-import org.example.knockin.meta.repository.FileRepository;
+import org.example.knockin.member.entity.BasicInformation;
+import org.example.knockin.member.entity.Gender;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.entity.MemberState;
+import org.example.knockin.member.entity.State;
+import org.example.knockin.member.event.MemberChatQueryEventListener;
+import org.example.knockin.member.repository.BasicInformationFileRepository;
 import org.example.knockin.member.repository.BasicInformationRepository;
+import org.example.knockin.member.repository.BlockRepository;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.StateRepository;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
-import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
-import org.example.knockin.chat.repository.row.ChatRoomListRow;
-import org.example.knockin.chat.repository.row.ChatRoomUnreadCountRow;
-import org.example.knockin.mate.repository.RoommateMatchingRequiredRepository;
-import org.example.knockin.mate.repository.MyRoommateRepository;
+import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
+import org.example.knockin.meta.entity.File;
+import org.example.knockin.meta.entity.FileType;
+import org.example.knockin.meta.event.ChatFileEventListener;
+import org.example.knockin.meta.repository.FileRepository;
 import org.example.knockin.meta.service.FileService;
+import org.example.knockin.support.ChatEventTestPublisher;
+import org.example.knockin.util.dto.Compatibility;
+import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import org.example.knockin.util.service.RoommateScoreService;
+import org.example.knockin.verification.entity.AuthenticationType;
+import org.example.knockin.verification.event.MemberAuthenticationsQueryEventListener;
+import org.example.knockin.verification.repository.AuthenticationRepository;
+import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -183,6 +191,13 @@ class ChatServiceImplTest {
     @InjectMocks
     private ChatServiceImpl chatService;
 
+    private ChatEventTestPublisher events;
+
+    @AfterEach
+    void closeEvents() {
+        events.close();
+    }
+
     @BeforeEach
     void setUp() {
         org.mockito.Mockito.lenient()
@@ -191,26 +206,28 @@ class ChatServiceImplTest {
         BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, org.mockito.Mockito.mock(
                 BasicInformationFileRepository.class));
 
+        events = new ChatEventTestPublisher(
+                new MemberChatQueryEventListener(memberRepository, stateRepository, blockRepository, basicInformationService),
+                new ChatRoommateEventListener(myRoommateRepository,
+                        new RoommateMatchingRequiredServiceImpl(roommateMatchingRequiredRepository), null),
+                new ChatFileEventListener(fileService, fileRepository),
+                new ChatAlarmEventListener(memberRepository, basicInformationService, null, pushNotificationService),
+                new MemberAuthenticationsQueryEventListener(authenticationRepository),
+                new RoommateScoreQueryEventListener(roommateScoreService),
+                new LifeChatQueryEventListener(null, memberLifePatternLogRepository,
+                        preferenceConditionLogRepository, preferenceConditionWeightLogRepository, null));
+        org.mockito.Mockito.lenient().doAnswer(invocation -> {
+            events.publishEvent(invocation.getArgument(0, Object.class));
+            return null;
+        }).when(publisher).publishEvent(any(Object.class));
         chatService = new ChatServiceImpl(
                 new ChattingRoomServiceImpl(chattingRoomRepository),
                 new ChatRoomMemberServiceImpl(chatRoomMemberRepository),
-                messagingTemplate,
-                publisher,
+                messagingTemplate, publisher,
                 new ChatRoomMessageServiceImpl(chatRoomMessageRepository),
-                fileService,
                 new ChatRoomFileServiceImpl(chatRoomFileRepository),
-                basicInformationService,
-                new RoommateMatchingRequiredServiceImpl(roommateMatchingRequiredRepository),
                 new ChattingRequiredServiceImpl(chattingRequiredRepository),
-                memberRepository,
-                stateRepository,
-                roommateScoreService,
-                new ChattingScoreServiceImpl(chattingScoreRepository, roommateScoreService,
-                        memberLifePatternLogRepository, preferenceConditionLogRepository, preferenceConditionWeightLogRepository),
-                blockRepository,
-                pushNotificationService,
-                authenticationRepository,
-                myRoommateRepository
+                new ChattingScoreServiceImpl(chattingScoreRepository, publisher)
         );
         ReflectionTestUtils.setField(chatService, "chatRoomLimitPerMember", 15L);
     }
@@ -320,7 +337,8 @@ class ChatServiceImplTest {
         when(chattingScoreRepository.findOneByChattingRequiredIdAndMemberId(100L, memberId))
                 .thenReturn(Optional.of(chattingScore));
         when(blockRepository.existsActiveBlockBetweenMembers(memberId, opponent.getId())).thenReturn(true);
-        when(myRoommateRepository.isExistRoomMate(opponent)).thenReturn(true);
+        when(myRoommateRepository.findWithRequiredByMemberId(opponent.getId()))
+                .thenReturn(Optional.of(mock(org.example.knockin.mate.entity.MyRoommate.class)));
 
         // When
         ChatRoomDetailDto.Response response = chatService.getChatRoomDetail(chatRoomId, memberId);
@@ -336,7 +354,7 @@ class ChatServiceImplTest {
         assertThat(response.getMatchingRequiredList()).isSameAs(matchingRequiredList);
         assertThat(response.isBlocked()).isTrue();
         assertThat(response.isOpponentHasRoommate()).isTrue();
-        verify(myRoommateRepository).isExistRoomMate(opponent);
+        verify(myRoommateRepository).findWithRequiredByMemberId(opponent.getId());
         verify(roommateScoreService, never()).calculateSimpleScore(memberId, opponent.getId());
 
         InOrder detailOrder = inOrder(
@@ -418,7 +436,7 @@ class ChatServiceImplTest {
         assertThat(response.isBlocked()).isFalse();
         assertThat(response.isOpponentHasRoommate()).isFalse();
         verify(chatRoomMessageRepository).markUnreadMessagesAsRead(chatRoomId, memberId);
-        verify(myRoommateRepository).isExistRoomMate(opponent);
+        verify(myRoommateRepository).findWithRequiredByMemberId(opponent.getId());
     }
 
     @Test
@@ -618,6 +636,7 @@ class ChatServiceImplTest {
         ChatRoomMember roomMember = activeRoomMember(member, chattingRoom());
         MultipartFile multipartFile = multipartFile(false);
         File file = chatImage("chat-image.jpg");
+        ReflectionTestUtils.setField(file, "id", 123L);
         when(chatRoomMemberRepository.findActiveMemberByRoomIdAndMemberId(chatRoomId, memberId))
                 .thenReturn(Optional.of(roomMember));
         when(chatRoomMemberRepository.findPartnerMemberId(roomMember, chatRoomId)).thenReturn(opponent.getId());
@@ -740,7 +759,7 @@ class ChatServiceImplTest {
         assertThat(messageCaptor.getValue().getChattingRoom()).isSameAs(chattingRoom);
         assertThat(messageCaptor.getValue().getType()).isEqualTo(MessageType.TEXT);
 
-        ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<ChatRoomMessageEvent> eventCaptor = ArgumentCaptor.forClass(ChatRoomMessageEvent.class);
         verify(publisher).publishEvent(eventCaptor.capture());
         ChatRoomMessageEvent event = (ChatRoomMessageEvent) eventCaptor.getValue();
         assertThat(event.chatRoomId()).isEqualTo(chatId);
@@ -771,6 +790,7 @@ class ChatServiceImplTest {
         ChatRoomMember roomMember = activeRoomMember(member, chattingRoom);
         ChatMessageDto.Request request = imageMessageRequest("chat-image.jpg");
         File file = chatImage("chat-image.jpg");
+        ReflectionTestUtils.setField(file, "id", 123L);
         ChatRoomMessage savedMessage = ChatRoomMessage.builder()
                 .contents("사진을 보냈습니다.")
                 .memberId(member.getId())
@@ -807,7 +827,7 @@ class ChatServiceImplTest {
         assertThat(chatRoomFileCaptor.getValue().getFileId()).isEqualTo(file.getId());
         assertThat(chatRoomFileCaptor.getValue().getChatRoomMessage()).isSameAs(savedMessage);
 
-        ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<ChatRoomMessageEvent> eventCaptor = ArgumentCaptor.forClass(ChatRoomMessageEvent.class);
         verify(publisher).publishEvent(eventCaptor.capture());
         ChatRoomMessageEvent event = (ChatRoomMessageEvent) eventCaptor.getValue();
         assertThat(event.messageType()).isEqualTo(MessageType.IMAGE);
@@ -851,7 +871,8 @@ class ChatServiceImplTest {
         assertThat(messageCaptor.getValue().getMemberId()).isEqualTo(member.getId());
         assertThat(messageCaptor.getValue().getChattingRoom()).isSameAs(chattingRoom);
         assertThat(messageCaptor.getValue().getType()).isEqualTo(MessageType.IMAGE);
-        verifyNoInteractions(chatRoomFileRepository, publisher, messagingTemplate);
+        verifyNoInteractions(chatRoomFileRepository, messagingTemplate);
+        verify(publisher, never()).publishEvent(any(ChatRoomMessageEvent.class));
     }
 
     @Test
@@ -879,7 +900,6 @@ class ChatServiceImplTest {
                 chattingRoomRepository,
                 chatRoomMessageRepository,
                 chatRoomFileRepository,
-                publisher,
                 messagingTemplate
         );
     }
@@ -910,7 +930,6 @@ class ChatServiceImplTest {
                 chattingRoomRepository,
                 chatRoomMessageRepository,
                 chatRoomFileRepository,
-                publisher,
                 pushNotificationService,
                 messagingTemplate
         );
@@ -1023,7 +1042,7 @@ class ChatServiceImplTest {
         assertThat(messageCaptor.getValue().getChattingRoom()).isSameAs(chattingRoom);
         assertThat(messageCaptor.getValue().getType()).isEqualTo(MessageType.LEFT_ROOM);
 
-        ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<ChatRoomLeftEvent> eventCaptor = ArgumentCaptor.forClass(ChatRoomLeftEvent.class);
         verify(publisher).publishEvent(eventCaptor.capture());
         verifyNoInteractions(messagingTemplate);
 
@@ -1130,7 +1149,8 @@ class ChatServiceImplTest {
         assertThatThrownBy(() -> chatService.leaveChatRoom(memberId, chatRoomId))
                 .isInstanceOfSatisfying(BusinessException.class,
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(ChattingErrorCode.ROOM_MEMBER_NOT_FOUND));
-        verifyNoInteractions(publisher, messagingTemplate);
+        verifyNoInteractions(messagingTemplate);
+        verify(publisher, never()).publishEvent(any(ChatRoomLeftEvent.class));
     }
 
     private ChatRoomListRow chatRoomRow(

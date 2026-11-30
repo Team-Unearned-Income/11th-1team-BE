@@ -7,16 +7,16 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import org.example.knockin.chat.repository.ChattingRequiredRepository;
-import org.example.knockin.global.config.QueryDslConfig;
-import org.example.knockin.verification.entity.LoginProviderType;
 import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
+import org.example.knockin.chat.repository.ChattingRequiredRepository;
+import org.example.knockin.chat.repository.row.ChatRequestListRow;
+import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.member.entity.BasicInformation;
 import org.example.knockin.member.entity.Gender;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
-import org.example.knockin.chat.repository.row.ChatRequestListRow;
+import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +26,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import(QueryDslConfig.class)
+@Import({QueryDslConfig.class, org.example.knockin.support.ChatRepositoryEventConfiguration.class})
 @DisplayName("채팅 요청 리포지토리")
 class ChattingRequiredRepositoryTest {
 

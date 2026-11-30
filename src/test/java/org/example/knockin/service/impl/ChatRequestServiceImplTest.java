@@ -14,44 +14,51 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
-import org.example.knockin.chat.dto.ChatRequestDetailDto;
-import org.example.knockin.chat.dto.ChatRequestListDto;
-import org.example.knockin.chat.dto.ChatRequestDto;
 import org.example.knockin.alarm.entity.AlarmType;
-import org.example.knockin.board.entity.RoommateBoard;
-import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.alarm.entity.ChattingRequiredAlarm;
+import org.example.knockin.alarm.event.ChatAlarmEventListener;
+import org.example.knockin.alarm.repository.ChattingRequiredAlarmRepository;
+import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
+import org.example.knockin.alarm.service.impl.ChattingRequiredAlarmServiceImpl;
+import org.example.knockin.board.entity.RoommateBoard;
+import org.example.knockin.board.event.BoardChatQueryEventListener;
+import org.example.knockin.board.repository.RoommateBoardRepository;
+import org.example.knockin.chat.dto.ChatRequestDetailDto;
+import org.example.knockin.chat.dto.ChatRequestDto;
+import org.example.knockin.chat.dto.ChatRequestListDto;
+import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
 import org.example.knockin.chat.entity.ChattingRoom;
+import org.example.knockin.chat.repository.ChatRoomMemberRepository;
+import org.example.knockin.chat.repository.ChattingRequiredRepository;
+import org.example.knockin.chat.repository.ChattingRoomRepository;
+import org.example.knockin.chat.repository.row.ChatRequestListRow;
 import org.example.knockin.chat.service.impl.ChatRequestServiceImpl;
-import org.example.knockin.alarm.service.impl.ChattingRequiredAlarmServiceImpl;
 import org.example.knockin.chat.service.impl.ChattingRequiredServiceImpl;
-import org.example.knockin.life.service.impl.MemberLifePatternService;
-import org.example.knockin.life.entity.LifePatternType;
-import org.example.knockin.member.entity.BasicInformation;
-import org.example.knockin.member.entity.Gender;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.CommonErrorCode;
 import org.example.knockin.global.exception.MemberErrorCode;
 import org.example.knockin.global.exception.RequiredErrorCode;
 import org.example.knockin.global.exception.RoommateBoardErrorCode;
 import org.example.knockin.global.util.DateUtils;
-import org.example.knockin.board.repository.RoommateBoardRepository;
-import org.example.knockin.chat.repository.ChatRoomMemberRepository;
-import org.example.knockin.alarm.repository.ChattingRequiredAlarmRepository;
-import org.example.knockin.chat.repository.ChattingRequiredRepository;
-import org.example.knockin.chat.repository.ChattingRoomRepository;
-import org.example.knockin.chat.repository.row.ChatRequestListRow;
+import org.example.knockin.life.entity.LifePatternType;
+import org.example.knockin.life.event.LifeChatQueryEventListener;
 import org.example.knockin.life.repository.MemberLifePatternRepository;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
+import org.example.knockin.life.service.impl.MemberLifePatternService;
+import org.example.knockin.member.entity.BasicInformation;
+import org.example.knockin.member.entity.Gender;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.event.MemberChatQueryEventListener;
 import org.example.knockin.member.repository.BasicInformationFileRepository;
 import org.example.knockin.member.repository.BasicInformationRepository;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
+import org.example.knockin.support.ChatEventTestPublisher;
+import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import org.example.knockin.util.service.RoommateScoreService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -99,6 +106,13 @@ class ChatRequestServiceImplTest {
     @InjectMocks
     private ChatRequestServiceImpl chatRequestService;
 
+    private ChatEventTestPublisher events;
+
+    @AfterEach
+    void closeEvents() {
+        events.close();
+    }
+
     @BeforeEach
     void setUp() {
         BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, org.mockito.Mockito.mock(
@@ -110,15 +124,15 @@ class ChatRequestServiceImplTest {
                         alarmService);
         ReflectionTestUtils.setField(chattingRequiredAlarmService, "requestAlarmExpireDays", 7);
 
+        events = new ChatEventTestPublisher(
+                new MemberChatQueryEventListener(memberRepository, null, null, basicInformationService),
+                new BoardChatQueryEventListener(roommateBoardRepository, null),
+                new ChatAlarmEventListener(memberRepository, basicInformationService, chattingRequiredAlarmService, null),
+                new RoommateScoreQueryEventListener(roommateScoreService),
+                new LifeChatQueryEventListener(memberLifePatternService, null, null, null, null));
         chatRequestService = new ChatRequestServiceImpl(
-                memberRepository,
-                new ChattingRequiredServiceImpl(chattingRequiredRepository),
-                roommateBoardRepository,
-                chattingRequiredAlarmService,
-                basicInformationService,
-                memberLifePatternService,
-                roommateScoreService
-        );
+                new ChattingRequiredServiceImpl(chattingRequiredRepository), events);
+
     }
 
     @Test

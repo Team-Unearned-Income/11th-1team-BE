@@ -1,0 +1,31 @@
+package org.example.knockin.util.event;
+
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.example.knockin.util.service.RoommateScoreService;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+
+@Component
+public class RoommateScoreQueryEventListener {
+    private final RoommateScoreService roommateScoreService;
+
+    public RoommateScoreQueryEventListener(@Qualifier("javaRoommateScoreV2Service") RoommateScoreService roommateScoreService) {
+        this.roommateScoreService = roommateScoreService;
+    }
+
+    @EventListener
+    public void handle(SimpleRoommateScoresQueryEvent event) {
+        event.complete(Map.copyOf(roommateScoreService.calculateSimpleScores(event.getMemberId(), event.getOpponentIds())));
+    }
+
+    @EventListener
+    public void handle(SimpleRoommateScoreQueryEvent event) {
+        event.complete(roommateScoreService.calculateSimpleScore(event.getMemberId(), event.getOpponentId()));
+    }
+
+    @EventListener
+    public void handle(RoommateScoreQueryEvent event) {
+        event.complete(roommateScoreService.calculateScore(event.getMemberId(), event.getOpponentId()).getTotalScore());
+    }
+}

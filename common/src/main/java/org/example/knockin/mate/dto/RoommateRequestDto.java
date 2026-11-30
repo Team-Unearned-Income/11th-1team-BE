@@ -1,13 +1,12 @@
 package org.example.knockin.mate.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.example.knockin.mate.entity.RoommateRequiredStatus;
-
-import java.time.LocalDateTime;
 
 @Data
 public class RoommateRequestDto {

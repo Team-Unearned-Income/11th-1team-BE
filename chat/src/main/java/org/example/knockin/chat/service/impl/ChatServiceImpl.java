@@ -1,59 +1,51 @@
 package org.example.knockin.chat.service.impl;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
-import org.example.knockin.alarm.entity.AlarmSettingType;
+import org.example.knockin.alarm.event.ChatMessagePushEvent;
 import org.example.knockin.chat.dto.ChatMessageDto;
 import org.example.knockin.chat.dto.ChatRoomCreateDto;
 import org.example.knockin.chat.dto.ChatRoomDetailDto;
 import org.example.knockin.chat.dto.ChatRoomDto;
 import org.example.knockin.chat.dto.ChatRoomDto.Response;
 import org.example.knockin.chat.dto.ChatRoomImageDto;
-import org.example.knockin.chat.dto.ChatRoomListDto;
 import org.example.knockin.chat.dto.ChatRoomLeftEvent;
+import org.example.knockin.chat.dto.ChatRoomListDto;
 import org.example.knockin.chat.dto.ChatRoomMessageEvent;
 import org.example.knockin.chat.dto.ChatSocketResponse;
 import org.example.knockin.chat.dto.EventType;
 import org.example.knockin.chat.dto.MessageType;
-import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredInfo;
-import org.example.knockin.verification.entity.AuthenticationType;
 import org.example.knockin.chat.entity.ChatRoomMember;
 import org.example.knockin.chat.entity.ChatRoomMessage;
 import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRoom;
 import org.example.knockin.chat.entity.ChattingScore;
-import org.example.knockin.meta.entity.File;
-import org.example.knockin.meta.entity.FileType;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.mate.entity.RoommateMatchingRequired;
-import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.chat.exception.ChattingErrorCode;
-import org.example.knockin.global.exception.FileErrorCode;
-import org.example.knockin.global.entity.ChatAlarmTemplate;
-import org.example.knockin.global.util.DateUtils;
-import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
-import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
 import org.example.knockin.chat.repository.row.ChatRoomListRow;
 import org.example.knockin.chat.repository.row.ChatRoomUnreadCountRow;
-import org.example.knockin.meta.service.FileService;
-import org.example.knockin.util.service.RoommateScoreService;
-import org.example.knockin.verification.repository.AuthenticationRepository;
-import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
-import org.example.knockin.member.repository.BlockRepository;
-import org.example.knockin.member.repository.MemberRepository;
-import org.example.knockin.member.repository.StateRepository;
-import org.example.knockin.member.entity.State;
-import org.example.knockin.member.entity.MemberState;
-import org.example.knockin.global.exception.MemberErrorCode;
-import org.example.knockin.mate.repository.MyRoommateRepository;
-import org.example.knockin.mate.service.impl.RoommateMatchingRequiredServiceImpl;
-import org.springframework.context.ApplicationEventPublisher;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.FileErrorCode;
+import org.example.knockin.global.util.DateUtils;
+import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredInfo;
+import org.example.knockin.mate.event.CancelPendingRoommateRequestEvent;
+import org.example.knockin.mate.event.MemberHasRoommateQueryEvent;
+import org.example.knockin.mate.event.RoommateRequestsQueryEvent;
+import org.example.knockin.member.event.MemberActiveValidationEvent;
+import org.example.knockin.member.event.MemberBlockQueryEvent;
+import org.example.knockin.member.event.MemberChatProfileQueryEvent;
+import org.example.knockin.member.event.MemberExistsQueryEvent;
+import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
+import org.example.knockin.meta.event.ChatImageFileQueryEvent;
+import org.example.knockin.meta.event.ChatImageUploadEvent;
+import org.example.knockin.util.event.SimpleRoommateScoreQueryEvent;
+import org.example.knockin.verification.entity.AuthenticationType;
+import org.example.knockin.verification.event.MemberAuthenticationsQueryEvent;
+import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,19 +65,9 @@ public class ChatServiceImpl {
     private final SimpMessageSendingOperations messagingTemplate;
     private final ApplicationEventPublisher publisher;
     private final ChatRoomMessageServiceImpl chatRoomMessageService;
-    private final FileService fileService;
     private final ChatRoomFileServiceImpl chatRoomFileService;
-    private final BasicInformationServiceImpl basicInformationService;
-    private final RoommateMatchingRequiredServiceImpl roommateMatchingRequiredService;
     private final ChattingRequiredServiceImpl chattingRequiredService;
-    private final MemberRepository memberRepository;
-    private final StateRepository stateRepository;
-    private final RoommateScoreService javaRoommateScoreV2Service;
     private final ChattingScoreServiceImpl chattingScoreService;
-    private final BlockRepository blockRepository;
-    private final PushNotificationServiceImpl pushNotificationService;
-    private final AuthenticationRepository authenticationRepository;
-    private final MyRoommateRepository myRoommateRepository;
     @Value("${policy.chat.room-limit-per-member}")
     private long chatRoomLimitPerMember;
 
@@ -102,7 +84,7 @@ public class ChatServiceImpl {
                         ChatRoomUnreadCountRow::chatRoomId,
                         ChatRoomUnreadCountRow::messageCount
                 ));
-        Map<Long, List<AuthenticationType>> authenticationTypesByMemberId = authenticationRepository.findAcceptedByMemberIds(opponentMemberIds).stream()
+        Map<Long, List<AuthenticationType>> authenticationTypesByMemberId = findAuthentications(opponentMemberIds).stream()
                 .collect(Collectors.groupingBy(
                         MemberAuthenticationRow::memberId,
                         Collectors.mapping(MemberAuthenticationRow::type, Collectors.toList())
@@ -137,17 +119,12 @@ public class ChatServiceImpl {
         validateImageFile(multipartFile);
         validateCanSendMessage(chatRoomId, memberId);
 
-        try {
-            File savedFile = fileService.save(multipartFile, FileType.CHAT_ROOM_IMAGE);
-            return new ChatRoomImageDto.Response(savedFile.getSavedFileName());
-        } catch (IOException e) {
-            throw new BusinessException(FileErrorCode.FILE_UPLOAD_FAILED);
-        }
+        return new ChatRoomImageDto.Response(new ChatImageUploadEvent(multipartFile).publish(publisher));
     }
 
     @Transactional
     public ChatRoomDto.Response leaveChatRoom(Long memberId, Long chatRoomId) {
-        if(myRoommateRepository.findWithRequiredByMemberId(memberId).isPresent()) throw new BusinessException(ChattingErrorCode.CANNOT_LEAVE_ROOMMATE_CHAT);
+        if(new MemberHasRoommateQueryEvent(memberId).publish(publisher)) throw new BusinessException(ChattingErrorCode.CANNOT_LEAVE_ROOMMATE_CHAT);
 
         ChatRoomMember roomMember = chatRoomMemberService.findActiveMemberByRoomIdAndMemberId(chatRoomId, memberId);
         roomMember.left();
@@ -158,9 +135,7 @@ public class ChatServiceImpl {
         LocalDateTime now = LocalDateTime.now();
         publisher.publishEvent(new ChatRoomLeftEvent(chatRoomId, now, ROOM_LEAVE_MESSAGE_CONTENTS));
 
-        roommateMatchingRequiredService.findLatest(chatRoomId)
-                .filter(RoommateMatchingRequired::isPending)
-                .ifPresent(RoommateMatchingRequired::cancel);
+        new CancelPendingRoommateRequestEvent(chatRoomId).publish(publisher);
 
         return new Response(now);
     }
@@ -173,10 +148,10 @@ public class ChatServiceImpl {
             throw new BusinessException(ChattingErrorCode.CANNOT_SEND_TO_LEFT_MEMBER);
         }
         ChatRoomMember senderChatRoomMember = chatRoomMemberService.findActiveMemberByRoomIdAndMemberId(chatRoomId, senderId);
-        Member sender = findMemberByIdOrThrow(senderChatRoomMember.getMemberId());
-        Member receiver = findMemberByIdOrThrow(chatRoomMemberService.findPartnerMemberId(senderChatRoomMember, chatRoomId));
-        validateNotBlocked(senderId, receiver.getId());
-        validateMemberState(receiver.getId());
+        Long sender = findMemberByIdOrThrow(senderChatRoomMember.getMemberId());
+        Long receiver = findMemberByIdOrThrow(chatRoomMemberService.findPartnerMemberId(senderChatRoomMember, chatRoomId));
+        validateNotBlocked(senderId, receiver);
+        validateMemberState(receiver);
 
         ChattingRoom chattingRoom = chattingRoomService.findByIdOrThrow(chatRoomId);
         MessageType type = request.getType();
@@ -184,14 +159,14 @@ public class ChatServiceImpl {
 
         switch (type) {
             case TEXT -> {
-                chatRoomMessageService.save(request.getMessage(), sender.getId(), chattingRoom, type);
+                chatRoomMessageService.save(request.getMessage(), sender, chattingRoom, type);
                 publishMessageEvent(chatRoomId, senderId, request);
                 notificationContents = request.getMessage();
             }
             case IMAGE -> {
-                ChatRoomMessage chatRoomMessage = chatRoomMessageService.save(IMAGE_MESSAGE_CONTENTS, sender.getId(), chattingRoom, type);
-                File file = fileService.findBySavedFileNameAndType(request.getImageUrl(), FileType.CHAT_ROOM_IMAGE);
-                chatRoomFileService.save(file.getId(), chatRoomMessage);
+                ChatRoomMessage chatRoomMessage = chatRoomMessageService.save(IMAGE_MESSAGE_CONTENTS, sender, chattingRoom, type);
+                Long fileId = new ChatImageFileQueryEvent(request.getImageUrl()).publish(publisher);
+                chatRoomFileService.save(fileId, chatRoomMessage);
                 publishMessageEvent(chatRoomId, senderId, request);
                 notificationContents = IMAGE_MESSAGE_CONTENTS;
             }
@@ -201,14 +176,8 @@ public class ChatServiceImpl {
         sendPushNotification(receiver, sender, chatRoomId, notificationContents);
     }
 
-    private void sendPushNotification(Member receiver, Member sender, Long chatRoomId, String messageContents) {
-        String senderName = basicInformationService.findLatestBasicInformation(sender).getName();
-        ChatAlarmTemplate template = ChatAlarmTemplate.MESSAGE;
-        String title = template.formatTitle(senderName);
-        String contents = template.formatContents(messageContents);
-        String deepLink = template.formatDeepLink(chatRoomId);
-
-        pushNotificationService.send(receiver, AlarmSettingType.NOTIFICATION, title, contents, deepLink);
+    private void sendPushNotification(Long receiver, Long sender, Long chatRoomId, String messageContents) {
+        new ChatMessagePushEvent(receiver, sender, chatRoomId, messageContents).publish(publisher);
     }
 
     private void publishMessageEvent(Long chatRoomId, Long senderId, ChatMessageDto.Request request) {
@@ -264,12 +233,12 @@ public class ChatServiceImpl {
         ChatRoomMember chatRoomMember = chatRoomMemberService.findActiveMemberByRoomIdAndMemberId(chatRoomId, memberId);
         chatRoomMessageService.markUnreadMessagesAsRead(chatRoomId, memberId);
 
-        Member opponentMember = findMemberByIdOrThrow(chatRoomMemberService.findPartnerMemberId(chatRoomMember, chatRoomId));
+        Long opponentMember = findMemberByIdOrThrow(chatRoomMemberService.findPartnerMemberId(chatRoomMember, chatRoomId));
         ChatRoomDetailDto.ProfileInfo opponentProfile = getOpponentProfileInfo(chattingRoom, chatRoomMember, opponentMember);
         List<ChatRoomDetailDto.ChatMessage> messages = chatRoomMessageService.findChatMessageDto(chatRoomId);
-        List<RoommateMatchingRequiredInfo> matchingRequiredList = roommateMatchingRequiredService.findRequiredDto(chattingRoom.getId());
-        boolean blocked = blockRepository.existsActiveBlockBetweenMembers(memberId, opponentMember.getId());
-        boolean opponentHasRoommate = myRoommateRepository.isExistRoomMate(opponentMember);
+        List<RoommateMatchingRequiredInfo> matchingRequiredList = new RoommateRequestsQueryEvent(chattingRoom.getId()).publish(publisher);
+        boolean blocked = new MemberBlockQueryEvent(memberId, opponentMember).publish(publisher);
+        boolean opponentHasRoommate = new MemberHasRoommateQueryEvent(opponentMember).publish(publisher);
 
         return ChatRoomDetailDto.Response.builder()
                 .opponentProfile(opponentProfile)
@@ -280,13 +249,13 @@ public class ChatServiceImpl {
                 .build();
     }
 
-    private ChatRoomDetailDto.ProfileInfo getOpponentProfileInfo(ChattingRoom chattingRoom, ChatRoomMember me, Member opponentMember) {
-        ChattingRoomBasicInfoRow row = basicInformationService.findChattingRoomBasicInfoRowByMemberId(opponentMember.getId());
+    private ChatRoomDetailDto.ProfileInfo getOpponentProfileInfo(ChattingRoom chattingRoom, ChatRoomMember me, Long opponentMember) {
+        ChattingRoomBasicInfoRow row = new MemberChatProfileQueryEvent(opponentMember).publish(publisher);
         Long memberId = me.getMemberId();
         Integer score = chattingScoreService
                 .findByChattingRequiredIdAndMemberId(chattingRoom.getChattingRequired().getId(), memberId)
                 .map(ChattingScore::getScore)
-                .orElseGet(() -> javaRoommateScoreV2Service.calculateSimpleScore(memberId, opponentMember.getId()));
+                .orElseGet(() -> new SimpleRoommateScoreQueryEvent(memberId, opponentMember).publish(publisher));
 
         return ChatRoomDetailDto.ProfileInfo.builder()
                 .id(row.memberId())
@@ -300,18 +269,18 @@ public class ChatServiceImpl {
 
     @Transactional
     public ChatRoomCreateDto.Response createChattingRoom(Long requesterId, ChatRoomCreateDto.Request request) {
-        Member requester = findMemberByIdOrThrow(requesterId);
-        Member requestee = findMemberByIdOrThrow(request.getRequesteeId());
+        Long requester = findMemberByIdOrThrow(requesterId);
+        Long requestee = findMemberByIdOrThrow(request.getRequesteeId());
 
         validateNotBlocked(requesterId, request.getRequesteeId());
         validateActiveRoomDoesNotExist(requesterId, request.getRequesteeId());
         validateChatRoomLimit(requesterId, request.getRequesteeId());
 
-        ChattingRequired chattingRequired = chattingRequiredService.saveAccepted(requester.getId(), requestee.getId(), null);
+        ChattingRequired chattingRequired = chattingRequiredService.saveAccepted(requester, requestee, null);
         ChattingRoom chattingRoom = chattingRoomService.save(chattingRequired);
-        chatRoomMemberService.saveAll(chattingRoom, List.of(requester.getId(), requestee.getId()));
+        chatRoomMemberService.saveAll(chattingRoom, List.of(requester, requestee));
         String contents = request.getChatMessage().getContents();
-        ChatRoomMessage chatRoomMessage = chatRoomMessageService.save(contents, requester.getId(), chattingRoom, MessageType.TEXT);
+        ChatRoomMessage chatRoomMessage = chatRoomMessageService.save(contents, requester, chattingRoom, MessageType.TEXT);
         chattingScoreService.createAndSaveScores(chattingRequired);
 
         return ChatRoomCreateDto.Response.builder()
@@ -329,16 +298,13 @@ public class ChatServiceImpl {
     }
 
     private void validateNotBlocked(Long firstMemberId, Long secondMemberId) {
-        if (blockRepository.existsActiveBlockBetweenMembers(firstMemberId, secondMemberId)) {
+        if (new MemberBlockQueryEvent(firstMemberId, secondMemberId).publish(publisher)) {
             throw new BusinessException(ChattingErrorCode.MESSAGE_BLOCKED);
         }
     }
 
     private void validateMemberState(Long memberId) {
-        State state = stateRepository.findByMemberId(memberId).getFirst();
-        if (!state.getStates().equals(MemberState.ACTIVE)) {
-            throw new BusinessException(MemberErrorCode.NOT_ACTIVE_MEMBER);
-        }
+        new MemberActiveValidationEvent(memberId).publish(publisher);
     }
 
     private void validateActiveRoomDoesNotExist(Long requesterId, Long requesteeId) {
@@ -373,8 +339,13 @@ public class ChatServiceImpl {
             throw new BusinessException(FileErrorCode.FILE_EMPTY);
         }
     }
-    private Member findMemberByIdOrThrow(Long memberId) {
-        return memberRepository.findById(memberId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+    private Long findMemberByIdOrThrow(Long memberId) {
+        return new MemberExistsQueryEvent(memberId).publish(publisher);
+    }
+
+    private List<MemberAuthenticationRow> findAuthentications(List<Long> memberIds) {
+        MemberAuthenticationsQueryEvent event = new MemberAuthenticationsQueryEvent(memberIds);
+        publisher.publishEvent(event);
+        return event.getResult();
     }
 }

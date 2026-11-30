@@ -1,8 +1,8 @@
 package org.example.knockin.member.repository.row;
 
 import java.time.LocalDate;
-import org.example.knockin.member.entity.Gender;
 import org.example.knockin.global.util.HasMemberId;
+import org.example.knockin.member.entity.Gender;
 
 public record ChattingRoomBasicInfoRow(
         Long memberId,
