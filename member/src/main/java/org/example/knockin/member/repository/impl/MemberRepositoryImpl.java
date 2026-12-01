@@ -28,6 +28,8 @@ import org.example.knockin.meta.dto.AuthResponse;
 import org.example.knockin.member.repository.MemberRepositoryCustom;
 import org.example.knockin.member.repository.row.MatchingBasicInfoRow;
 import org.example.knockin.member.repository.row.MemberWithNameRow;
+import org.example.knockin.member.repository.row.SeekerRegionRow;
+import org.example.knockin.meta.entity.QRegion;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
@@ -197,18 +199,24 @@ public class MemberRepositoryImpl implements MemberRepositoryCustom {
     @Override
     @Transactional(readOnly = true)
     public List<MyProfileAllDto.Response.Region> findRegionBySeeker(RoomSeekerProfile seeker) {
+        QRegion parentRegion = new QRegion("parentRegion");
+        QRegion grandParentRegion = new QRegion("grandParentRegion");
+
         return jpaQueryFactory
-                .select(region)
+                .select(Projections.constructor(
+                        SeekerRegionRow.class,
+                        region.id,
+                        region.name,
+                        parentRegion.name,
+                        grandParentRegion.name
+                ))
                 .from(roomSeekerProfileRegion)
                 .join(region).on(roomSeekerProfileRegion.regionId.eq(region.id))
+                .leftJoin(region.parent, parentRegion)
+                .leftJoin(parentRegion.parent, grandParentRegion)
                 .where(roomSeekerProfileRegion.roomSeekerProfile.eq(seeker))
                 .fetch().stream()
-                .map(seekerRegion -> {
-                    MyProfileAllDto.Response.Region result = new MyProfileAllDto.Response.Region();
-                    result.setRegionId(seekerRegion.getId());
-                    result.setRegion(seekerRegion.fullName());
-                    return result;
-                })
+                .map(row -> new MyProfileAllDto.Response.Region(row.regionId(), row.fullName()))
                 .toList();
     }
 
