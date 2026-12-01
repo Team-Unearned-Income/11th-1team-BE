@@ -1,6 +1,16 @@
 package org.example.knockin.mate.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.knockin.member.event.MatchingMemberQueryEvent;
+import org.example.knockin.member.event.MatchingMembersQueryEvent;
+import org.example.knockin.member.event.MemberExistsQueryEvent;
+import org.example.knockin.member.event.MemberInterestExistsQueryEvent;
+import org.example.knockin.member.event.MemberInterestsQueryEvent;
+import org.example.knockin.member.event.MemberInterestToggleEvent;
+import org.example.knockin.life.event.MatchingLifestylesQueryEvent;
+import org.example.knockin.life.event.MatchingPreferencesQueryEvent;
+import org.example.knockin.util.event.RoommateCompatibilityQueryEvent;
+import org.example.knockin.util.event.RoommateCompatibilitiesQueryEvent;
 import org.example.knockin.declaration.dto.MemberReportDto;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.CommonErrorCode;
@@ -11,13 +21,8 @@ import org.example.knockin.global.util.StringUtils;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeightRow;
-import org.example.knockin.life.service.impl.MemberLifePatternService;
-import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
 import org.example.knockin.mate.service.RoommateMatchingService;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.row.MatchingBasicInfoRow;
-import org.example.knockin.member.service.impl.MemberInterestServiceImpl;
 import org.example.knockin.room.entity.RoomProfileType;
 import org.example.knockin.room.repository.row.MatchingOfferProfileRow;
 import org.example.knockin.room.repository.row.MatchingSeekerProfileRow;
@@ -30,7 +35,6 @@ import org.example.knockin.util.dto.MatchListDto;
 import org.example.knockin.util.dto.MatchListDto.Condition;
 import org.example.knockin.util.dto.MatchListDto.ConditionWeight;
 import org.example.knockin.util.dto.MatchListDto.Lifestyle;
-import org.example.knockin.util.service.RoommateScoreService;
 import org.example.knockin.verification.entity.AuthenticationType;
 import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
 import org.example.knockin.verification.event.MemberAuthenticationsQueryEvent;
@@ -51,11 +55,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class RoommateMatchingServiceImpl implements RoommateMatchingService {
-    private final MemberRepository memberRepository;
-    private final MemberInterestServiceImpl memberInterestService;
-    private final MemberLifePatternService memberLifePatternService;
-    private final PreferenceConditionServiceImpl preferenceConditionService;
-    private final RoommateScoreService javaRoommateScoreV2Service;
     private final ApplicationEventPublisher eventPublisher;
 
     @Override
@@ -66,7 +65,7 @@ public class RoommateMatchingServiceImpl implements RoommateMatchingService {
         List<Long> excludeMemberIds = resolveExcludeMemberIds(memberId, request);
         Long likedByMemberId = Boolean.TRUE.equals(request.getLikedOnly()) ? memberId : null;
 
-        List<MatchingBasicInfoRow> rawRows = memberRepository.findMatchingBasicRow(excludeMemberIds, size + 1, likedByMemberId, memberId);
+        List<MatchingBasicInfoRow> rawRows = new MatchingMembersQueryEvent(excludeMemberIds, size + 1, likedByMemberId, memberId).publish(eventPublisher);
         boolean hasNext = rawRows.size() > size;
         List<MatchingBasicInfoRow> matchingListBasicRow = rawRows.stream().limit(size).toList();
         List<Long> memberIds = matchingListBasicRow.stream().map(MatchingBasicInfoRow::memberId).toList();
@@ -83,13 +82,14 @@ public class RoommateMatchingServiceImpl implements RoommateMatchingService {
         List<MatchingSeekerRegionRow> matchingSeekerRegionRows = profiles.regions();
         List<MatchingSeekerRoomTypeRow> matchingSeekerRoomTypeRows = profiles.roomTypes();
 
-        List<MatchingLifestyleRow> matchingLifestyleRows = memberLifePatternService.findMatchingRowByMemberIdsIn(memberIds);
-        List<MatchingPreferenceConditionRow> matchingPreferenceConditionRows = preferenceConditionService.findRowByMemberIdsIn(memberIds);
-        List<MatchingPreferenceConditionWeightRow> matchingPreferenceConditionWeightRows = preferenceConditionService.findWeightRowByMemberIdsIn(memberIds);
+        List<MatchingLifestyleRow> matchingLifestyleRows = new MatchingLifestylesQueryEvent(memberIds).publish(eventPublisher);
+        MatchingPreferencesQueryEvent.Details preferences = new MatchingPreferencesQueryEvent(memberIds).publish(eventPublisher);
+        List<MatchingPreferenceConditionRow> matchingPreferenceConditionRows = preferences.conditions();
+        List<MatchingPreferenceConditionWeightRow> matchingPreferenceConditionWeightRows = preferences.weights();
         MemberAuthenticationsQueryEvent authenticationsEvent = new MemberAuthenticationsQueryEvent(memberIds);
         eventPublisher.publishEvent(authenticationsEvent);
         List<MemberAuthenticationRow> authenticationRows = authenticationsEvent.getResult();
-        Map<Long, Compatibility> scoresByMemberId = Optional.ofNullable(javaRoommateScoreV2Service.calculateScores(memberId, memberIds)).orElse(Map.of());
+        Map<Long, Compatibility> scoresByMemberId = new RoommateCompatibilitiesQueryEvent(memberId, memberIds).publish(eventPublisher);
 
         Map<Long, MatchingOfferProfileRow> offerMap = HasMemberId.toMapByMemberId(matchingOfferProfileRows);
         Map<Long, MatchingSeekerProfileRow> seekerMap = HasMemberId.toMapByMemberId(matchingSeekerProfileRows);
@@ -182,7 +182,7 @@ public class RoommateMatchingServiceImpl implements RoommateMatchingService {
             return Set.of();
         }
 
-        return Set.copyOf(memberInterestService.findActiveReceiverIdsBySenderIdAndReceiverIds(memberId, memberIds));
+        return Set.copyOf(new MemberInterestsQueryEvent(memberId, memberIds).publish(eventPublisher));
     }
 
     private Lifestyle toLifestyle(MatchingLifestyleRow row) {
@@ -300,7 +300,7 @@ public class RoommateMatchingServiceImpl implements RoommateMatchingService {
     @Override
     @Transactional(readOnly = true)
     public MatchDetailDto.Response findMatchingDetail(Long targetMemberId, Long requesterId) {
-        MatchingBasicInfoRow basicInfoRow = memberRepository.findMatchingBasicRowById(targetMemberId)
+        MatchingBasicInfoRow basicInfoRow = new MatchingMemberQueryEvent(targetMemberId).publish(eventPublisher)
                 .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
 
         MemberAuthenticationTypesQueryEvent authenticationsEvent = new MemberAuthenticationTypesQueryEvent(targetMemberId);
@@ -323,12 +323,13 @@ public class RoommateMatchingServiceImpl implements RoommateMatchingService {
             seekerRoomTypeRows = profiles.roomTypes();
         }
 
-        List<MatchingLifestyleRow> lifestyleRows = memberLifePatternService.findMatchingRowByMemberIdsIn(List.of(targetMemberId));
-        List<MatchingPreferenceConditionRow> preferenceConditionRows = preferenceConditionService.findRowByMemberIdsIn(List.of(targetMemberId));
-        List<MatchingPreferenceConditionWeightRow> preferenceConditionWeightRows = preferenceConditionService.findWeightRowByMemberIdsIn(List.of(targetMemberId));
-        Compatibility compatibility = javaRoommateScoreV2Service.calculateScore(requesterId, targetMemberId);
+        List<MatchingLifestyleRow> lifestyleRows = new MatchingLifestylesQueryEvent(List.of(targetMemberId)).publish(eventPublisher);
+        MatchingPreferencesQueryEvent.Details preferences = new MatchingPreferencesQueryEvent(List.of(targetMemberId)).publish(eventPublisher);
+        List<MatchingPreferenceConditionRow> preferenceConditionRows = preferences.conditions();
+        List<MatchingPreferenceConditionWeightRow> preferenceConditionWeightRows = preferences.weights();
+        Compatibility compatibility = new RoommateCompatibilityQueryEvent(requesterId, targetMemberId).publish(eventPublisher).orElse(null);
 
-        boolean interested = requesterId != null && memberInterestService.existsActiveBySenderIdAndReceiverId(requesterId, targetMemberId);
+        boolean interested = requesterId != null && new MemberInterestExistsQueryEvent(requesterId, targetMemberId).publish(eventPublisher);
 
         List<String> roomTypeNames = seekerRoomTypeRows.stream().map(MatchingSeekerRoomTypeRow::roomTypeName).toList();
         List<String> regionFullNames = seekerRegionRows.stream()
@@ -379,11 +380,7 @@ public class RoommateMatchingServiceImpl implements RoommateMatchingService {
     @Override
     @Transactional
     public MatchDto.Response likeMatching(Long senderId, Long receiverId) {
-        Member sender = memberRepository.findById(senderId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
-        Member receiver = memberRepository.findById(receiverId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
-        memberInterestService.toggle(sender, receiver);
+        new MemberInterestToggleEvent(senderId, receiverId).publish(eventPublisher);
 
         return new MatchDto.Response(LocalDateTime.now());
     }
@@ -391,11 +388,9 @@ public class RoommateMatchingServiceImpl implements RoommateMatchingService {
     @Override
     @Transactional
     public MemberReportDto.Response reportMatching(Long reporterId, Long reportedId, MemberReportDto.Request request) {
-        Member reporter = memberRepository.findById(reporterId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
-        Member reported = memberRepository.findById(reportedId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
-        MemberReportRequestedEvent event = new MemberReportRequestedEvent(reporter.getId(), reported.getId(), request.getContents());
+        new MemberExistsQueryEvent(reporterId).publish(eventPublisher);
+        new MemberExistsQueryEvent(reportedId).publish(eventPublisher);
+        MemberReportRequestedEvent event = new MemberReportRequestedEvent(reporterId, reportedId, request.getContents());
         eventPublisher.publishEvent(event);
         event.requireCompleted();
 

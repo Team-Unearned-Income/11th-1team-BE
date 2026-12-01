@@ -14,7 +14,8 @@ import org.example.knockin.mate.repository.row.DailyCalendarMemberRow;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
 import org.example.knockin.mate.repository.row.RepeatCalendarExcludeRow;
-import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.member.event.MemberNamesQueryEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.example.knockin.member.repository.row.MemberWithNameRow;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,7 +37,7 @@ public class CalendarServiceImpl {
     private final RoommateCalendarServiceImpl roommateCalendarService;
     private final RoommateCalendarMemberServiceImpl roommateCalendarMemberService;
     private final RepeatRoommateCalendarServiceImpl repeatRoommateCalendarService;
-    private final MemberRepository memberRepository;
+    private final ApplicationEventPublisher eventPublisher;
     private final ExcludeRoommateCalendarServiceImpl excludeRoommateCalendarService;
 
     @Transactional
@@ -315,7 +316,7 @@ public class CalendarServiceImpl {
 
     private List<MemberInfo> findAllMemberInfo(Long myId, RoommateMatchingRequired roommateMatchingRequired) {
         List<Long> ids = List.of(roommateMatchingRequired.getRequester().getId(), roommateMatchingRequired.getRequestee().getId());
-        List<MemberWithNameRow> rows = memberRepository.findAllWithNameRowById(ids);
+        List<MemberWithNameRow> rows = new MemberNamesQueryEvent(ids).publish(eventPublisher);
         return rows.stream()
                 .map(row -> toEditDto(myId, row))
                 .toList();

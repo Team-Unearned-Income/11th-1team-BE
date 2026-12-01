@@ -1,6 +1,9 @@
 package org.example.knockin.mate.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.knockin.member.event.MemberChatProfileQueryEvent;
+import org.example.knockin.member.event.MemberPrivacyChangeEvent;
+import org.example.knockin.util.event.SimpleRoommateScoreQueryEvent;
 import org.example.knockin.chat.event.ChattingScoreIdsQueryEvent;
 import org.example.knockin.chat.event.ChattingScoreQueryEvent;
 import org.example.knockin.global.exception.BusinessException;
@@ -14,12 +17,8 @@ import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.entity.RoommateScore;
 import org.example.knockin.mate.repository.MyRoommateRepository;
 import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.entity.MemberPrivacy;
 import org.example.knockin.member.entity.MemberPrivacyType;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
-import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
-import org.example.knockin.member.service.impl.MemberPrivacyServiceImpl;
-import org.example.knockin.util.service.RoommateScoreService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,9 +31,6 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class MyRoomMateServiceImpl {
     private final MyRoommateRepository myRoommateRepository;
-    private final RoommateScoreService javaRoommateScoreV2Service;
-    private final MemberPrivacyServiceImpl memberPrivacyService;
-    private final BasicInformationServiceImpl basicInformationService;
     private final MyRoommateScoreServiceImpl myRoommateScoreService;
     private final CalendarServiceImpl calendarService;
     private final HouseRuleServiceImpl houseRuleService;
@@ -69,7 +65,7 @@ public class MyRoomMateServiceImpl {
         Long requesteeId = roommateMatchingRequired.getRequestee().getId();
 
         Long opponentId = getOpponentId(memberId, requesterId, requesteeId);
-        ChattingRoomBasicInfoRow basicInfoRow = basicInformationService.findChattingRoomBasicInfoRowByMemberId(opponentId);
+        ChattingRoomBasicInfoRow basicInfoRow = new MemberChatProfileQueryEvent(opponentId).publish(eventPublisher);
         MyRoommateInfo myRoommateInfo = toMyRoommateInfo(basicInfoRow);
 
         Long myRoommateId = myRoommate.getId();
@@ -78,7 +74,7 @@ public class MyRoomMateServiceImpl {
         Integer score = event.getResult()
                 .filter(chatScore -> myRoommateScoreService.findByRoommateIdAndChattingScoreId(myRoommateId, chatScore.id()).isPresent())
                 .map(ChattingScoreQueryEvent.Score::score)
-                .orElseGet(() -> javaRoommateScoreV2Service.calculateSimpleScore(memberId, opponentId));
+                .orElseGet(() -> new SimpleRoommateScoreQueryEvent(memberId, opponentId).publish(eventPublisher));
         Long chatRoomId = roommateMatchingRequired.getChattingRoomId();
 
         return MyRoommateCardDto.Response.builder()
@@ -118,10 +114,8 @@ public class MyRoomMateServiceImpl {
         myRoommate.softDelete();
 
         RoommateMatchingRequired required = myRoommate.getRoommateMatchingRequired();
-        MemberPrivacy requesterPrivacy = memberPrivacyService.findByMemberId(required.getRequester().getId()).getFirst();
-        MemberPrivacy requesteePrivacy = memberPrivacyService.findByMemberId(required.getRequestee().getId()).getFirst();
-        requesterPrivacy.changeState(MemberPrivacyType.PUBLIC);
-        requesteePrivacy.changeState(MemberPrivacyType.PUBLIC);
+        new MemberPrivacyChangeEvent(List.of(required.getRequester().getId(), required.getRequestee().getId()),
+                MemberPrivacyType.PUBLIC).publish(eventPublisher);
 
         return MyRoommateDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
