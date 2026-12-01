@@ -1,8 +1,14 @@
 package org.example.knockin.repository.board;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import jakarta.persistence.EntityManager;
+import com.querydsl.jpa.impl.JPAQueryFactory;
+import org.example.knockin.board.dto.BoBoardListDto;
+import org.example.knockin.board.repository.impl.RoommateBoardRepositoryImpl;
+import org.example.knockin.meta.event.RegionIdsQueryEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.time.LocalDate;
@@ -75,7 +81,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({QueryDslConfig.class, org.example.knockin.room.event.BoardRoomMetadataQueryEventListener.class})
+@Import({QueryDslConfig.class, org.example.knockin.room.event.BoardRoomMetadataQueryEventListener.class,
+        org.example.knockin.meta.event.RoomMetadataQueryEventListener.class,
+        org.example.knockin.meta.event.RegionIdsQueryEventListener.class})
 @DisplayName("룸메이트 게시글 Repository")
 class RoommateBoardRepositoryTest {
 
@@ -105,6 +113,9 @@ class RoommateBoardRepositoryTest {
 
     @Autowired
     private EntityManager entityManager;
+
+    @Autowired private JPAQueryFactory queryFactory;
+    @Autowired private ApplicationEventPublisher eventPublisher;
 
     @Test
     @DisplayName("방 유형 이벤트 조회 결과를 페이지네이션 전에 반영하고 누락된 유형의 게시글은 제외한다")
@@ -979,6 +990,144 @@ class RoommateBoardRepositoryTest {
         RoommateBoard foundBoard = entityManager.find(RoommateBoard.class, board.getId());
         assertThat(updatedCount).isZero();
         assertThat(foundBoard.getHits()).isZero();
+    }
+
+    @Test
+    void regionFiltersAndKeywordsApplyBeforePaginationAndExcludeMissingRegions() {
+        LocalDateTime cutoff = LocalDateTime.of(2026, 6, 1, 12, 0);
+        Member writer = persistMember("region-filter-writer");
+        RoomType type = persistRoomType("원룸");
+        Region city = persistRegion("Seoul", 1, null);
+        Region district = persistRegion("Gangnam", 2, city);
+        Region town = persistRegion("Yeoksam", 3, district);
+        Region otherRegion = persistRegion("Busan", 1, null);
+        RoommateBoard first = persistBoard("first", writer, type, town, cutoff.plusDays(1));
+        RoommateBoard second = persistBoard("second", writer, type, town, cutoff.plusDays(1));
+        persistBoard("other", writer, type, otherRegion, cutoff.plusDays(1));
+        RoommateBoard missing = persistBoard("Seoul missing", writer, type, town, cutoff.plusDays(1));
+        missing.modifyRegion(-1L);
+        entityManager.flush();
+        entityManager.clear();
+
+        for (Long regionId : List.of(city.getId(), district.getId(), town.getId())) {
+            BoardListDto.Request request = defaultRequest();
+            request.setRegionIds(java.util.Arrays.asList(regionId, null, regionId));
+            request.setKeyword("  sEoUL  ");
+            var firstPage = roommateBoardRepository.search(request, PageRequest.of(0, 1), cutoff, null);
+            var secondPage = roommateBoardRepository.search(request, PageRequest.of(1, 1), cutoff, null);
+            assertThat(firstPage.getContent()).extracting(BoardBaseRow::boardId).containsExactly(second.getId());
+            assertThat(firstPage.hasNext()).isTrue();
+            assertThat(secondPage.getContent()).extracting(BoardBaseRow::boardId).containsExactly(first.getId());
+            assertThat(secondPage.hasNext()).isFalse();
+            assertThat(firstPage.getContent().getFirst().grandParentRegionName()).isEqualTo("Seoul");
+        }
+        assertThat(roommateBoardRepository.getBasicInfo(missing.getId())).isEmpty();
+        assertThat(roommateBoardRepository.getEditRow(missing.getId())).isEmpty();
+        var ownBoards = roommateBoardRepository.findMyBoardList(PageRequest.of(0, 1), writer);
+        assertThat(ownBoards.getTotalElements()).isEqualTo(3);
+        assertThat(ownBoards.getContent()).extracting("boardId").doesNotContain(missing.getId());
+    }
+
+    @Test
+    void imageLimitIsAppliedAfterRemovingMissingAndDeletedFiles() {
+        Member writer = persistMember("filtered-files-writer");
+        RoomType type = persistRoomType("원룸");
+        Region region = persistRegion("서울", 1, null);
+        RoommateBoard board = persistBoard("images", writer, type, region, LocalDateTime.of(2027, 1, 1, 0, 0));
+        for (int i = 0; i < 12; i++) {
+            File file = persistFile("deleted-" + i + ".jpg");
+            file.softDelete();
+            persistBoardFile(board, file, true);
+        }
+        entityManager.persist(RoommateBoardFile.builder().roommateBoard(board).fileId(-1L).isThumbnail(true).build());
+        for (int i = 0; i < 11; i++) persistBoardFile(board, persistFile("active-" + i + ".jpg"), false);
+        persistBoardFile(board, persistFile("active-thumbnail.jpg"), true);
+        entityManager.flush();
+        entityManager.clear();
+
+        var images = roommateBoardFileRepository.getFileDetailDtoByBoardId(board.getId());
+        assertThat(images).hasSize(10);
+        assertThat(images.getFirst().getUrl()).isEqualTo("active-thumbnail.jpg");
+        assertThat(images).extracting(BoardDetailDto.Response.FileDetailDto::getUrl)
+                .containsExactly("active-thumbnail.jpg", "active-0.jpg", "active-1.jpg", "active-2.jpg",
+                        "active-3.jpg", "active-4.jpg", "active-5.jpg", "active-6.jpg", "active-7.jpg", "active-8.jpg");
+        assertThat(roommateBoardFileRepository.findThumbnailsByBoardIds(List.of(board.getId())))
+                .extracting(BoardThumbnailRow::imageUrl).containsExactly("active-thumbnail.jpg");
+    }
+
+    @Test
+    void deletedLatestMemberImageDoesNotFallBackToOlderImage() {
+        Member writer = persistMember("deleted-profile-image-writer");
+        RoomType type = persistRoomType("원룸");
+        Region region = persistRegion("서울", 1, null);
+        BasicInformation basic = persistBasicInformation(writer, "작성자", Gender.MALE, "writer@example.com");
+        persistBasicInformationFile(basic, persistFile("old-profile.jpg"));
+        File deleted = persistFile("deleted-profile.jpg");
+        deleted.softDelete();
+        persistBasicInformationFile(basic, deleted);
+        RoommateBoard board = persistBoard("profile image", writer, type, region, LocalDateTime.of(2027, 1, 1, 0, 0));
+        entityManager.flush();
+        entityManager.clear();
+
+        var list = roommateBoardRepository.search(defaultRequest(), PageRequest.of(0, 10), null, null);
+        assertThat(list.getContent()).singleElement().satisfies(row -> {
+            assertThat(row.memberName()).isEqualTo("작성자");
+            assertThat(row.memberProfileImageUrl()).isNull();
+        });
+        assertThat(roommateBoardRepository.getBasicInfo(board.getId()).orElseThrow().memberProfileImageUrl()).isNull();
+        assertThat(roommateBoardRepository.findMyBoardList(PageRequest.of(0, 10), writer).getContent())
+                .singleElement().satisfies(row -> assertThat(row.getMemberProfileImageUrl()).isNull());
+    }
+
+    @Test
+    void backOfficePreservesMissingRegionsDeletedThumbnailsAndCaseSensitiveSearch() {
+        Member writer = persistMember("back-office-meta-writer");
+        persistBasicInformation(writer, "작성자", Gender.MALE, "writer@example.com");
+        RoomType type = persistRoomType("원룸");
+        Region city = persistRegion("Seoul", 1, null);
+        Region district = persistRegion("Gangnam", 2, city);
+        Region town = persistRegion("Yeoksam", 3, district);
+        RoommateBoard board = persistBoard("matching", writer, type, town, LocalDateTime.of(2027, 1, 1, 0, 0));
+        RoommateBoard missing = persistBoard("orphan", writer, type, town, LocalDateTime.of(2027, 1, 1, 0, 0), null);
+        missing.modifyRegion(-1L);
+        File image = persistFile("deleted-thumbnail.jpg");
+        image.softDelete();
+        persistBoardFile(board, image, true);
+        entityManager.flush();
+        entityManager.clear();
+
+        var rows = roommateBoardRepository.findBackOfficeBoardList(PageRequest.of(0, 10), new BoBoardListDto.Request(null, null));
+        assertThat(rows).extracting(BoBoardListDto.Response.BoardInfo::getRegion)
+                .containsExactlyInAnyOrder("Seoul Gangnam Yeoksam", "  ");
+        assertThat(roommateBoardRepository.findBackOfficeBoardList(PageRequest.of(0, 10), new BoBoardListDto.Request("Seoul", null)))
+                .extracting(BoBoardListDto.Response.BoardInfo::getId).containsExactly(board.getId());
+        assertThat(roommateBoardRepository.findBackOfficeBoardList(PageRequest.of(0, 10), new BoBoardListDto.Request("seoul", null)))
+                .isEmpty();
+        var detail = roommateBoardRepository.findBackOffcieBoard(board.getId());
+        assertThat(detail.getThumbnailImage()).isEqualTo("deleted-thumbnail.jpg");
+        assertThat(detail.getRegion()).isEqualTo("Seoul Gangnam Yeoksam");
+        assertThat(detail.getDeposit()).isEqualTo(1000L);
+        assertThat(detail.getMonthlyRent()).isEqualTo(50L);
+        var missingDetail = roommateBoardRepository.findBackOffcieBoard(missing.getId());
+        assertThat(missingDetail.getRegion()).isEqualTo("  ");
+        assertThat(missingDetail.getThumbnailImage()).isNull();
+        assertThat(missingDetail.isComeableDateNegotiable()).isFalse();
+        assertThat(roommateBoardRepository.findBackOffcieBoard(-1L)).isNull();
+    }
+
+    @Test
+    void missingOrFailingRegionListenerDoesNotSilentlyBroadenSearch() {
+        RoommateBoardRepositoryImpl missing = new RoommateBoardRepositoryImpl(queryFactory, event -> {
+            if (!(event instanceof RegionIdsQueryEvent)) eventPublisher.publishEvent(event);
+        });
+        assertThatThrownBy(() -> missing.search(defaultRequest(), PageRequest.of(0, 10), null, null))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("RegionIdsQueryEvent");
+        IllegalStateException failure = new IllegalStateException("지역 조회 실패");
+        RoommateBoardRepositoryImpl failing = new RoommateBoardRepositoryImpl(queryFactory, event -> {
+            if (event instanceof RegionIdsQueryEvent) throw failure;
+            eventPublisher.publishEvent(event);
+        });
+        assertThatThrownBy(() -> failing.search(defaultRequest(), PageRequest.of(0, 10), null, null)).isSameAs(failure);
     }
 
     private BoardListDto.Request defaultRequest() {

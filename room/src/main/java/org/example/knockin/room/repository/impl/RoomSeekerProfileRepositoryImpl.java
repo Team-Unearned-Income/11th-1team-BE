@@ -1,28 +1,32 @@
 package org.example.knockin.room.repository.impl;
 
-import static org.example.knockin.room.entity.QRoomType.roomType;
-import static org.example.knockin.room.entity.QSeekerRoomType.seekerRoomType;
 import static org.example.knockin.room.entity.QRoomSeekerProfile.roomSeekerProfile;
 import static org.example.knockin.room.entity.QRoomSeekerProfileRegion.roomSeekerProfileRegion;
+import static org.example.knockin.room.entity.QRoomType.roomType;
+import static org.example.knockin.room.entity.QSeekerRoomType.seekerRoomType;
 
-
+import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Projections;
 import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.meta.entity.QRegion;
+import org.example.knockin.meta.event.RegionHierarchyQueryEvent;
 import org.example.knockin.room.entity.QRoomProfile;
 import org.example.knockin.room.repository.RoomSeekerProfileRepositoryCustom;
 import org.example.knockin.room.repository.row.MatchingSeekerProfileRow;
 import org.example.knockin.room.repository.row.MatchingSeekerRegionRow;
 import org.example.knockin.room.repository.row.MatchingSeekerRoomTypeRow;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
 public class RoomSeekerProfileRepositoryImpl implements RoomSeekerProfileRepositoryCustom {
     private final JPAQueryFactory jpaQueryFactory;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public List<MatchingSeekerProfileRow> findAllSeekerProfileByMemberIdIn(List<Long> memberIds) {
@@ -58,23 +62,10 @@ public class RoomSeekerProfileRepositoryImpl implements RoomSeekerProfileReposit
         }
 
         QRoomProfile latestRoomProfile = new QRoomProfile("latestRoomProfile");
-        QRegion seekerRegion = new QRegion("seekerRegion");
-        QRegion parentRegion = new QRegion("parentRegion");
-        QRegion grandParentRegion = new QRegion("grandParentRegion");
-
-        return jpaQueryFactory
-                .select(Projections.constructor(
-                        MatchingSeekerRegionRow.class,
-                        roomSeekerProfile.memberId,
-                        seekerRegion.name,
-                        parentRegion.name,
-                        grandParentRegion.name
-                ))
+        List<Tuple> rows = jpaQueryFactory
+                .select(roomSeekerProfile.memberId, roomSeekerProfileRegion.regionId)
                 .from(roomSeekerProfileRegion)
                 .join(roomSeekerProfileRegion.roomSeekerProfile, roomSeekerProfile)
-                .join(seekerRegion).on(roomSeekerProfileRegion.regionId.eq(seekerRegion.id))
-                .leftJoin(seekerRegion.parent, parentRegion)
-                .leftJoin(parentRegion.parent, grandParentRegion)
                 .where(
                         roomSeekerProfile.memberId.in(memberIds),
                         roomSeekerProfile.id.eq(
@@ -85,6 +76,17 @@ public class RoomSeekerProfileRepositoryImpl implements RoomSeekerProfileReposit
                         )
                 )
                 .fetch();
+        List<Long> regionIds = rows.stream().map(row -> row.get(roomSeekerProfileRegion.regionId))
+                .filter(Objects::nonNull).distinct().toList();
+        Map<Long, RegionHierarchyQueryEvent.Info> regions = regionIds.isEmpty() ? Map.of()
+                : new RegionHierarchyQueryEvent(regionIds).publish(eventPublisher);
+        return rows.stream().filter(row -> row.get(roomSeekerProfileRegion.regionId) != null
+                        && regions.containsKey(row.get(roomSeekerProfileRegion.regionId)))
+                .map(row -> {
+                    RegionHierarchyQueryEvent.Info region = regions.get(row.get(roomSeekerProfileRegion.regionId));
+                    return new MatchingSeekerRegionRow(row.get(roomSeekerProfile.memberId),
+                            region.name(), region.parentName(), region.grandParentName());
+                }).toList();
     }
 
     @Override
