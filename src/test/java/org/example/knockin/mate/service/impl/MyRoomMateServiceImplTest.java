@@ -11,6 +11,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import org.example.knockin.member.event.MemberChatQueryEventListener;
+import org.example.knockin.member.event.MemberPrivacyEventListener;
+import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -98,9 +101,14 @@ class MyRoomMateServiceImplTest {
         eventContext = new AnnotationConfigApplicationContext();
         eventContext.registerBean(ChattingScoreServiceImpl.class, () -> chattingScoreService);
         eventContext.register(ChattingScoreQueryEventListener.class);
+        eventContext.registerBean(MemberChatQueryEventListener.class,
+                () -> new MemberChatQueryEventListener(null, null, null, basicInformationService));
+        eventContext.registerBean(MemberPrivacyEventListener.class,
+                () -> new MemberPrivacyEventListener(memberPrivacyService));
+        eventContext.registerBean(RoommateScoreQueryEventListener.class,
+                () -> new RoommateScoreQueryEventListener(roommateScoreService));
         eventContext.refresh();
-        myRoomMateService = new MyRoomMateServiceImpl(myRoommateRepository, roommateScoreService,
-                memberPrivacyService, basicInformationService, myRoommateScoreService,
+        myRoomMateService = new MyRoomMateServiceImpl(myRoommateRepository, myRoommateScoreService,
                 calendarService, houseRuleService, eventContext);
     }
 

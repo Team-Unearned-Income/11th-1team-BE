@@ -10,6 +10,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import org.example.knockin.member.event.MemberMateQueryEventListener;
+import org.example.knockin.member.event.MemberChatQueryEventListener;
+import org.example.knockin.member.event.MemberInterestEventListener;
+import org.example.knockin.life.event.LifeChatQueryEventListener;
+import org.example.knockin.life.event.MatchingPreferencesQueryEventListener;
+import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
@@ -140,16 +146,21 @@ class RoommateMatchingServiceImplTest {
                 () -> new DeclarationServiceImpl(memberDeclarationRepository, null));
         eventContext.register(MatchingRoomProfilesQueryEventListener.class,
                 MemberAuthenticationsQueryEventListener.class, MemberReportRequestedEventListener.class);
+        eventContext.registerBean(MemberMateQueryEventListener.class,
+                () -> new MemberMateQueryEventListener(memberRepository, null));
+        eventContext.registerBean(MemberChatQueryEventListener.class,
+                () -> new MemberChatQueryEventListener(memberRepository, null, null, null));
+        eventContext.registerBean(MemberInterestEventListener.class,
+                () -> new MemberInterestEventListener(memberRepository, new MemberInterestServiceImpl(memberInterestRepository)));
+        eventContext.registerBean(LifeChatQueryEventListener.class,
+                () -> new LifeChatQueryEventListener(memberLifePatternService, null, null, null, null));
+        eventContext.registerBean(MatchingPreferencesQueryEventListener.class,
+                () -> new MatchingPreferencesQueryEventListener(preferenceConditionService));
+        eventContext.registerBean(RoommateScoreQueryEventListener.class,
+                () -> new RoommateScoreQueryEventListener(roommateScoreService));
         eventContext.refresh();
 
-        roommateMatchingService = new RoommateMatchingServiceImpl(
-                memberRepository,
-                new MemberInterestServiceImpl(memberInterestRepository),
-                memberLifePatternService,
-                preferenceConditionService,
-                roommateScoreService,
-                eventContext
-        );
+        roommateMatchingService = new RoommateMatchingServiceImpl(eventContext);
     }
 
     @Test
@@ -761,6 +772,55 @@ class RoommateMatchingServiceImplTest {
 
         assertThatThrownBy(() -> eventContext.publishEvent(new MemberAuthenticationsQueryEvent(List.of(1L))))
                 .isSameAs(failure);
+    }
+
+    @Test
+    @DisplayName("회원 조회 또는 관심 변경 리스너가 없으면 매칭 API가 성공하지 않는다")
+    void missingMemberListenersFailMatchingOperations() {
+        try (AnnotationConfigApplicationContext empty = new AnnotationConfigApplicationContext()) {
+            empty.refresh();
+            RoommateMatchingServiceImpl service = new RoommateMatchingServiceImpl(empty);
+            assertThatThrownBy(() -> service.findMatchingList(1L, new MatchListDto.Request()))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("MatchingMembersQueryEvent");
+            assertThatThrownBy(() -> service.likeMatching(1L, 2L))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("MemberInterestToggleEvent");
+        }
+        verifyNoInteractions(memberRepository, memberInterestRepository);
+    }
+
+    @Test
+    @DisplayName("일괄 궁합 계산 실패를 빈 점수로 숨기지 않고 매칭 조회 호출자에게 전달한다")
+    void matchingListPropagatesScoreFailure() {
+        MatchListDto.Request request = new MatchListDto.Request();
+        request.setSize(1);
+        when(memberRepository.findMatchingBasicRow(List.of(10L), 2, null, 10L))
+                .thenReturn(List.of(new MatchingBasicInfoRow(1L, "profile.png", "대상",
+                        LocalDate.of(2000, 1, 1), Gender.MALE, null, null)));
+        IllegalStateException failure = new IllegalStateException("궁합 계산 실패");
+        when(roommateScoreService.calculateScores(10L, List.of(1L))).thenThrow(failure);
+
+        assertThatThrownBy(() -> roommateMatchingService.findMatchingList(10L, request)).isSameAs(failure);
+        verifyNoInteractions(memberInterestRepository);
+    }
+
+    @Test
+    @DisplayName("일괄 궁합 결과가 null이면 매칭 회원은 유지하고 점수만 비워 반환한다")
+    void matchingListPreservesCandidatesWithoutScores() {
+        MatchListDto.Request request = new MatchListDto.Request();
+        request.setSize(1);
+        when(memberRepository.findMatchingBasicRow(List.of(), 2, null, null))
+                .thenReturn(List.of(new MatchingBasicInfoRow(1L, "profile.png", "대상",
+                        LocalDate.of(2000, 1, 1), Gender.MALE, null, null)));
+        when(roommateScoreService.calculateScores(null, List.of(1L))).thenReturn(null);
+
+        Slice<MatchListDto.Response> response = roommateMatchingService.findMatchingList(null, request);
+
+        assertThat(response).hasSize(1);
+        assertThat(response.getContent().getFirst().getMemberId()).isEqualTo(1L);
+        assertThat(response.getContent().getFirst().getScore()).isNull();
+        verifyNoInteractions(memberInterestRepository);
     }
 
 }

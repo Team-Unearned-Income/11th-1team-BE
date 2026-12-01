@@ -1,7 +1,10 @@
 package org.example.knockin.util.event;
 
 import java.util.Map;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.Optional;
+import org.example.knockin.util.dto.Compatibility;
 import org.example.knockin.util.service.RoommateScoreService;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.EventListener;
@@ -13,6 +16,13 @@ public class RoommateScoreQueryEventListener {
 
     public RoommateScoreQueryEventListener(@Qualifier("javaRoommateScoreV2Service") RoommateScoreService roommateScoreService) {
         this.roommateScoreService = roommateScoreService;
+    }
+
+    @EventListener
+    public void handle(RoommateCompatibilitiesQueryEvent event) {
+        Map<Long, Compatibility> scores =
+                roommateScoreService.calculateScores(event.getMemberId(), event.getOpponentIds());
+        event.complete(scores == null ? Map.of() : Collections.unmodifiableMap(new HashMap<>(scores)));
     }
 
     @EventListener

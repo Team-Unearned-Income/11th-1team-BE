@@ -1,13 +1,16 @@
 package org.example.knockin.mate.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import java.util.List;
+import org.example.knockin.member.event.MemberQueryEvent;
+import org.example.knockin.member.event.MemberLatestNameQueryEvent;
+import org.example.knockin.member.event.MemberPrivacyChangeEvent;
 import org.example.knockin.chat.event.ChatRoomPartnerQueryEvent;
 import org.example.knockin.alarm.event.RoommateRequestAlarmEvent;
 import org.example.knockin.chat.event.RoommateRequestMessageEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.example.knockin.global.entity.RoommateRequiredMessageTemplate;
 import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.MemberErrorCode;
 import org.example.knockin.global.exception.RequiredErrorCode;
 import org.example.knockin.mate.dto.RoommateRequestDto;
 import org.example.knockin.mate.dto.RoommateRequestDto.Response;
@@ -15,13 +18,8 @@ import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredI
 import org.example.knockin.mate.dto.RoommateRequestListDto;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.entity.RoommateRequiredStatus;
-import org.example.knockin.member.entity.BasicInformation;
 import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.entity.MemberPrivacy;
 import org.example.knockin.member.entity.MemberPrivacyType;
-import org.example.knockin.member.repository.MemberRepository;
-import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
-import org.example.knockin.member.service.impl.MemberPrivacyServiceImpl;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -33,9 +31,6 @@ public class RoommateRequestServiceImpl {
 
     private final RoommateMatchingRequiredServiceImpl roommateMatchingRequiredService;
     private final MyRoomMateServiceImpl myRoomMateService;
-    private final MemberPrivacyServiceImpl memberPrivacyService;
-    private final BasicInformationServiceImpl basicInformationService;
-    private final MemberRepository memberRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -44,10 +39,8 @@ public class RoommateRequestServiceImpl {
         ChatRoomPartnerQueryEvent partnerEvent = new ChatRoomPartnerQueryEvent(chatRoomId, requesterId);
         eventPublisher.publishEvent(partnerEvent);
         Long requesteeId = partnerEvent.getResult();
-        Member requester = memberRepository.findById(requesterId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
-        Member requestee = memberRepository.findById(requesteeId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+        Member requester = new MemberQueryEvent(requesterId).publish(eventPublisher);
+        Member requestee = new MemberQueryEvent(requesteeId).publish(eventPublisher);
 
         RoommateMatchingRequired roommateMatchingRequired = roommateMatchingRequiredService.findLatest(chatRoomId)
                 .map(previous -> {
@@ -65,8 +58,7 @@ public class RoommateRequestServiceImpl {
     }
 
     private void sendAlarms(Member receiver, Member sender, RoommateMatchingRequired required) {
-        BasicInformation basicInformation = basicInformationService.findLatestBasicInformation(sender);
-        String senderName = basicInformation.getName();
+        String senderName = new MemberLatestNameQueryEvent(sender).publish(eventPublisher);
 
         RoommateRequiredMessageTemplate template = switch (required.getStatus()) {
             case PENDING -> RoommateRequiredMessageTemplate.PENDING;
@@ -133,11 +125,8 @@ public class RoommateRequestServiceImpl {
     }
 
     private void changePrivacyStateToPrivate(Member requester, Member requestee) {
-        MemberPrivacy requesterPrivacy = memberPrivacyService.findByMemberId(requester.getId()).getFirst();
-        MemberPrivacy requesteePrivacy = memberPrivacyService.findByMemberId(requestee.getId()).getFirst();
-
-        requesterPrivacy.changeState(MemberPrivacyType.PRIVATE);
-        requesteePrivacy.changeState(MemberPrivacyType.PRIVATE);
+        new MemberPrivacyChangeEvent(List.of(requester.getId(), requestee.getId()), MemberPrivacyType.PRIVATE)
+                .publish(eventPublisher);
     }
 
     @Transactional

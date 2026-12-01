@@ -11,6 +11,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import org.example.knockin.member.event.MemberMateQueryEventListener;
+import org.example.knockin.support.ChatEventTestPublisher;
+import org.junit.jupiter.api.AfterEach;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.List;
@@ -57,7 +60,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -83,17 +85,23 @@ class CalendarServiceImplTest {
     @Mock
     private ExcludeRoommateCalendarRepository excludeRoommateCalendarRepository;
 
-    @InjectMocks
     private CalendarServiceImpl calendarService;
+    private ChatEventTestPublisher eventPublisher;
+
+    @AfterEach
+    void closeEvents() {
+        eventPublisher.close();
+    }
 
     @BeforeEach
     void setUp() {
+        eventPublisher = new ChatEventTestPublisher(new MemberMateQueryEventListener(memberRepository, null));
         calendarService = new CalendarServiceImpl(
                 new RoommateCalendarCategoryServiceImpl(roommateCalendarCategoryRepository),
                 new RoommateCalendarServiceImpl(roommateCalendarRepository),
                 new RoommateCalendarMemberServiceImpl(roommateCalendarMemberRepository),
                 new RepeatRoommateCalendarServiceImpl(repeatRoommateCalendarRepository),
-                memberRepository,
+                eventPublisher,
                 new ExcludeRoommateCalendarServiceImpl(excludeRoommateCalendarRepository)
         );
     }
