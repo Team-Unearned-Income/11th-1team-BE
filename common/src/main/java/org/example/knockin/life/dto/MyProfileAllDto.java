@@ -1,8 +1,10 @@
 package org.example.knockin.life.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import org.example.knockin.life.entity.LifePatternType;
 import org.example.knockin.member.entity.Gender;
 import org.example.knockin.member.entity.MemberPrivacyType;
@@ -81,6 +83,8 @@ public class MyProfileAllDto {
         }
 
         @Data
+        @NoArgsConstructor
+        @AllArgsConstructor
         public static class Region {
             @Schema(description = "고유 식별 ID")
             private Long regionId;

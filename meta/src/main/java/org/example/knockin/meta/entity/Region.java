@@ -9,6 +9,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.*;
 
 @Getter
@@ -32,4 +34,12 @@ public class Region {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parents_id")
     private Region parent;
+
+    public String fullName() {
+        List<String> names = new ArrayList<>();
+        for (Region current = this; current != null; current = current.getParent()) {
+            names.addFirst(current.getName());
+        }
+        return String.join(" ", names);
+    }
 }

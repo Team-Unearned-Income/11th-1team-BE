@@ -21,7 +21,6 @@ import org.example.knockin.verification.entity.LoginProviderType;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberPrivacyType;
 import org.example.knockin.member.entity.MemberState;
-import org.example.knockin.meta.entity.Region;
 import org.example.knockin.room.entity.RoomOfferProfile;
 import org.example.knockin.room.entity.RoomProfile;
 import org.example.knockin.room.entity.RoomSeekerProfile;
@@ -29,9 +28,12 @@ import org.example.knockin.meta.dto.AuthResponse;
 import org.example.knockin.member.repository.MemberRepositoryCustom;
 import org.example.knockin.member.repository.row.MatchingBasicInfoRow;
 import org.example.knockin.member.repository.row.MemberWithNameRow;
+import org.example.knockin.member.repository.row.SeekerRegionRow;
+import org.example.knockin.meta.entity.QRegion;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.Collections;
@@ -195,13 +197,27 @@ public class MemberRepositoryImpl implements MemberRepositoryCustom {
     }
 
     @Override
-    public List<Region> findSeekerRegionEntities(RoomSeekerProfile seeker) {
+    @Transactional(readOnly = true)
+    public List<MyProfileAllDto.Response.Region> findRegionBySeeker(RoomSeekerProfile seeker) {
+        QRegion parentRegion = new QRegion("parentRegion");
+        QRegion grandParentRegion = new QRegion("grandParentRegion");
+
         return jpaQueryFactory
-                .select(region)
+                .select(Projections.constructor(
+                        SeekerRegionRow.class,
+                        region.id,
+                        region.name,
+                        parentRegion.name,
+                        grandParentRegion.name
+                ))
                 .from(roomSeekerProfileRegion)
                 .join(region).on(roomSeekerProfileRegion.regionId.eq(region.id))
+                .leftJoin(region.parent, parentRegion)
+                .leftJoin(parentRegion.parent, grandParentRegion)
                 .where(roomSeekerProfileRegion.roomSeekerProfile.eq(seeker))
-                .fetch();
+                .fetch().stream()
+                .map(row -> new MyProfileAllDto.Response.Region(row.regionId(), row.fullName()))
+                .toList();
     }
 
     public List<MyPreferencesAllDto.Response.Lifestyle> findPreferenceLifeStyle(Member memberEntity) {

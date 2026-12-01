@@ -211,10 +211,9 @@ public class MemberServiceImpl {
                 mounthRent = offer.getMonthlyRent();
 
                 if (offer.getRegionId() != null) {
-                    Region offerRegion = regionRepository.findById(offer.getRegionId()).orElse(null);
                     MyProfileAllDto.Response.Region regDto = new MyProfileAllDto.Response.Region();
                     regDto.setRegionId(offer.getRegionId());
-                    regDto.setRegion(getFullRegionName(offerRegion));
+                    regDto.setRegion(regionRepository.findById(offer.getRegionId()).map(Region::fullName).orElse(""));
                     regions.add(regDto);
                 }
 
@@ -225,13 +224,8 @@ public class MemberServiceImpl {
                 minMounthRent = seeker.getMinMonthlyRent();
                 maxMounthRent = seeker.getMaxMonthlyRent();
 
-                List<Region> seekerRegions = memberRepository.findSeekerRegionEntities(seeker);
-                for (Region region : seekerRegions) {
-                    MyProfileAllDto.Response.Region regDto = new MyProfileAllDto.Response.Region();
-                    regDto.setRegionId(region.getId());
-                    regDto.setRegion(getFullRegionName(region));
-                    regions.add(regDto);
-                }
+                List<MyProfileAllDto.Response.Region> seekerProfileRegion = memberRepository.findRegionBySeeker(seeker);
+                regions.addAll(seekerProfileRegion);
                 roomProfiles = memberRepository.findRoomTypes(seeker);
             }
         }
@@ -262,22 +256,6 @@ public class MemberServiceImpl {
     // FIXME: 온보딩 여부의 책임을 RoomProfileServiceImpl, MemberLifeStyleServiceImpl, BasicInformationServiceImpl로 나눈다.
     public boolean isOnBoarding(Member member) {
         return roomProfileRepository.isExsitRoomProfile(member.getId());
-    }
-
-    private String getFullRegionName(Region regionEntity) {
-        if (regionEntity == null) {
-            return "";
-        }
-
-        List<String> regionNames = new ArrayList<>();
-        Region current = regionEntity;
-
-        while (current != null) {
-            regionNames.add(0, current.getName());
-            current = current.getParent();
-        }
-
-        return String.join(" ", regionNames);
     }
 
     public BoMemberListDto.Response findBackOfficeMemberList(Pageable pageable, BoMemberListDto.Request request) {
