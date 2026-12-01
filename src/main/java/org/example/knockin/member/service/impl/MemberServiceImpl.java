@@ -225,13 +225,8 @@ public class MemberServiceImpl {
                 minMounthRent = seeker.getMinMonthlyRent();
                 maxMounthRent = seeker.getMaxMonthlyRent();
 
-                List<Region> seekerRegions = memberRepository.findSeekerRegionEntities(seeker);
-                for (Region region : seekerRegions) {
-                    MyProfileAllDto.Response.Region regDto = new MyProfileAllDto.Response.Region();
-                    regDto.setRegionId(region.getId());
-                    regDto.setRegion(getFullRegionName(region));
-                    regions.add(regDto);
-                }
+                List<MyProfileAllDto.Response.Region> seekerProfileRegion = memberRepository.findRegionBySeeker(seeker);
+                regions.addAll(seekerProfileRegion);
                 roomProfiles = memberRepository.findRoomTypes(seeker);
             }
         }

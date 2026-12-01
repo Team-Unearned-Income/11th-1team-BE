@@ -21,7 +21,6 @@ import org.example.knockin.verification.entity.LoginProviderType;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberPrivacyType;
 import org.example.knockin.member.entity.MemberState;
-import org.example.knockin.meta.entity.Region;
 import org.example.knockin.room.entity.RoomOfferProfile;
 import org.example.knockin.room.entity.RoomProfile;
 import org.example.knockin.room.entity.RoomSeekerProfile;
@@ -195,9 +194,13 @@ public class MemberRepositoryImpl implements MemberRepositoryCustom {
     }
 
     @Override
-    public List<Region> findSeekerRegionEntities(RoomSeekerProfile seeker) {
+    public List<MyProfileAllDto.Response.Region> findRegionBySeeker(RoomSeekerProfile seeker) {
         return jpaQueryFactory
-                .select(region)
+                .select(Projections.constructor(
+                        MyProfileAllDto.Response.Region.class,
+                        region.id,
+                        region.name
+                ))
                 .from(roomSeekerProfileRegion)
                 .join(region).on(roomSeekerProfileRegion.regionId.eq(region.id))
                 .where(roomSeekerProfileRegion.roomSeekerProfile.eq(seeker))

@@ -10,7 +10,6 @@ import org.example.knockin.life.dto.MyPreferencesAllDto;
 import org.example.knockin.life.dto.MyProfileAllDto;
 import org.example.knockin.verification.entity.LoginProviderType;
 import org.example.knockin.member.entity.Member;
-import org.example.knockin.meta.entity.Region;
 import org.example.knockin.room.entity.RoomProfile;
 import org.example.knockin.room.entity.RoomSeekerProfile;
 import org.example.knockin.meta.dto.AuthResponse;
@@ -29,7 +28,7 @@ public interface MemberRepositoryCustom {
     List<MyProfileAllDto.Response.Lifestyle> findByLifePattern(Member memberEntity);
     Optional<RoomProfile> findByRoomProfile(Member memberEntity);
     List<MyProfileAllDto.Response.RoomProfile> findRoomTypes(RoomProfile profile);
-    List<Region> findSeekerRegionEntities(RoomSeekerProfile seeker);
+    List<MyProfileAllDto.Response.Region> findRegionBySeeker(RoomSeekerProfile seeker);
     List<MyPreferencesAllDto.Response.Lifestyle> findPreferenceLifeStyle(Member member);
     List<MyPreferencesAllDto.Response.Condition> findPreferenceCondition(Member member);
     List<MatchingBasicInfoRow> findMatchingBasicRow(List<Long> excludeMemberIds, Integer size, @Nullable Long likedByMemberId, @Nullable Long requesterId);
