@@ -1,9 +1,8 @@
-package org.example.knockin.inquiry.service.impl;
+package org.example.knockin.alarm.event;
 
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.global.entity.InquiryAlarmTemplate;
-import org.example.knockin.inquiry.service.InquiryReplyEvent;
 import org.example.knockin.alarm.entity.Alarm;
 import org.example.knockin.alarm.entity.AlarmSettingType;
 import org.example.knockin.alarm.entity.AlarmType;

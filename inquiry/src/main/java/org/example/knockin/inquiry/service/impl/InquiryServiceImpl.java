@@ -15,7 +15,7 @@ import org.example.knockin.global.exception.InquiryErrorCode;
 import org.example.knockin.inquiry.repository.InquiryCategoryRepository;
 import org.example.knockin.inquiry.repository.InquiryCommentRepository;
 import org.example.knockin.inquiry.repository.InquiryRepository;
-import org.example.knockin.inquiry.service.InquiryReplyEvent;
+import org.example.knockin.alarm.event.InquiryReplyEvent;
 import org.example.knockin.inquiry.service.InquiryService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;

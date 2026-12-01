@@ -1,4 +1,4 @@
-package org.example.knockin.verification.service.impl;
+package org.example.knockin.alarm.event;
 
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
@@ -8,8 +8,8 @@ import org.example.knockin.alarm.entity.AlarmType;
 import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
 import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
 import org.example.knockin.global.entity.AuthenticateAlarmTemplate;
-import org.example.knockin.verification.service.VerificationDeleteEvent;
-import org.example.knockin.verification.service.VerificationSaveEvent;
+import org.example.knockin.agreement.event.VerificationDeleteEvent;
+import org.example.knockin.agreement.event.VerificationSaveEvent;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
