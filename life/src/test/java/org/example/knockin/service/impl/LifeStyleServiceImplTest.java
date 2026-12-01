@@ -4,6 +4,7 @@ import org.example.knockin.life.service.impl.LifeStyleServiceImpl;
 import org.example.knockin.life.dto.BoLifeStylePatternDetailDto;
 import org.example.knockin.life.dto.BoLifeStylePatternDto;
 import org.example.knockin.life.dto.BoLifeStylePatternListDto;
+import org.example.knockin.life.dto.MetaLifestylePatternsDto;
 import org.example.knockin.life.entity.LifePattern;
 import org.example.knockin.life.entity.LifePatternInformation;
 import org.example.knockin.life.entity.LifePatternType;
@@ -268,5 +269,22 @@ class LifeStyleServiceImplTest {
         assertThatThrownBy(() -> lifeStyleService.findLifeStyle(id))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", LifePatternErrorCode.LIFE_PATTERN_NOT_FOUNT);
+    }
+
+    @Test
+    @DisplayName("라이프스타일 패턴 메타데이터 조회는 패턴 목록을 응답으로 감싸 반환한다")
+    void findLifeStylePatternsWrapsPatternItems() {
+        // given
+        MetaLifestylePatternsDto.Response.PatternItem item = MetaLifestylePatternsDto.Response.PatternItem.builder()
+                .id(1L).name("패턴").build();
+        given(lifePatternRepository.findLifeStylePatterns()).willReturn(List.of(item));
+
+        // when
+        MetaLifestylePatternsDto.Response result = lifeStyleService.findLifeStylePatterns();
+
+        // then
+        assertThat(result.getPatterns()).hasSize(1);
+        assertThat(result.getPatterns().get(0)).isSameAs(item);
+        assertThat(result.getPatterns().get(0).getName()).isEqualTo("패턴");
     }
 }

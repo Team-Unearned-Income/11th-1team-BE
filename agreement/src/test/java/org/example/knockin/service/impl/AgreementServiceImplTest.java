@@ -393,6 +393,20 @@ class AgreementServiceImplTest {
         });
     }
 
+    @Test
+    @DisplayName("약관 목록 조회는 현행 약관 항목을 응답으로 감싸 반환한다")
+    void findTermListWrapsCurrentAgreements() {
+        given(agreementRepository.findByAgreementsIsCurrentAndIsDeleted())
+                .willReturn(List.of(Agreement.builder().id(10L).title("이용 약관").build()));
+
+        TermsListDto.Response result = agreementService.findTermList();
+
+        assertThat(result.getTerms()).singleElement().satisfies(item -> {
+            assertThat(item.getId()).isEqualTo(10L);
+            assertThat(item.getTitle()).isEqualTo("이용 약관");
+        });
+    }
+
     private AgreementType agreementType(Long id) {
         return AgreementType.builder().id(id).name("유형 " + id).isDeleted(false).build();
     }

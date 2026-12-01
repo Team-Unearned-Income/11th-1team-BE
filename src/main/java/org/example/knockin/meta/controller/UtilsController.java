@@ -6,13 +6,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.agreement.dto.TermsDetailDto;
-import org.example.knockin.agreement.dto.TermsListDto;
 import org.example.knockin.global.api.CommonResponse;
-import org.example.knockin.life.dto.MetaLifestylePatternsDto;
 import org.example.knockin.meta.dto.*;
-import org.example.knockin.room.dto.MetaRoomAddOptionsDto;
-import org.example.knockin.room.dto.MetaRoomTypesDto;
 import org.example.knockin.meta.service.impl.AppVersionServiceImpl;
 import org.example.knockin.meta.service.impl.AuthEmailServiceImpl;
 import org.example.knockin.meta.service.impl.FaqServiceImpl;
@@ -32,34 +27,10 @@ public class UtilsController {
     private final AppVersionServiceImpl appVersionService;
     private final AuthEmailServiceImpl authEmailService;
 
-    @GetMapping("/terms")
-    @Operation(summary = "약관 목록 조회")
-    public CommonResponse<TermsListDto.Response> findTermList() {
-        return CommonResponse.status(HttpStatus.OK).body(metaService.findTermList());
-    }
-
-    @GetMapping("/terms/{termsId}")
-    @Operation(summary = "약관 상세 조회")
-    public CommonResponse<TermsDetailDto.Response> findTerm(@PathVariable Long termsId) {
-        return CommonResponse.status(HttpStatus.OK).body(metaService.findTermDetail(termsId));
-    }
-
     @GetMapping("/search/popular")
     @Operation(summary = "인기 검색어 조회")
     public CommonResponse<PopularSearchDto.Response> findPopSearch() {
         return CommonResponse.status(HttpStatus.OK).body(metaService.findPopSearch());
-    }
-
-    @GetMapping("/meta/lifestyle-patterns")
-    @Operation(summary = "라이프스타일 패턴 메타데이터 조회")
-    public CommonResponse<MetaLifestylePatternsDto.Response> findLifeStylePatterns() {
-        return CommonResponse.status(HttpStatus.OK).body(metaService.findLifeStylePatterns());
-    }
-
-    @GetMapping("/meta/room-types")
-    @Operation(summary = "방 유형 메타데이터 조회")
-    public CommonResponse<MetaRoomTypesDto.Response> findRoomTypes() {
-        return CommonResponse.status(HttpStatus.OK).body(metaService.findRoomTypes());
     }
 
     @GetMapping("/meta/regions")
@@ -68,21 +39,17 @@ public class UtilsController {
         return CommonResponse.status(HttpStatus.OK).body(metaService.findRegions());
     }
 
-    @GetMapping("/meta/room-add-options")
-    @Operation(summary = "방 추가 옵션 메타데이터 조회")
-    public CommonResponse<MetaRoomAddOptionsDto.Response> findRoomAddOptions() {
-        return CommonResponse.status(HttpStatus.OK).body(metaService.findRoomAddOptions());
-    }
-
     @GetMapping("/meta/faq")
     @Operation(summary = "자주묻는 질문 목록 조회")
-    public CommonResponse<FaqListDto.Response> findFaqList(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+    public CommonResponse<FaqListDto.Response> findFaqList(
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return CommonResponse.status(HttpStatus.OK).body(faqService.findFaqList(pageable));
     }
 
     @GetMapping("/meta/faqAll")
     @Operation(summary = "자주묻는 질문 목록,상세 조회")
-    public CommonResponse<FaqAllListDto.Response> findFaqAllList(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+    public CommonResponse<FaqAllListDto.Response> findFaqAllList(
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return CommonResponse.status(HttpStatus.OK).body(faqService.findFaqAllList(pageable));
     }
 
@@ -117,7 +84,9 @@ public class UtilsController {
 
     @PostMapping("/presigned-url")
     @Operation(summary = "R2 PreSigned Url 호출")
-    public CommonResponse<PresignedUrlDto.Response> presignedUploadUrl(@Valid @RequestBody PresignedUrlDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
+    public CommonResponse<PresignedUrlDto.Response> presignedUploadUrl(
+            @Valid @RequestBody PresignedUrlDto.Request request,
+            @AuthenticationPrincipal PrincipalDetails principalDetails) {
         Long memberId = principalDetails.getMember().getId();
         return CommonResponse.status(HttpStatus.OK).body(metaService.presignedUploadUrl(request, memberId));
     }

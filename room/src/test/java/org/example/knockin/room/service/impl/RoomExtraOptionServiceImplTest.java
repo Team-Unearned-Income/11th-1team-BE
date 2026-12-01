@@ -52,4 +52,18 @@ class RoomExtraOptionServiceImplTest {
         assertThat(result).hasSize(1);
         verify(roomExtraOptionRepository).findAllByIsDeleted(false);
     }
+
+    @Test
+    @DisplayName("삭제되지 않은 방 추가옵션 메타데이터를 응답으로 감싸 반환한다")
+    void findAllActiveRoomExtraOptionsTest() {
+        MetaRoomAddOptionsDto.Response.RoomAddOptionItem option = MetaRoomAddOptionsDto.Response.RoomAddOptionItem.builder()
+                .id(1L).name("에어컨").image("http://example.com/icon.png").build();
+        given(roomExtraOptionRepository.findAllByIsDeleted(false)).willReturn(List.of(option));
+
+        MetaRoomAddOptionsDto.Response result = roomExtraOptionService.findAllActiveRoomExtraOptions();
+
+        assertThat(result.getRoomAddOption()).hasSize(1);
+        assertThat(result.getRoomAddOption().get(0).getName()).isEqualTo("에어컨");
+        verify(roomExtraOptionRepository).findAllByIsDeleted(false);
+    }
 }

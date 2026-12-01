@@ -5,6 +5,7 @@ import org.example.knockin.life.dto.BoLifeStylePatternDetailDto;
 import org.example.knockin.life.dto.BoLifeStylePatternDto;
 import org.example.knockin.life.dto.BoLifeStylePatternListDto;
 import org.example.knockin.life.dto.MetaLifestylePatternsDto;
+import org.example.knockin.life.dto.MetaLifestylePatternsDto.Response.PatternItem;
 import org.example.knockin.life.entity.LifePattern;
 import org.example.knockin.life.entity.LifePatternFile;
 import org.example.knockin.life.entity.LifePatternInformation;
@@ -157,8 +158,9 @@ public class LifeStyleServiceImpl {
         return lifePatternInformationRepository.findByLifeStyles(lifeStyles);
     }
 
-    public List<MetaLifestylePatternsDto.Response.PatternItem> findLifeStylePatterns() {
-        return lifePatternRepository.findLifeStylePatterns();
+    public MetaLifestylePatternsDto.Response findLifeStylePatterns() {
+        List<PatternItem> lifeStylePatterns = lifePatternRepository.findLifeStylePatterns();
+        return MetaLifestylePatternsDto.Response.builder().patterns(lifeStylePatterns).build();
     }
 
     public List<LifePatternInformation> findLifePatternInformationAllById(List<Long> lifestyleIds) {
