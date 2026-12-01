@@ -31,6 +31,7 @@ import org.example.knockin.member.repository.row.MemberWithNameRow;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.Collections;
@@ -194,17 +195,21 @@ public class MemberRepositoryImpl implements MemberRepositoryCustom {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<MyProfileAllDto.Response.Region> findRegionBySeeker(RoomSeekerProfile seeker) {
         return jpaQueryFactory
-                .select(Projections.constructor(
-                        MyProfileAllDto.Response.Region.class,
-                        region.id,
-                        region.name
-                ))
+                .select(region)
                 .from(roomSeekerProfileRegion)
                 .join(region).on(roomSeekerProfileRegion.regionId.eq(region.id))
                 .where(roomSeekerProfileRegion.roomSeekerProfile.eq(seeker))
-                .fetch();
+                .fetch().stream()
+                .map(seekerRegion -> {
+                    MyProfileAllDto.Response.Region result = new MyProfileAllDto.Response.Region();
+                    result.setRegionId(seekerRegion.getId());
+                    result.setRegion(seekerRegion.fullName());
+                    return result;
+                })
+                .toList();
     }
 
     public List<MyPreferencesAllDto.Response.Lifestyle> findPreferenceLifeStyle(Member memberEntity) {
