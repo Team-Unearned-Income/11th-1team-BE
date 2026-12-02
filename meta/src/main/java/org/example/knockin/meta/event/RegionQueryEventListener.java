@@ -27,7 +27,7 @@ public class RegionQueryEventListener {
     }
 
     @EventListener
-    public void handle(RegionIdsQueryEvent event) {
+    public void handle(OnboardingRegionIdsQueryEvent event) {
         event.complete(regionService.findByRegions(event.getRegionIds()).stream().map(Region::getId).toList());
     }
 }

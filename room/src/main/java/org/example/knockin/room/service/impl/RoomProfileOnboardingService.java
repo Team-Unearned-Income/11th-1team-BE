@@ -6,7 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.OnBoardErrorCode;
 import org.example.knockin.meta.event.RegionExistsQueryEvent;
-import org.example.knockin.meta.event.RegionIdsQueryEvent;
+import org.example.knockin.meta.event.OnboardingRegionIdsQueryEvent;
 import org.example.knockin.room.dto.ModifyProfileRoomInfoDto;
 import org.example.knockin.room.dto.SaveProfileRoomInfoDto;
 import org.example.knockin.room.entity.OfferRoomType;
@@ -85,7 +85,7 @@ public class RoomProfileOnboardingService {
                         .comeableAt(request.getComeEnableAt()).build());
                 roomProfile = roomSeekerProfile;
 
-                new RegionIdsQueryEvent(request.getRegion()).publish(eventPublisher).forEach(regionId -> {
+                new OnboardingRegionIdsQueryEvent(request.getRegion()).publish(eventPublisher).forEach(regionId -> {
                     roomSeekerProfileRegionList.add(
                             RoomSeekerProfileRegion.builder().roomSeekerProfile(roomSeekerProfile).regionId(regionId).build());
                 });
@@ -127,7 +127,7 @@ public class RoomProfileOnboardingService {
                         .comeableAt(request.getComeEnableAt())
                         .build());
 
-                List<RoomSeekerProfileRegion> seekerRegions = new RegionIdsQueryEvent(request.getRegion()).publish(eventPublisher).stream().map(regionId -> RoomSeekerProfileRegion.builder().roomSeekerProfile(newSeekerProfile).regionId(regionId).build()).toList();
+                List<RoomSeekerProfileRegion> seekerRegions = new OnboardingRegionIdsQueryEvent(request.getRegion()).publish(eventPublisher).stream().map(regionId -> RoomSeekerProfileRegion.builder().roomSeekerProfile(newSeekerProfile).regionId(regionId).build()).toList();
                 roomSeekerProfileRegionService.saveAll(seekerRegions);
 
                 List<SeekerRoomType> seekerRoomTypes = roomTypeService.findByRoomTypes(request.getRoomProfile()).stream().map(roomType -> SeekerRoomType.builder().roomSeekerProfile(newSeekerProfile).roomType(roomType).build()).toList();
@@ -159,7 +159,7 @@ public class RoomProfileOnboardingService {
                 List<OfferRoomType> offerRoomTypeList = roomTypeList.stream().map(item -> OfferRoomType.builder().roomType(item).roomOfferProfile(roomOfferProfile).build()).toList();
                 roomTypeService.saveOfferRoomTypeAll(offerRoomTypeList);
             } else if (roomProfile instanceof RoomSeekerProfile seekerProfile) {
-                List<Long> regionIds = new RegionIdsQueryEvent(request.getRegion()).publish(eventPublisher);
+                List<Long> regionIds = new OnboardingRegionIdsQueryEvent(request.getRegion()).publish(eventPublisher);
 
                 seekerProfile.updateSeeker(request);
                 roomTypeService.deleteByRoomSeekerProfile(seekerProfile);

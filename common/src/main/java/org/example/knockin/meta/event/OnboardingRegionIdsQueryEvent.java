@@ -7,6 +7,6 @@ import org.example.knockin.global.event.SynchronousQueryEvent;
 
 @Getter
 @RequiredArgsConstructor
-public class RegionIdsQueryEvent extends SynchronousQueryEvent<List<Long>> {
+public class OnboardingRegionIdsQueryEvent extends SynchronousQueryEvent<List<Long>> {
     private final List<Long> regionIds;
 }
