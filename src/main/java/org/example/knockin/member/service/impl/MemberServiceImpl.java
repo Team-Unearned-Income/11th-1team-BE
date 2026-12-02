@@ -94,7 +94,7 @@ public class MemberServiceImpl {
                             .build();
 
                     Member resultMember = memberRepository.save(newMember);
-                    notificationSettingService.saveAllAlarmSettingsByMemberId(resultMember.getId());
+                    eventPublisher.publishEvent(new NotificationSettingSaveEvent(resultMember.getId()));
                     stateRepository.save(State.builder().states(MemberState.ACTIVE).member(resultMember).build());
                     return resultMember;
                 });

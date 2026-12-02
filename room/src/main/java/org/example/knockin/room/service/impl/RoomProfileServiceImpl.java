@@ -35,4 +35,9 @@ public class RoomProfileServiceImpl {
         roomProfileRepository.flush();
         return roomProfile;
     }
+
+    @Transactional
+    public boolean isExistRoomProfileByMemberId(Long memberId) {
+        return roomProfileRepository.isExsitRoomProfile(memberId);
+    }
 }

@@ -587,11 +587,10 @@ public class OnBoardingServiceImpl {
         }
     }
 
-    // FIXME
     private boolean isOnboarding(Member member) {
         Long memberId = member.getId();
 
-        return memberService.isOnBoarding(member)
+        return roomProfileService.isExistRoomProfileByMemberId(memberId)
                 & memberLifePatternService.isExistsLifeStyle(memberId)
                 & basicInformationService.existsMemberId(memberId);
     }
