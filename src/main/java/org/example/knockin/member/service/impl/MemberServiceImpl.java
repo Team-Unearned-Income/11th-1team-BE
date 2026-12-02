@@ -21,8 +21,7 @@ import org.example.knockin.member.entity.MemberState;
 import org.example.knockin.member.entity.State;
 import org.example.knockin.meta.dto.AuthResponse;
 import org.example.knockin.global.auth.dto.OAuth2UserInfo;
-import org.example.knockin.meta.entity.Region;
-import org.example.knockin.meta.repository.RegionRepository;
+import org.example.knockin.meta.event.RegionFullNameQueryEvent;
 import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.global.auth.service.Oauth2DeleteFactory;
 import org.example.knockin.global.exception.BusinessException;
@@ -58,7 +57,6 @@ public class MemberServiceImpl {
     private final Oauth2DeleteFactory oauth2DeleteFactory;
     private final StateRepository stateRepository;
     private final ApplicationEventPublisher eventPublisher;
-    private final RegionRepository regionRepository;
 
     @Transactional
     public Member getOrSave(OAuth2UserInfo oAuth2UserInfo) {
@@ -103,7 +101,6 @@ public class MemberServiceImpl {
         return DeleteUserDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 
-    // FIXME: 별도의 Service로 분리 필요
     @Transactional(propagation = Propagation.MANDATORY)
     public void hardDeleteMember(List<Long> memberIds, LocalDateTime thresholdDate) {
         if (memberIds.isEmpty()) return;
@@ -117,7 +114,7 @@ public class MemberServiceImpl {
 
         new MemberHardDeleteCleanupEvent.Alarms(targetIds, chatIds.requestIds(), roommateIds.getMatchingRequestIds(), roommateIds.getCalendarIds()).publish(eventPublisher);
         new MemberHardDeleteCleanupEvent.Roommates(targetIds, chatIds.roomIds(), chatIds.scoreIds()).publish(eventPublisher);
-        // 채팅 삭제가 먼저 선행
+        // 게시물 삭제보다 채팅 삭제가 먼저 선행
         new MemberHardDeleteCleanupEvent.Chats(targetIds).publish(eventPublisher);
         new MemberHardDeleteCleanupEvent.Boards(targetIds).publish(eventPublisher);
         new MemberHardDeleteCleanupEvent.Declarations(targetIds).publish(eventPublisher);
@@ -191,10 +188,11 @@ public class MemberServiceImpl {
                 deposit = offer.getDeposit();
                 mounthRent = offer.getMonthlyRent();
 
-                if (offer.getRegionId() != null) {
+                Long regionId = offer.getRegionId();
+                if (regionId != null) {
                     MyProfileAllDto.Response.Region regDto = new MyProfileAllDto.Response.Region();
-                    regDto.setRegionId(offer.getRegionId());
-                    regDto.setRegion(regionRepository.findById(offer.getRegionId()).map(Region::fullName).orElse(""));
+                    regDto.setRegionId(regionId);
+                    regDto.setRegion(new RegionFullNameQueryEvent(regionId).publish(eventPublisher).orElse(""));
                     regions.add(regDto);
                 }
 

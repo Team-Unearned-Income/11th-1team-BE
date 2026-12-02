@@ -19,10 +19,12 @@ import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.StateRepository;
 import org.example.knockin.member.service.MemberStateActiveEvent;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
-import org.example.knockin.meta.repository.RegionRepository;
 import org.example.knockin.meta.entity.Region;
+import org.example.knockin.meta.event.RegionQueryEventListener;
+import org.example.knockin.meta.service.impl.RegionServiceImpl;
 import org.example.knockin.life.dto.MyProfileAllDto;
 import org.example.knockin.room.entity.RoomOfferProfile;
+import org.example.knockin.support.ChatEventTestPublisher;
 import org.example.knockin.global.auth.dto.OAuth2UserInfo;
 import org.example.knockin.global.auth.service.Oauth2DeleteFactory;
 import org.example.knockin.global.auth.service.Oauth2DeleteService;
@@ -70,14 +72,12 @@ class MemberServiceImplTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
-    @Mock
-    private RegionRepository regionRepository;
-
     @InjectMocks
     private MemberServiceImpl memberService;
 
-    @Test
-    void resolvesOfferRegionFromItsId() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void resolvesOfferRegionFromItsId(boolean regionExists) {
         Member member = Member.builder().id(1L).build();
         Region city = Region.builder().id(10L).name("서울").build();
         Region district = Region.builder().id(11L).name("강남구").parent(city).build();
@@ -85,15 +85,20 @@ class MemberServiceImplTest {
                 .deposit(500).monthlyRent(50).build();
         given(memberRepository.findByProfile(member)).willReturn(new MyProfileAllDto.Response.UserInfo());
         given(memberRepository.findByRoomProfile(member)).willReturn(Optional.of(offer));
-        given(regionRepository.findById(11L)).willReturn(Optional.of(district));
+        RegionServiceImpl regionService = mock(RegionServiceImpl.class);
+        given(regionService.findById(11L)).willReturn(regionExists ? Optional.of(district) : Optional.empty());
 
-        MyProfileAllDto.Response response = memberService.findProfileAll(member);
+        try (var events = new ChatEventTestPublisher(new RegionQueryEventListener(regionService))) {
+            var service = new MemberServiceImpl(memberRepository, oauth2DeleteFactory, stateRepository, events);
+            MyProfileAllDto.Response response = service.findProfileAll(member);
 
-        assertThat(response.getRegion()).singleElement().satisfies(region -> {
-            assertThat(region.getRegionId()).isEqualTo(11L);
-            assertThat(region.getRegion()).isEqualTo("서울 강남구");
-        });
-        assertThat(response.getDeposit()).isEqualTo(500);
+            verify(regionService).findById(11L);
+            assertThat(response.getRegion()).singleElement().satisfies(region -> {
+                assertThat(region.getRegionId()).isEqualTo(11L);
+                assertThat(region.getRegion()).isEqualTo(regionExists ? "서울 강남구" : "");
+            });
+            assertThat(response.getDeposit()).isEqualTo(500);
+        }
     }
 
     @Test
