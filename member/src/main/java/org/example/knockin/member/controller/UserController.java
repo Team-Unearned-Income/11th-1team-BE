@@ -31,7 +31,7 @@ import org.example.knockin.life.dto.SaveProfileLifeStyleDto;
 import org.example.knockin.room.dto.ModifyProfileRoomInfoDto;
 import org.example.knockin.room.dto.SaveProfileRoomInfoDto;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
-import org.example.knockin.util.service.impl.OnBoardingServiceImpl;
+import org.example.knockin.member.service.impl.OnBoardingServiceImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;

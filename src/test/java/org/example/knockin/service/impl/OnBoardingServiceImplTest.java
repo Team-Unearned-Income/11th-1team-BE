@@ -49,7 +49,7 @@ import org.example.knockin.room.service.impl.RoomProfileServiceImpl;
 import org.example.knockin.room.service.impl.RoomSeekerProfileRegionServiceImpl;
 import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
 import org.example.knockin.support.ChatEventTestPublisher;
-import org.example.knockin.util.service.impl.OnBoardingServiceImpl;
+import org.example.knockin.member.service.impl.OnBoardingServiceImpl;
 import org.example.knockin.verification.dto.MyVerificationListDto;
 import org.example.knockin.verification.event.MemberVerificationListQueryEventListener;
 import org.example.knockin.verification.service.impl.AuthenticationServiceImpl;

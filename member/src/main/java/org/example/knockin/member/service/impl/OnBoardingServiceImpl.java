@@ -1,4 +1,4 @@
-package org.example.knockin.util.service.impl;
+package org.example.knockin.member.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.agreement.event.MemberAgreementEvent;
@@ -12,9 +12,6 @@ import org.example.knockin.member.dto.ProfileVisibilityDto;
 import org.example.knockin.member.dto.SaveProfileAllDto;
 import org.example.knockin.member.dto.SaveProfileBasicDto;
 import org.example.knockin.member.entity.BasicInformationFile;
-import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
-import org.example.knockin.member.service.impl.MemberPrivacyServiceImpl;
-import org.example.knockin.member.service.impl.MemberServiceImpl;
 import org.example.knockin.meta.event.ProfileImageSaveEvent;
 import org.example.knockin.member.entity.BasicInformation;
 import org.example.knockin.member.entity.Member;
