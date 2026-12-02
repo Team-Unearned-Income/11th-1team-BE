@@ -1,7 +1,7 @@
 package org.example.knockin.service.impl;
 
 import org.example.knockin.member.dto.BoMemberDetailDto;
-import org.example.knockin.alarm.service.impl.NotificationSettingServiceImpl;
+import org.example.knockin.alarm.event.NotificationSettingSaveEvent;
 import org.example.knockin.chat.event.ChatDeletionIdsQueryEvent;
 import java.time.LocalDateTime;
 import org.example.knockin.member.dto.BoMemberListDto;
@@ -67,9 +67,6 @@ class MemberServiceImplTest {
     private Oauth2DeleteFactory oauth2DeleteFactory;
 
     @Mock
-    private NotificationSettingServiceImpl notificationSettingService;
-
-    @Mock
     private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
@@ -102,8 +99,8 @@ class MemberServiceImplTest {
     }
 
     @Test
-    @DisplayName("새 소셜 회원을 저장하면 발급된 회원 ID로 기본 알림 설정을 초기화한다")
-    void initializesAlarmSettingsForNewMember() {
+    @DisplayName("새 소셜 회원을 저장하면 발급된 회원 ID로 기본 알림 설정 저장 이벤트를 발행한다")
+    void publishesNotificationSettingSaveEventForNewMember() {
         Long memberId = 1L;
         OAuth2UserInfo userInfo = mock(OAuth2UserInfo.class);
         given(userInfo.getId()).willReturn("provider-id");
@@ -115,7 +112,7 @@ class MemberServiceImplTest {
 
         assertThat(memberService.getOrSave(userInfo)).isSameAs(savedMember);
 
-        verify(notificationSettingService).saveAllAlarmSettingsByMemberId(memberId);
+        verify(eventPublisher).publishEvent(new NotificationSettingSaveEvent(memberId));
     }
 
     @Test
