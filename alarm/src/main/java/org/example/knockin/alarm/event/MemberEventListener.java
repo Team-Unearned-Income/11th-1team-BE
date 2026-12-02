@@ -1,4 +1,4 @@
-package org.example.knockin.member.service.impl;
+package org.example.knockin.alarm.event;
 
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
