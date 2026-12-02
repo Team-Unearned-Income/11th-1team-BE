@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
-public class SaveProfileRoomInfoDto {
+public class ModifyProfileRoomInfoDto {
     @Data
     @Builder
     @AllArgsConstructor

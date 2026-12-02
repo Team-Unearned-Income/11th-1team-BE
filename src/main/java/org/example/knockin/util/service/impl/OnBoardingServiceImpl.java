@@ -1,12 +1,11 @@
 package org.example.knockin.util.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.example.knockin.agreement.service.AgreementService;
-import org.example.knockin.meta.service.impl.MetaServiceImpl;
+import org.example.knockin.agreement.event.MemberAgreementEvent;
 import org.example.knockin.verification.dto.MyVerificationListDto;
-import org.example.knockin.verification.service.impl.AuthenticationServiceImpl;
+import org.example.knockin.verification.event.MemberVerificationListQueryEvent;
 import org.example.knockin.board.dto.MyBoardListDto;
+import org.example.knockin.board.event.MemberBoardListQueryEvent;
 import org.example.knockin.member.dto.ModifyProfileAllDto;
 import org.example.knockin.member.dto.ModifyProfileBasicDto;
 import org.example.knockin.member.dto.ProfileVisibilityDto;
@@ -16,20 +15,16 @@ import org.example.knockin.member.entity.BasicInformationFile;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
 import org.example.knockin.member.service.impl.MemberPrivacyServiceImpl;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
-import org.example.knockin.meta.entity.File;
-import org.example.knockin.meta.entity.FileType;
+import org.example.knockin.meta.event.ProfileImageSaveEvent;
 import org.example.knockin.member.entity.BasicInformation;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberPrivacy;
 import org.example.knockin.member.entity.MemberPrivacyType;
-import org.example.knockin.meta.entity.Region;
 import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.FileErrorCode;
-import org.example.knockin.global.exception.MetaErrorCode;
 import org.example.knockin.global.exception.OnBoardErrorCode;
-import org.example.knockin.life.service.impl.MemberLifePatternService;
-import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
+import org.example.knockin.life.event.MemberLifestyleEvent;
+import org.example.knockin.life.event.MemberPreferencesEvent;
 import org.example.knockin.life.dto.ModifyPreferencesAllDto;
 import org.example.knockin.life.dto.ModifyPreferencesConditionsDto;
 import org.example.knockin.life.dto.ModifyPreferencesLifeStyleDto;
@@ -40,23 +35,11 @@ import org.example.knockin.life.dto.SavePreferencesAllDto;
 import org.example.knockin.life.dto.SavePreferencesConditionsDto;
 import org.example.knockin.life.dto.SavePreferencesLifeStyleDto;
 import org.example.knockin.life.dto.SaveProfileLifeStyleDto;
-import org.example.knockin.mate.service.impl.MyRoomMateServiceImpl;
+import org.example.knockin.mate.event.MemberHasRoommateQueryEvent;
 import org.example.knockin.room.dto.ModifyProfileRoomInfoDto;
 import org.example.knockin.room.dto.SaveProfileRoomInfoDto;
-import org.example.knockin.room.entity.OfferRoomType;
-import org.example.knockin.room.entity.RoomOfferProfile;
-import org.example.knockin.room.entity.RoomProfile;
-import org.example.knockin.room.entity.RoomProfileType;
-import org.example.knockin.room.entity.RoomSeekerProfile;
-import org.example.knockin.room.entity.RoomSeekerProfileRegion;
-import org.example.knockin.room.entity.RoomType;
-import org.example.knockin.room.entity.SeekerRoomType;
-import org.example.knockin.room.service.impl.RoomProfileServiceImpl;
-import org.example.knockin.room.service.impl.RoomSeekerProfileRegionServiceImpl;
-import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
-import org.example.knockin.meta.service.FileService;
-import org.example.knockin.board.service.RoommateBoardService;
-import org.springframework.data.domain.Page;
+import org.example.knockin.room.event.MemberRoomProfileEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,29 +47,18 @@ import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 @Transactional(readOnly = true)
 public class OnBoardingServiceImpl {
-    private final AuthenticationServiceImpl authenticationService;
     private final BasicInformationServiceImpl basicInformationService;
     private final MemberServiceImpl memberService;
-    private final MemberLifePatternService memberLifePatternService;
-    private final RoomProfileServiceImpl roomProfileService;
-    private final RoomTypeServiceImpl roomTypeService;
-    private final RoomSeekerProfileRegionServiceImpl roomSeekerProfileRegionService;
-    private final MetaServiceImpl metaService;
-    private final PreferenceConditionServiceImpl preferenceConditionService;
     private final MemberPrivacyServiceImpl memberPrivacyService;
-    private final MyRoomMateServiceImpl myRoomMateService;
-    private final RoommateBoardService roommateBoardService;
-    private final FileService fileService;
-    private final AgreementService agreementService;
+    private final ApplicationEventPublisher eventPublisher;
 
     private String resolveName(String name) {
         if (StringUtils.hasText(name)) {
@@ -120,7 +92,9 @@ public class OnBoardingServiceImpl {
     public SaveProfileBasicDto.Response saveBasicInfoLogic(SaveProfileBasicDto.Request request, Long memberId) {
         Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
         if(ObjectUtils.isEmpty(saveBasicInfo(request, member))) throw new BusinessException(OnBoardErrorCode.ONBOARD_BASIC_SAVE_ERROR);
-        if(agreementService.saveMemberAgreement(request.getTerms(), memberId)) throw new BusinessException(OnBoardErrorCode.ONBOARD_TERM_SAVE_ERROR);
+        if (!new MemberAgreementEvent.Save(memberId, request.getTerms()).publish(eventPublisher)) {
+            throw new BusinessException(OnBoardErrorCode.ONBOARD_TERM_SAVE_ERROR);
+        }
         saveOrUpdateState(member);
         return SaveProfileBasicDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
@@ -128,87 +102,19 @@ public class OnBoardingServiceImpl {
     @Transactional
     public SaveProfileLifeStyleDto.Response saveLifeStyleLogic(SaveProfileLifeStyleDto.Request request, Long memberId) {
         Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
-        if(memberLifePatternService.saveMemberLifePatterns(member.getId(), request.getLifestyles()).isEmpty()) throw new BusinessException(OnBoardErrorCode.ONBOARD_LIFE_STYLE_SAVE_ERROR);
+        if (!new MemberLifestyleEvent.Save(memberId, request.getLifestyles()).publish(eventPublisher)) {
+            throw new BusinessException(OnBoardErrorCode.ONBOARD_LIFE_STYLE_SAVE_ERROR);
+        }
         saveOrUpdateState(member);
         return SaveProfileLifeStyleDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 
     @Transactional
-    public RoomProfile saveRoomInfo(SaveProfileRoomInfoDto.Request request, Member member) {
-        List<RoomProfile> existing = roomProfileService.findByMemberId(member.getId());
-        if (!existing.isEmpty()) {
-            ModifyProfileRoomInfoDto.Request modifyRequest = ModifyProfileRoomInfoDto.Request.builder()
-                    .type(request.getType())
-                    .minDeposit(request.getMinDeposit())
-                    .maxDeposit(request.getMaxDeposit())
-                    .minMounthRent(request.getMinMounthRent())
-                    .maxMounthRent(request.getMaxMounthRent())
-                    .comeEnableAt(request.getComeEnableAt())
-                    .region(request.getRegion())
-                    .roomProfile(request.getRoomProfile())
-                    .deposit(request.getDeposit())
-                    .mounthRent(request.getMounthRent())
-                    .isComeableAtNegotiable(request.isComeableAtNegotiable())
-                    .build();
-            modifyRoomInfo(modifyRequest, member);
-            return roomProfileService.findByMemberId(member.getId()).getFirst();
-        }
-        RoomProfile roomProfile = null;
-
-        switch (request.getType()) {
-            case OFFER -> {
-                List<OfferRoomType> offerRoomTypeList = new ArrayList<>();
-
-                Region region = metaService.findByRegionId(request.getRegion().getFirst()).orElseThrow(() -> new BusinessException(
-                        MetaErrorCode.REGION_NOT_FOUND));
-                RoomOfferProfile roomOfferProfile = roomProfileService.save(RoomOfferProfile.builder()
-                        .memberId(member.getId())
-                        .regionId(region.getId())
-                        .deposit(request.getDeposit())
-                        .monthlyRent(request.getMounthRent())
-                        .isComeableAtNegotiable(request.isComeableAtNegotiable())
-                        .comeableAt(request.getComeEnableAt()).build());
-                roomProfile = roomOfferProfile;
-
-                roomTypeService.findByRoomTypes(request.getRoomProfile()).forEach(item -> {
-                    offerRoomTypeList.add(OfferRoomType.builder().roomType(item).roomOfferProfile(roomOfferProfile).build());
-                });
-                roomTypeService.saveOfferRoomTypeAll(offerRoomTypeList);
-            }
-            case SEEKER -> {
-                List<SeekerRoomType> seekerRoomTypes = new ArrayList<>();
-                List<RoomSeekerProfileRegion> roomSeekerProfileRegionList = new ArrayList<>();
-
-                RoomSeekerProfile roomSeekerProfile = roomProfileService.save(RoomSeekerProfile.builder()
-                        .memberId(member.getId())
-                        .minDeposit(request.getMinDeposit())
-                        .maxDeposit(request.getMaxDeposit())
-                        .minMonthlyRent(request.getMinMounthRent())
-                        .maxMonthlyRent(request.getMaxMounthRent())
-                        .isComeableAtNegotiable(request.isComeableAtNegotiable())
-                        .comeableAt(request.getComeEnableAt()).build());
-                roomProfile = roomSeekerProfile;
-
-                metaService.findByRegions(request.getRegion()).forEach(item -> {
-                    roomSeekerProfileRegionList.add(
-                            RoomSeekerProfileRegion.builder().roomSeekerProfile(roomSeekerProfile).regionId(item.getId()).build());
-                });
-                roomSeekerProfileRegionService.saveAll(roomSeekerProfileRegionList);
-
-                roomTypeService.findByRoomTypes(request.getRoomProfile()).forEach(item -> {
-                    seekerRoomTypes.add(SeekerRoomType.builder().roomType(item).roomSeekerProfile(roomSeekerProfile).build());
-                });
-                roomTypeService.saveSeekerRoomTypeAll(seekerRoomTypes);
-            }
-        }
-
-        return roomProfile;
-    }
-
-    @Transactional
     public SaveProfileRoomInfoDto.Response saveRoomInfoLogic(SaveProfileRoomInfoDto.Request request, Long memberId) {
         Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
-        if(ObjectUtils.isEmpty(saveRoomInfo(request,member))) throw new BusinessException(OnBoardErrorCode.ONBOARD_ROOM_INFO_SAVE_ERROR);
+        if (!new MemberRoomProfileEvent.Save(memberId, request).publish(eventPublisher)) {
+            throw new BusinessException(OnBoardErrorCode.ONBOARD_ROOM_INFO_SAVE_ERROR);
+        }
         saveOrUpdateState(member);
         return SaveProfileRoomInfoDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
@@ -244,9 +150,15 @@ public class OnBoardingServiceImpl {
                 .build();
 
         if(ObjectUtils.isEmpty(saveBasicInfo(basicRequest, member))) throw new BusinessException(OnBoardErrorCode.ONBOARD_BASIC_SAVE_ERROR);
-        if(agreementService.saveMemberAgreement(basicRequest.getTerms(), memberId)) throw new BusinessException(OnBoardErrorCode.ONBOARD_TERM_SAVE_ERROR);
-        if(memberLifePatternService.saveMemberLifePatterns(member.getId(), lifeStyleRequest.getLifestyles()).isEmpty()) throw new BusinessException(OnBoardErrorCode.ONBOARD_LIFE_STYLE_SAVE_ERROR);
-        if(ObjectUtils.isEmpty(saveRoomInfo(roomInfoRequest,member))) throw new BusinessException(OnBoardErrorCode.ONBOARD_ROOM_INFO_SAVE_ERROR);
+        if (!new MemberAgreementEvent.Save(memberId, basicRequest.getTerms()).publish(eventPublisher)) {
+            throw new BusinessException(OnBoardErrorCode.ONBOARD_TERM_SAVE_ERROR);
+        }
+        if (!new MemberLifestyleEvent.Save(memberId, lifeStyleRequest.getLifestyles()).publish(eventPublisher)) {
+            throw new BusinessException(OnBoardErrorCode.ONBOARD_LIFE_STYLE_SAVE_ERROR);
+        }
+        if (!new MemberRoomProfileEvent.Save(memberId, roomInfoRequest).publish(eventPublisher)) {
+            throw new BusinessException(OnBoardErrorCode.ONBOARD_ROOM_INFO_SAVE_ERROR);
+        }
         saveOrUpdateState(member);
 
         return SaveProfileAllDto.Response.builder().updatedAt(LocalDateTime.now()).build();
@@ -260,25 +172,20 @@ public class OnBoardingServiceImpl {
 
     @Transactional(rollbackFor = Exception.class)
     public void modifyBasicInfo(ModifyProfileBasicDto.Request request, Member member, MultipartFile file) {
-        try {
-            BasicInformation basicInformation = basicInformationService.findByMember(member).getFirst();
-            basicInformation.modifyBasicInformation(request);
+        BasicInformation basicInformation = basicInformationService.findByMember(member).getFirst();
+        basicInformation.modifyBasicInformation(request);
 
-            if(file != null && !file.isEmpty()) {
-                File fileEntity = fileService.save(file, FileType.USER_PROFILE_IMAGE);
-                BasicInformationFile basicInformationFile = basicInformationService.findBasicInformationFile(basicInformation);
-                if(basicInformationFile != null) {
-                    basicInformationFile.modifyFile(fileEntity.getId());
-                } else {
-                    basicInformationService.save(BasicInformationFile.builder()
-                            .fileId(fileEntity.getId())
-                            .basicInformation(basicInformation)
-                            .build());
-                }
+        if (file != null && !file.isEmpty()) {
+            Long fileId = new ProfileImageSaveEvent(file).publish(eventPublisher);
+            BasicInformationFile basicInformationFile = basicInformationService.findBasicInformationFile(basicInformation);
+            if (basicInformationFile != null) {
+                basicInformationFile.modifyFile(fileId);
+            } else {
+                basicInformationService.save(BasicInformationFile.builder()
+                        .fileId(fileId)
+                        .basicInformation(basicInformation)
+                        .build());
             }
-        } catch (IOException e) {
-            log.info("파일 저장에 실패하였습니다. {}", e.toString());
-            throw new BusinessException(FileErrorCode.FILE_UPLOAD_FAILED);
         }
     }
 
@@ -287,7 +194,7 @@ public class OnBoardingServiceImpl {
         Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
 
         modifyBasicInfo(request, member, file);
-        agreementService.modifyMemberAgreement(request.getTerms(), memberId);
+        new MemberAgreementEvent.Modify(memberId, request.getTerms()).publish(eventPublisher);
 
         return ModifyProfileBasicDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
@@ -295,92 +202,14 @@ public class OnBoardingServiceImpl {
     @Transactional
     public ModifyProfileLifeStyleDto.Response modifyLifeStyleLogic(ModifyProfileLifeStyleDto.Request request, Long memberId) {
         Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
-        memberLifePatternService.modifyLifeStyle(request, member.getId());
-        memberLifePatternService.modifyLifeStyleLog(member.getId());
+        new MemberLifestyleEvent.Modify(member.getId(), request).publish(eventPublisher);
         return ModifyProfileLifeStyleDto.Response.builder().updatedAt(LocalDateTime.now()).build();
-    }
-
-    @Transactional
-    public void modifyRoomInfo(ModifyProfileRoomInfoDto.Request request, Member member) {
-        RoomProfile roomProfile = roomProfileService.findByMemberId(member.getId()).getFirst();
-        RoomProfileType targetType = request.getType();
-
-        if (roomProfile.getType() != targetType) {
-            if (roomProfile instanceof RoomOfferProfile roomOfferProfile) {
-                roomTypeService.deleteByRoomOfferProfile(roomOfferProfile);
-            } else if (roomProfile instanceof RoomSeekerProfile seekerProfile) {
-                roomTypeService.deleteByRoomSeekerProfile(seekerProfile);
-                roomSeekerProfileRegionService.deleteByRoomSeekerProfile(seekerProfile);
-            }
-
-            roomProfileService.delete(roomProfile);
-
-            if (targetType == RoomProfileType.SEEKER) {
-                RoomSeekerProfile newSeekerProfile = roomProfileService.save(RoomSeekerProfile.builder()
-                        .memberId(member.getId())
-                        .minDeposit(request.getMinDeposit())
-                        .maxDeposit(request.getMaxDeposit())
-                        .minMonthlyRent(request.getMinMounthRent())
-                        .maxMonthlyRent(request.getMaxMounthRent())
-                        .isComeableAtNegotiable(request.isComeableAtNegotiable())
-                        .comeableAt(request.getComeEnableAt())
-                        .build());
-
-                List<RoomSeekerProfileRegion> seekerRegions = metaService.findByRegions(request.getRegion()).stream().map(region -> RoomSeekerProfileRegion.builder().roomSeekerProfile(newSeekerProfile).regionId(region.getId()).build()).toList();
-                roomSeekerProfileRegionService.saveAll(seekerRegions);
-
-                List<SeekerRoomType> seekerRoomTypes = roomTypeService.findByRoomTypes(request.getRoomProfile()).stream().map(roomType -> SeekerRoomType.builder().roomSeekerProfile(newSeekerProfile).roomType(roomType).build()).toList();
-                roomTypeService.saveSeekerRoomTypeAll(seekerRoomTypes);
-            } else if (targetType == RoomProfileType.OFFER) {
-                Region region = metaService.findByRegionId(request.getRegion().getFirst())
-                        .orElseThrow(() -> new BusinessException(MetaErrorCode.REGION_NOT_FOUND));
-
-                RoomOfferProfile newOfferProfile = roomProfileService.save(RoomOfferProfile.builder()
-                        .memberId(member.getId())
-                        .regionId(region.getId())
-                        .deposit(request.getDeposit())
-                        .monthlyRent(request.getMounthRent())
-                        .isComeableAtNegotiable(request.isComeableAtNegotiable())
-                        .comeableAt(request.getComeEnableAt())
-                        .build());
-
-                List<OfferRoomType> offerRoomTypes = roomTypeService.findByRoomTypes(request.getRoomProfile()).stream().map(roomType -> OfferRoomType.builder().roomOfferProfile(newOfferProfile).roomType(roomType).build()).toList();
-                roomTypeService.saveOfferRoomTypeAll(offerRoomTypes);
-            }
-        } else {
-            List<RoomType> roomTypeList = roomTypeService.findByRoomTypes(request.getRoomProfile());
-
-            if (roomProfile instanceof RoomOfferProfile roomOfferProfile) {
-                Region region = metaService.findByRegionId(request.getRegion().getFirst()).orElseThrow(() -> new BusinessException(MetaErrorCode.REGION_NOT_FOUND));
-
-                roomOfferProfile.updateOffer(request, region.getId());
-                roomTypeService.deleteByRoomOfferProfile(roomOfferProfile);
-
-                List<OfferRoomType> offerRoomTypeList = roomTypeList.stream().map(item -> OfferRoomType.builder().roomType(item).roomOfferProfile(roomOfferProfile).build()).toList();
-                roomTypeService.saveOfferRoomTypeAll(offerRoomTypeList);
-            } else if (roomProfile instanceof RoomSeekerProfile seekerProfile) {
-                List<Region> regionList = metaService.findByRegions(request.getRegion());
-
-                seekerProfile.updateSeeker(request);
-                roomTypeService.deleteByRoomSeekerProfile(seekerProfile);
-
-                List<SeekerRoomType> seekerRoomTypes = roomTypeList.stream().map(item -> SeekerRoomType.builder().roomType(item).roomSeekerProfile(seekerProfile).build()).toList();
-                roomTypeService.saveSeekerRoomTypeAll(seekerRoomTypes);
-
-                roomSeekerProfileRegionService.deleteByRoomSeekerProfile(seekerProfile);
-
-                List<RoomSeekerProfileRegion> roomSeekerProfileRegionList = regionList.stream().map(item -> RoomSeekerProfileRegion.builder().roomSeekerProfile(seekerProfile).regionId(item.getId()).build()).toList();
-                roomSeekerProfileRegionService.saveAll(roomSeekerProfileRegionList);
-            } else {
-                throw new BusinessException(OnBoardErrorCode.ONBOARD_ROOM_INFO_VAILDATION_FAIL);
-            }
-        }
     }
 
     @Transactional
     public ModifyProfileRoomInfoDto.Response modifyRoomInfoLogic(ModifyProfileRoomInfoDto.Request request, Long memberId) {
         Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
-        modifyRoomInfo(request, member);
+        new MemberRoomProfileEvent.Modify(member.getId(), request).publish(eventPublisher);
         return ModifyProfileRoomInfoDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 
@@ -423,25 +252,21 @@ public class OnBoardingServiceImpl {
                 .build();
 
         modifyBasicInfo(basicRequest, member);
-        agreementService.modifyMemberAgreement(basicRequest.getTerms(), memberId);
-        memberLifePatternService.modifyLifeStyle(lifeStyleRequest, member.getId());
-        memberLifePatternService.modifyLifeStyleLog(member.getId());
-        modifyRoomInfo(roomInfoRequest, member);
+        new MemberAgreementEvent.Modify(memberId, basicRequest.getTerms()).publish(eventPublisher);
+        new MemberLifestyleEvent.Modify(member.getId(), lifeStyleRequest).publish(eventPublisher);
+        new MemberRoomProfileEvent.Modify(member.getId(), roomInfoRequest).publish(eventPublisher);
 
         return ModifyProfileAllDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 
     @Transactional
     public List<Long> savePreferenceLifeStyle(SavePreferencesLifeStyleDto.Request request, Member member) {
-        preferenceConditionService.deletePreferenceConditionByMemberId(member.getId());
-        return preferenceConditionService.saveAll(member.getId(), request.getLifestyles());
+        return new MemberPreferencesEvent.SaveLifestyle(member.getId(), request.getLifestyles()).publish(eventPublisher);
     }
 
     @Transactional
     public List<Long> savePreferenceLifeStyleLog(SavePreferencesLifeStyleDto.Request request, Member member) {
-        Long degree = preferenceConditionService.findNextLogDegree(member.getId());
-        Long degreeId = preferenceConditionService.saveLogDegree(degree);
-        return preferenceConditionService.saveLogsAll(member.getId(), degreeId, request.getLifestyles());
+        return new MemberPreferencesEvent.SaveLifestyleLog(member.getId(), request.getLifestyles()).publish(eventPublisher);
     }
 
     @Transactional
@@ -456,15 +281,12 @@ public class OnBoardingServiceImpl {
 
     @Transactional
     public List<Long>  savePreferenceCondition(SavePreferencesConditionsDto.Request request, Member member) {
-        preferenceConditionService.deletePreferenceConditionWeightByMemberId(member.getId());
-        return preferenceConditionService.savePreferenceConditionWeights(member.getId(), request.getConditions());
+        return new MemberPreferencesEvent.SaveConditions(member.getId(), request.getConditions()).publish(eventPublisher);
     }
 
     @Transactional
     public List<Long>  savePreferenceConditionLog(SavePreferencesConditionsDto.Request request, Member member) {
-        Long degree = preferenceConditionService.findNextWeightLogDegreeNumber(member.getId());
-        Long degreeId = preferenceConditionService.savePreferenceConditionWeightLogDegree(degree);
-        return preferenceConditionService.savePreferenceConditionWeightLogs(member.getId(), request.getConditions(), degreeId);
+        return new MemberPreferencesEvent.SaveConditionsLog(member.getId(), request.getConditions()).publish(eventPublisher);
     }
 
     @Transactional
@@ -492,43 +314,20 @@ public class OnBoardingServiceImpl {
         return SavePreferencesAllDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 
-    // FIXME
-    @Transactional
-    public void modifyPreferenceLifeStyleLog(Member member) {
-        Long degree = preferenceConditionService.findNextLogDegree(member.getId());
-        Long degreeId = preferenceConditionService.saveLogDegree(degree);
-        preferenceConditionService.saveLogsAll(member.getId(), degreeId);
-    }
-
     @Transactional
     public ModifyPreferencesLifeStyleDto.Response modifyPreLifeStyleLogic(ModifyPreferencesLifeStyleDto.Request request, Long memberId) {
         Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
 
-        preferenceConditionService.modifyPreferenceLifeStyle(request,member);
-        modifyPreferenceLifeStyleLog(member);
+        new MemberPreferencesEvent.ModifyLifestyle(member.getId(), request).publish(eventPublisher);
 
         return ModifyPreferencesLifeStyleDto.Response.builder().updatedAt(LocalDateTime.now()).build();
-    }
-
-    @Transactional
-    public void modifyPreCondition(ModifyPreferencesConditionsDto.Request request, Member member) {
-        preferenceConditionService.deletePreferenceConditionWeightByMemberId(member.getId());
-        preferenceConditionService.savePreferenceConditionWeights(member.getId(), request.getConditions());
-    }
-
-    @Transactional
-    public void modifyPreConditionLog(Member member) {
-        Long degreeNextNumber = preferenceConditionService.findNextWeightLogDegreeNumber(member.getId());
-        Long degreeId = preferenceConditionService.savePreferenceConditionWeightLogDegree(degreeNextNumber);
-        preferenceConditionService.modifyPreferenceConditionWeightLog(member.getId(), degreeId);
     }
 
     @Transactional
     public ModifyPreferencesConditionsDto.Response modifyPreConditionLogic(ModifyPreferencesConditionsDto.Request request, Long memberId) {
         Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
 
-        modifyPreCondition(request, member);
-        modifyPreConditionLog(member);
+        new MemberPreferencesEvent.ModifyConditions(member.getId(), request.getConditions()).publish(eventPublisher);
 
         return ModifyPreferencesConditionsDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
@@ -540,10 +339,8 @@ public class OnBoardingServiceImpl {
         ModifyPreferencesLifeStyleDto.Request lifeStyleRequest = ModifyPreferencesLifeStyleDto.Request.builder().lifestyles(request.getLifestyles()).build();
         ModifyPreferencesConditionsDto.Request conditionRequest = ModifyPreferencesConditionsDto.Request.builder().conditions(request.getConditions()).build();
 
-        preferenceConditionService.modifyPreferenceLifeStyle(lifeStyleRequest,member);
-        modifyPreferenceLifeStyleLog(member);
-        modifyPreCondition(conditionRequest, member);
-        modifyPreConditionLog(member);
+        new MemberPreferencesEvent.ModifyLifestyle(member.getId(), lifeStyleRequest).publish(eventPublisher);
+        new MemberPreferencesEvent.ModifyConditions(member.getId(), conditionRequest.getConditions()).publish(eventPublisher);
 
         return ModifyPreferencesAllDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
@@ -562,7 +359,9 @@ public class OnBoardingServiceImpl {
     public ProfileVisibilityDto.Response changeProfileStatus(ProfileVisibilityDto.Request request, Long memberId) {
         Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
 
-        if(myRoomMateService.isExistRoomMate(member)) throw new BusinessException(OnBoardErrorCode.ONBOARD_PROFILE_STATE_CHANGE_ERROR);
+        if (new MemberHasRoommateQueryEvent(member.getId()).publish(eventPublisher)) {
+            throw new BusinessException(OnBoardErrorCode.ONBOARD_PROFILE_STATE_CHANGE_ERROR);
+        }
         memberPrivacyService.findByMemberId(memberId).getFirst().changeState(request.getStatus());
 
         return ProfileVisibilityDto.Response.builder().updatedAt(LocalDateTime.now()).build();
@@ -570,8 +369,8 @@ public class OnBoardingServiceImpl {
 
     public MyBoardListDto.Response findMyBoardList(Pageable pageable, Long memberId) {
         Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
-        Page<MyBoardListDto.Response.BoardItem> pageResult = roommateBoardService.getMyBoardList(pageable, member);
-        return MyBoardListDto.Response.builder().boards(pageResult.getContent()).build();
+        return MyBoardListDto.Response.builder()
+                .boards(new MemberBoardListQueryEvent(pageable, member).publish(eventPublisher)).build();
     }
 
     @Transactional
@@ -590,8 +389,8 @@ public class OnBoardingServiceImpl {
     private boolean isOnboarding(Member member) {
         Long memberId = member.getId();
 
-        return roomProfileService.isExistRoomProfileByMemberId(memberId)
-                & memberLifePatternService.isExistsLifeStyle(memberId)
+        return new MemberRoomProfileEvent.Exists(memberId).publish(eventPublisher)
+                & new MemberLifestyleEvent.Exists(memberId).publish(eventPublisher)
                 & basicInformationService.existsMemberId(memberId);
     }
 
@@ -602,6 +401,6 @@ public class OnBoardingServiceImpl {
 
     public MyVerificationListDto.Response findVerificationList(Pageable pageable, Long memberId) {
         Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
-        return authenticationService.findVerificationList(pageable, member.getId());
+        return new MemberVerificationListQueryEvent(pageable, member.getId()).publish(eventPublisher);
     }
 }

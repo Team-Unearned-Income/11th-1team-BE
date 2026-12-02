@@ -25,4 +25,9 @@ public class RegionQueryEventListener {
     public void handle(RegionFullNameQueryEvent event) {
         event.complete(regionService.findById(event.getRegionId()).map(Region::fullName));
     }
+
+    @EventListener
+    public void handle(RegionIdsQueryEvent event) {
+        event.complete(regionService.findByRegions(event.getRegionIds()).stream().map(Region::getId).toList());
+    }
 }
