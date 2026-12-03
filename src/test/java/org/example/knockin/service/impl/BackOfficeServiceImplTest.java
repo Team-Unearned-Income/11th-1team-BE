@@ -57,6 +57,7 @@ import org.example.knockin.global.exception.DeclarationErrorCode;
 import org.example.knockin.global.util.ReportType;
 import org.example.knockin.inquiry.service.impl.InquiryServiceImpl;
 import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
+import org.example.knockin.util.repository.impl.BackOfficeMemberQueryRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -116,6 +117,9 @@ class BackOfficeServiceImplTest {
 
     @Mock
     private MemberServiceImpl memberService;
+
+    @Mock
+    private BackOfficeMemberQueryRepository backOfficeMemberQueryRepository;
 
     @Mock
     private InquiryServiceImpl inquirieService;
@@ -701,21 +705,24 @@ class BackOfficeServiceImplTest {
         verifyNoInteractions(inquirieService);
     }
 
+    @Test
     @DisplayName("회원 목록 조회 성공 테스트 (findMemberList)")
     void findMemberListSuccessTest() {
         // given
         Pageable pageable = PageRequest.of(0, 10);
-        BoMemberListDto.Response expected = BoMemberListDto.Response.builder().build();
+        BoMemberListDto.Response.MemberInfo memberInfo = new BoMemberListDto.Response.MemberInfo();
+        memberInfo.setId(1L);
+        memberInfo.setName("홍길동");
         BoMemberListDto.Request request = new BoMemberListDto.Request();
 
-        given(memberService.findBackOfficeMemberList(pageable, request)).willReturn(expected);
+        given(backOfficeMemberQueryRepository.findBackOfficeMemberList(pageable, request)).willReturn(List.of(memberInfo));
 
         // when
         BoMemberListDto.Response response = backOfficeService.findMemberList(pageable, request);
 
         // then
-        assertThat(response).isEqualTo(expected);
-        verify(memberService).findBackOfficeMemberList(pageable, request);
+        assertThat(response.getMemberInfoList()).containsExactly(memberInfo);
+        verify(backOfficeMemberQueryRepository).findBackOfficeMemberList(pageable, request);
     }
 
     @Test
@@ -727,14 +734,14 @@ class BackOfficeServiceImplTest {
         BoMemberDetailDto.Response expected = new BoMemberDetailDto.Response();
 
         given(memberService.findById(id)).willReturn(Optional.of(member));
-        given(memberService.findBackOfficeMember(id)).willReturn(expected);
+        given(backOfficeMemberQueryRepository.findBackOfficeMember(id)).willReturn(expected);
 
         // when
         BoMemberDetailDto.Response response = backOfficeService.findMember(id);
 
         // then
-        assertThat(response).isEqualTo(expected);
-        verify(memberService).findBackOfficeMember(id);
+        assertThat(response).isSameAs(expected);
+        verify(backOfficeMemberQueryRepository).findBackOfficeMember(id);
     }
 
     @Test
@@ -748,6 +755,7 @@ class BackOfficeServiceImplTest {
         assertThatThrownBy(() -> backOfficeService.findMember(id))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.MEMBER_NOT_FOUND);
+        verifyNoInteractions(backOfficeMemberQueryRepository);
     }
 
     @Test

@@ -1,6 +1,5 @@
 package org.example.knockin.member.repository.impl;
 
-import com.querydsl.core.types.ExpressionUtils;
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.CaseBuilder;
@@ -12,11 +11,8 @@ import java.util.Objects;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.member.dto.BoMemberDetailDto;
-import org.example.knockin.member.dto.BoMemberListDto;
 import org.example.knockin.life.dto.MyPreferencesAllDto;
 import org.example.knockin.life.dto.MyProfileAllDto;
-import org.example.knockin.verification.entity.ApproveType;
 import org.example.knockin.verification.entity.LoginProviderType;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberPrivacyType;
@@ -31,7 +27,6 @@ import org.example.knockin.member.repository.row.MemberWithNameRow;
 import org.example.knockin.member.repository.row.SeekerRegionRow;
 import org.example.knockin.meta.entity.QRegion;
 import org.jspecify.annotations.Nullable;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -60,11 +55,6 @@ import static org.example.knockin.meta.entity.QRegion.region;
 import static org.example.knockin.room.entity.QRoomSeekerProfileRegion.roomSeekerProfileRegion;
 import static org.example.knockin.member.entity.QState.state;
 import static org.example.knockin.member.entity.QMemberPrivacy.memberPrivacy;
-import static org.example.knockin.verification.entity.QAuthenticationApprove.authenticationApprove;
-import static org.example.knockin.verification.entity.QAuthentication.authentication;
-import static org.example.knockin.declaration.entity.QMemberDeclaration.memberDeclaration;
-import static com.querydsl.core.group.GroupBy.groupBy;
-import static com.querydsl.core.group.GroupBy.list;
 
 @Repository
 @RequiredArgsConstructor
@@ -386,50 +376,6 @@ public class MemberRepositoryImpl implements MemberRepositoryCustom {
     }
 
     @Override
-    public List<BoMemberListDto.Response.MemberInfo> findBackOfficeMemberList(Pageable pageable, BoMemberListDto.Request request) {
-        return jpaQueryFactory.select(Projections.fields(BoMemberListDto.Response.MemberInfo.class,
-                    member.id,
-                    basicInformation.name,
-                    basicInformation.email,
-                    member.createdAt,
-                    member.role,
-                    state.states.as("state"),
-                    authentication.type.as("authenticationType")
-                )).from(member)
-                .leftJoin(basicInformation).on(basicInformation.member.eq(member))
-                .leftJoin(state).on(state.member.eq(member))
-                .leftJoin(authentication).on(authentication.memberId.eq(member.id))
-                .leftJoin(authenticationApprove).on(authenticationApprove.authentication.eq(authentication))
-                .where(searchName(request.getSearchName()), searchState(request.getSearchState()), searchApproveType(request.getSearchApproveType()))
-                .offset(pageable.getOffset()).limit(pageable.getPageSize()).fetch();
-    }
-
-    @Override
-    public BoMemberDetailDto.Response findBackOfficeMember(Long id) {
-        return jpaQueryFactory
-                .from(member)
-                .leftJoin(basicInformation).on(basicInformation.member.eq(member))
-                .leftJoin(state).on(state.member.eq(member))
-                .leftJoin(authentication).on(authentication.memberId.eq(member.id))
-                .where(member.id.eq(id))
-                .transform(groupBy(member.id).as(Projections.fields(BoMemberDetailDto.Response.class,
-                        member.id,
-                        basicInformation.name,
-                        basicInformation.email,
-                        member.createdAt,
-                        member.role,
-                        basicInformation.gender,
-                        basicInformation.birth,
-                        state.states.as("state"),
-                        ExpressionUtils.as(JPAExpressions
-                                .select(memberDeclaration.count().intValue())
-                                .from(memberDeclaration).where(memberDeclaration.reportedId.eq(member.id)), "reportCount"),
-                        list(Projections.fields(BoMemberDetailDto.Response.AuthenticationInfo.class,
-                                authentication.type.as("authenticationType"),
-                                authentication.email.as("authenticationEmail"))).as("authenticationInfoList")))).get(id);
-    }
-
-    @Override
     public List<MemberWithNameRow> findAllWithNameRowById(List<Long> ids) {
         return jpaQueryFactory
                 .select(Projections.constructor(
@@ -507,17 +453,5 @@ public class MemberRepositoryImpl implements MemberRepositoryCustom {
                 .notExists();
 
         return requesterBlocked.and(requesterBlock);
-    }
-
-    private BooleanExpression searchName(String name) {
-        return StringUtils.hasText(name) ? basicInformation.name.contains(name) : null;
-    }
-
-    private BooleanExpression searchState(MemberState stateInfo) {
-        return stateInfo != null ? state.states.eq(stateInfo) : null;
-    }
-
-    private BooleanExpression searchApproveType(ApproveType approveType) {
-        return approveType != null ? authenticationApprove.status.eq(approveType) : null;
     }
 }

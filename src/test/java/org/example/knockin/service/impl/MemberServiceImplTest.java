@@ -1,10 +1,8 @@
 package org.example.knockin.service.impl;
 
-import org.example.knockin.member.dto.BoMemberDetailDto;
 import org.example.knockin.alarm.event.NotificationSettingSaveEvent;
 import org.example.knockin.chat.event.ChatDeletionIdsQueryEvent;
 import java.time.LocalDateTime;
-import org.example.knockin.member.dto.BoMemberListDto;
 import org.example.knockin.member.dto.FcmDto;
 import org.example.knockin.member.dto.MyAccountDto;
 import org.example.knockin.member.entity.Member;
@@ -41,8 +39,6 @@ import org.example.knockin.mate.event.RoommateDeletionIdsQueryEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Optional;
@@ -336,51 +332,6 @@ class MemberServiceImplTest {
         Member member = Member.builder().id(1L).providerId("provider-id").providerType(providerType).build();
         given(memberRepository.findMemberByProvider("provider-id", providerType)).willReturn(Optional.of(member));
         return member;
-    }
-
-    @Test
-    @DisplayName("백오피스 회원 목록 조회 성공 테스트")
-    void findBackOfficeMemberListSuccessTest() {
-        // given
-        Pageable pageable = PageRequest.of(0, 10);
-        BoMemberListDto.Response.MemberInfo info = new BoMemberListDto.Response.MemberInfo();
-        info.setId(1L);
-        info.setName("홍길동");
-        info.setEmail("test@test.com");
-        BoMemberListDto.Request request = new BoMemberListDto.Request();
-
-        given(memberRepository.findBackOfficeMemberList(pageable, request)).willReturn(List.of(info));
-
-        // when
-        BoMemberListDto.Response response = memberService.findBackOfficeMemberList(pageable, request);
-
-        // then
-        assertThat(response).isNotNull();
-        assertThat(response.getMemberInfoList()).hasSize(1);
-        assertThat(response.getMemberInfoList().get(0).getId()).isEqualTo(1L);
-        assertThat(response.getMemberInfoList().get(0).getName()).isEqualTo("홍길동");
-        verify(memberRepository).findBackOfficeMemberList(pageable, request);
-    }
-
-    @Test
-    @DisplayName("백오피스 회원 상세 조회 성공 테스트")
-    void findBackOfficeMemberSuccessTest() {
-        // given
-        Long memberId = 1L;
-        BoMemberDetailDto.Response detail = new BoMemberDetailDto.Response();
-        detail.setId(memberId);
-        detail.setName("홍길동");
-
-        given(memberRepository.findBackOfficeMember(memberId)).willReturn(detail);
-
-        // when
-        BoMemberDetailDto.Response response = memberService.findBackOfficeMember(memberId);
-
-        // then
-        assertThat(response).isNotNull();
-        assertThat(response.getId()).isEqualTo(memberId);
-        assertThat(response.getName()).isEqualTo("홍길동");
-        verify(memberRepository).findBackOfficeMember(memberId);
     }
 
     @Test
