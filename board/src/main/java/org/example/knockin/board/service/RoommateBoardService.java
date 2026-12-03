@@ -8,7 +8,6 @@ import org.example.knockin.declaration.dto.ReportDto;
 import org.example.knockin.board.dto.BoardListDto.Response;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.jspecify.annotations.Nullable;
-import org.example.knockin.member.entity.Member;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -21,7 +20,7 @@ public interface RoommateBoardService {
     BoardPreSignedDto.Response saveBoardPreSigned(BoardPreSignedDto.Request request, Long memberId);
     Slice<Response> getBoardList(BoardListDto.Request request, Pageable pageable, @Nullable Long requesterId);
     BoardDetailDto.Response getBoardDetail(Long boardId, Long memberId);
-    Page<MyBoardListDto.Response.BoardItem> getMyBoardList(Pageable page, Member member);
+    Page<MyBoardListDto.Response.BoardItem> getMyBoardList(Pageable page, Long memberId);
     BoardEditDto.Response getEditForm(Long memberId, Long boardId);
 
     @Transactional(rollbackFor = IOException.class)

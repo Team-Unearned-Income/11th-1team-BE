@@ -745,7 +745,7 @@ class ChatServiceImplTest {
         when(chattingRoomRepository.findById(chatId)).thenReturn(Optional.of(chattingRoom));
         when(chatRoomMessageRepository.save(any(ChatRoomMessage.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(basicInformationRepository.findLatestBasicInformation(member))
+        when(basicInformationRepository.findLatestBasicInformation(member.getId()))
                 .thenReturn(Optional.of(basicInformation(member, "김중민")));
 
         // When
@@ -808,7 +808,7 @@ class ChatServiceImplTest {
         when(chatRoomMessageRepository.save(any(ChatRoomMessage.class))).thenReturn(savedMessage);
         when(chatRoomFileRepository.save(any(ChatRoomFile.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(basicInformationRepository.findLatestBasicInformation(member))
+        when(basicInformationRepository.findLatestBasicInformation(member.getId()))
                 .thenReturn(Optional.of(basicInformation(member, "김중민")));
 
         // When

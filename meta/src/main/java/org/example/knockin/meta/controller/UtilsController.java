@@ -1,7 +1,6 @@
 package org.example.knockin.meta.controller;
 
 import jakarta.validation.Valid;
-import org.example.knockin.global.auth.dto.PrincipalDetails;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -86,8 +85,7 @@ public class UtilsController {
     @Operation(summary = "R2 PreSigned Url 호출")
     public CommonResponse<PresignedUrlDto.Response> presignedUploadUrl(
             @Valid @RequestBody PresignedUrlDto.Request request,
-            @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        Long memberId = principalDetails.getMember().getId();
+            @AuthenticationPrincipal(expression = "member.id") Long memberId) {
         return CommonResponse.status(HttpStatus.OK).body(metaService.presignedUploadUrl(request, memberId));
     }
 }

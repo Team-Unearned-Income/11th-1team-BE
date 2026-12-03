@@ -365,9 +365,9 @@ public class OnBoardingServiceImpl {
     }
 
     public MyBoardListDto.Response findMyBoardList(Pageable pageable, Long memberId) {
-        Member member = memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
+        memberService.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
         return MyBoardListDto.Response.builder()
-                .boards(new MemberBoardListQueryEvent(pageable, member).publish(eventPublisher)).build();
+                .boards(new MemberBoardListQueryEvent(pageable, memberId).publish(eventPublisher)).build();
     }
 
     @Transactional

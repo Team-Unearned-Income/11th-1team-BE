@@ -39,6 +39,7 @@ public class RoommateRequestServiceImpl {
         ChatRoomPartnerQueryEvent partnerEvent = new ChatRoomPartnerQueryEvent(chatRoomId, requesterId);
         eventPublisher.publishEvent(partnerEvent);
         Long requesteeId = partnerEvent.getResult();
+        // FIXME: DTO 형태로 가져오기
         Member requester = new MemberQueryEvent(requesterId).publish(eventPublisher);
         Member requestee = new MemberQueryEvent(requesteeId).publish(eventPublisher);
 
@@ -58,7 +59,7 @@ public class RoommateRequestServiceImpl {
     }
 
     private void sendAlarms(Member receiver, Member sender, RoommateMatchingRequired required) {
-        String senderName = new MemberLatestNameQueryEvent(sender).publish(eventPublisher);
+        String senderName = new MemberLatestNameQueryEvent(sender.getId()).publish(eventPublisher);
 
         RoommateRequiredMessageTemplate template = switch (required.getStatus()) {
             case PENDING -> RoommateRequiredMessageTemplate.PENDING;

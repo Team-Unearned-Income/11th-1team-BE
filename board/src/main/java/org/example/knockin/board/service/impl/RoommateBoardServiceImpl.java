@@ -60,7 +60,6 @@ import org.example.knockin.life.event.MemberBoardLifestyleQueryEvent;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeightRow;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.event.MemberExistsQueryEvent;
 import org.example.knockin.meta.event.RegionExistsQueryEvent;
 import org.example.knockin.room.event.RoomTypeExistsQueryEvent;
@@ -685,8 +684,8 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
     }
 
     @Override
-    public Page<MyBoardListDto.Response.BoardItem> getMyBoardList(Pageable pageable, Member member) {
-        Page<MyRoommateBoardRow> rawPage = roommateBoardRepository.findMyBoardList(pageable, member);
+    public Page<MyBoardListDto.Response.BoardItem> getMyBoardList(Pageable pageable, Long memberId) {
+        Page<MyRoommateBoardRow> rawPage = roommateBoardRepository.findMyBoardList(pageable, memberId);
 
         List<Long> boardIds = rawPage.stream().map(MyRoommateBoardRow::getBoardId).toList();
         List<Long> memberIds = rawPage.stream().map(MyRoommateBoardRow::getMemberId).distinct().toList();
@@ -703,7 +702,7 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
                                 MemberAuthenticationRow::memberId,
                                 Collectors.mapping(MemberAuthenticationRow::type, Collectors.toList())
                         ));
-        Set<Long> interestedBoardIds = findInterestedBoardIds(member.getId(), boardIds);
+        Set<Long> interestedBoardIds = findInterestedBoardIds(memberId, boardIds);
 
         Map<Long, Long> activeInterestCountByBoardId =
                 roommateBoardInterestService.findActiveInterestCountsByBoardIds(boardIds)

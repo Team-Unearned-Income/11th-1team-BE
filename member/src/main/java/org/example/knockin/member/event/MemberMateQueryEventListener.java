@@ -23,7 +23,7 @@ public class MemberMateQueryEventListener {
 
     @EventListener
     public void handle(MemberLatestNameQueryEvent event) {
-        event.complete(basicInformationService.findLatestBasicInformation(event.getMember()).getName());
+        event.complete(basicInformationService.findLatestBasicInformation(event.getMemberId()).getName());
     }
 
     @EventListener

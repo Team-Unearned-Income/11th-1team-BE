@@ -25,7 +25,7 @@ public class ChatAlarmEventListener {
     public void handle(ChatMessagePushEvent event) {
         Member receiver = member(event.getReceiverId());
         Member sender = member(event.getSenderId());
-        String senderName = basicInformationService.findLatestBasicInformation(sender).getName();
+        String senderName = basicInformationService.findLatestBasicInformation(sender.getId()).getName();
         ChatAlarmTemplate template = ChatAlarmTemplate.MESSAGE;
         pushNotificationService.send(receiver, AlarmSettingType.NOTIFICATION,
                 template.formatTitle(senderName), template.formatContents(event.getContents()),
