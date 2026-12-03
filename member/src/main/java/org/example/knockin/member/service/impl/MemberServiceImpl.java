@@ -1,16 +1,10 @@
 package org.example.knockin.member.service.impl;
 
-import org.example.knockin.agreement.service.AgreementService;
-import org.example.knockin.alarm.service.impl.NotificationSettingServiceImpl;
-import org.example.knockin.declaration.service.DeclarationService;
-import org.example.knockin.inquiry.service.InquiryService;
-import org.example.knockin.life.service.impl.MemberLifePatternService;
-import org.example.knockin.mate.service.impl.RoommateMatchingRequiredServiceImpl;
-import org.example.knockin.chat.service.impl.ChattingRequiredServiceImpl;
+import org.example.knockin.alarm.event.NotificationSettingSaveEvent;
+import org.example.knockin.chat.event.ChatDeletionIdsQueryEvent;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.mate.event.RoommateDeletionIdsQueryEvent;
 import org.springframework.context.ApplicationEventPublisher;
-import org.example.knockin.board.service.RoommateBoardService;
 import lombok.extern.slf4j.Slf4j;
 import org.example.knockin.member.dto.BoMemberDetailDto;
 import org.example.knockin.member.dto.BoMemberListDto;
@@ -18,7 +12,7 @@ import org.example.knockin.member.dto.DeleteUserDto;
 import org.example.knockin.member.dto.FcmDto;
 import org.example.knockin.member.dto.LogOutDto;
 import org.example.knockin.member.dto.MyAccountDto;
-import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
+import org.example.knockin.member.event.MemberHardDeleteCleanupEvent;
 import org.example.knockin.member.service.MemberStateActiveEvent;
 import org.example.knockin.verification.entity.LoginProviderType;
 import org.example.knockin.member.entity.Member;
@@ -27,8 +21,7 @@ import org.example.knockin.member.entity.MemberState;
 import org.example.knockin.member.entity.State;
 import org.example.knockin.meta.dto.AuthResponse;
 import org.example.knockin.global.auth.dto.OAuth2UserInfo;
-import org.example.knockin.meta.entity.Region;
-import org.example.knockin.meta.repository.RegionRepository;
+import org.example.knockin.meta.event.RegionFullNameQueryEvent;
 import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.global.auth.service.Oauth2DeleteFactory;
 import org.example.knockin.global.exception.BusinessException;
@@ -39,12 +32,10 @@ import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.row.MatchingBasicInfoRow;
 import org.example.knockin.member.repository.row.MemberWithNameRow;
 import org.example.knockin.member.repository.StateRepository;
-import org.example.knockin.room.repository.RoomProfileRepository;
 import org.example.knockin.room.entity.RoomOfferProfile;
 import org.example.knockin.room.entity.RoomProfile;
 import org.example.knockin.room.entity.RoomProfileType;
 import org.example.knockin.room.entity.RoomSeekerProfile;
-import org.example.knockin.verification.service.AuthenticationService;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,20 +55,8 @@ import java.util.Optional;
 public class MemberServiceImpl {
     private final MemberRepository memberRepository;
     private final Oauth2DeleteFactory oauth2DeleteFactory;
-    private final RoomProfileRepository roomProfileRepository;
     private final StateRepository stateRepository;
-    private final AlarmServiceImpl alarmService;
-    private final RoommateMatchingRequiredServiceImpl roommateMatchingRequiredService;
-    private final ChattingRequiredServiceImpl chattingRequiredService;
-    private final RoommateBoardService roommateBoardService;
     private final ApplicationEventPublisher eventPublisher;
-    private final NotificationSettingServiceImpl notificationSettingService;
-    private final DeclarationService declarationService;
-    private final AuthenticationService authenticationService;
-    private final InquiryService inquiryService;
-    private final AgreementService agreementService;
-    private final MemberLifePatternService memberLifePatternService;
-    private final RegionRepository regionRepository;
 
     @Transactional
     public Member getOrSave(OAuth2UserInfo oAuth2UserInfo) {
@@ -94,7 +73,7 @@ public class MemberServiceImpl {
                             .build();
 
                     Member resultMember = memberRepository.save(newMember);
-                    notificationSettingService.saveAllAlarmSettingsByMemberId(resultMember.getId());
+                    eventPublisher.publishEvent(new NotificationSettingSaveEvent(resultMember.getId()));
                     stateRepository.save(State.builder().states(MemberState.ACTIVE).member(resultMember).build());
                     return resultMember;
                 });
@@ -122,7 +101,6 @@ public class MemberServiceImpl {
         return DeleteUserDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 
-    // FIXME: 별도의 Service로 분리 필요
     @Transactional(propagation = Propagation.MANDATORY)
     public void hardDeleteMember(List<Long> memberIds, LocalDateTime thresholdDate) {
         if (memberIds.isEmpty()) return;
@@ -130,21 +108,21 @@ public class MemberServiceImpl {
         List<Long> targetIds = memberRepository.findDeletionTargetIdsForUpdate(memberIds, thresholdDate);
         if (targetIds.isEmpty()) return;
 
-        List<Long> chatRequestIds = chattingRequiredService.findIdsForMembers(targetIds);
-        List<Long> chatRoomIds = chattingRequiredService.findRoomIdsByRequestIds(chatRequestIds);
-        List<Long> chatScoreIds = chattingRequiredService.findScoreIdsByRequestIds(chatRequestIds);
-        RoommateDeletionIdsQueryEvent event = new RoommateDeletionIdsQueryEvent(targetIds, chatRoomIds);
-        eventPublisher.publishEvent(event);
-        alarmService.deleteForMembers(targetIds, chatRequestIds, event.getMatchingRequestIds(), event.getCalendarIds());
-        roommateMatchingRequiredService.deleteForMembers(targetIds, chatRoomIds, chatScoreIds);
-        chattingRequiredService.deleteForMembers(targetIds);
-        roommateBoardService.deleteForMembers(targetIds);
-        declarationService.deleteForMembers(targetIds);
-        inquiryService.deleteForMembers(targetIds);
-        authenticationService.deleteForMembers(targetIds);
-        agreementService.deleteForMembers(targetIds);
-        memberLifePatternService.deleteForMembers(targetIds);
-        roomProfileRepository.deleteForMembers(targetIds);
+        ChatDeletionIdsQueryEvent.Ids chatIds = new ChatDeletionIdsQueryEvent(targetIds).publish(eventPublisher);
+        RoommateDeletionIdsQueryEvent roommateIds = new RoommateDeletionIdsQueryEvent(targetIds, chatIds.roomIds());
+        eventPublisher.publishEvent(roommateIds);
+
+        new MemberHardDeleteCleanupEvent.Alarms(targetIds, chatIds.requestIds(), roommateIds.getMatchingRequestIds(), roommateIds.getCalendarIds()).publish(eventPublisher);
+        new MemberHardDeleteCleanupEvent.Roommates(targetIds, chatIds.roomIds(), chatIds.scoreIds()).publish(eventPublisher);
+        // 게시물 삭제보다 채팅 삭제가 먼저 선행
+        new MemberHardDeleteCleanupEvent.Chats(targetIds).publish(eventPublisher);
+        new MemberHardDeleteCleanupEvent.Boards(targetIds).publish(eventPublisher);
+        new MemberHardDeleteCleanupEvent.Declarations(targetIds).publish(eventPublisher);
+        new MemberHardDeleteCleanupEvent.Inquiries(targetIds).publish(eventPublisher);
+        new MemberHardDeleteCleanupEvent.Authentications(targetIds).publish(eventPublisher);
+        new MemberHardDeleteCleanupEvent.Agreements(targetIds).publish(eventPublisher);
+        new MemberHardDeleteCleanupEvent.LifePatterns(targetIds).publish(eventPublisher);
+        new MemberHardDeleteCleanupEvent.RoomProfiles(targetIds).publish(eventPublisher);
         memberRepository.deleteMembersByIds(targetIds);
     }
 
@@ -210,10 +188,11 @@ public class MemberServiceImpl {
                 deposit = offer.getDeposit();
                 mounthRent = offer.getMonthlyRent();
 
-                if (offer.getRegionId() != null) {
+                Long regionId = offer.getRegionId();
+                if (regionId != null) {
                     MyProfileAllDto.Response.Region regDto = new MyProfileAllDto.Response.Region();
-                    regDto.setRegionId(offer.getRegionId());
-                    regDto.setRegion(regionRepository.findById(offer.getRegionId()).map(Region::fullName).orElse(""));
+                    regDto.setRegionId(regionId);
+                    regDto.setRegion(new RegionFullNameQueryEvent(regionId).publish(eventPublisher).orElse(""));
                     regions.add(regDto);
                 }
 
@@ -251,11 +230,6 @@ public class MemberServiceImpl {
                 .lifestyles(memberRepository.findPreferenceLifeStyle(member))
                 .conditions(memberRepository.findPreferenceCondition(member))
                 .build();
-    }
-
-    // FIXME: 온보딩 여부의 책임을 RoomProfileServiceImpl, MemberLifeStyleServiceImpl, BasicInformationServiceImpl로 나눈다.
-    public boolean isOnBoarding(Member member) {
-        return roomProfileRepository.isExsitRoomProfile(member.getId());
     }
 
     public BoMemberListDto.Response findBackOfficeMemberList(Pageable pageable, BoMemberListDto.Request request) {

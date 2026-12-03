@@ -14,8 +14,6 @@ import org.example.knockin.member.dto.MyAccountDto;
 import org.example.knockin.member.dto.ProfileVisibilityDto;
 import org.example.knockin.member.dto.SaveProfileAllDto;
 import org.example.knockin.member.dto.SaveProfileBasicDto;
-import org.example.knockin.alarm.dto.AlarmSettingDto;
-import org.example.knockin.alarm.dto.MyNotificationSettingsDto;
 import org.example.knockin.board.dto.MyBoardListDto;
 import org.example.knockin.member.dto.FcmDto.Response;
 import org.example.knockin.global.api.CommonResponse;
@@ -30,14 +28,10 @@ import org.example.knockin.life.dto.SavePreferencesAllDto;
 import org.example.knockin.life.dto.SavePreferencesConditionsDto;
 import org.example.knockin.life.dto.SavePreferencesLifeStyleDto;
 import org.example.knockin.life.dto.SaveProfileLifeStyleDto;
-import org.example.knockin.meta.dto.NoticeDetailDto;
-import org.example.knockin.meta.dto.NoticeListDto;
 import org.example.knockin.room.dto.ModifyProfileRoomInfoDto;
 import org.example.knockin.room.dto.SaveProfileRoomInfoDto;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
-import org.example.knockin.alarm.service.impl.NotificationServiceImpl;
-import org.example.knockin.alarm.service.impl.NotificationSettingServiceImpl;
-import org.example.knockin.util.service.impl.OnBoardingServiceImpl;
+import org.example.knockin.member.service.impl.OnBoardingServiceImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -54,8 +48,6 @@ import org.springframework.web.multipart.MultipartFile;
 public class UserController {
     private final MemberServiceImpl memberService;
     private final OnBoardingServiceImpl onBoardingService;
-    private final NotificationSettingServiceImpl notificationSettingService;
-    private final NotificationServiceImpl notificationService;
 
     @DeleteMapping
     @Operation(summary = "회원 탈퇴")
@@ -181,30 +173,6 @@ public class UserController {
     @Operation(summary = "내 인증 현황 조회")
     public CommonResponse<MyVerificationListDto.Response> findVerificationList(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable, @AuthenticationPrincipal PrincipalDetails principalDetails) {
         return CommonResponse.status(HttpStatus.OK).body(onBoardingService.findVerificationList(pageable, principalDetails.getMember().getId()));
-    }
-
-    @GetMapping("/notification-settings")
-    @Operation(summary = "알림 설정 조회")
-    public CommonResponse<MyNotificationSettingsDto.Response> findAlaramSettingList(@AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(notificationSettingService.findAlaramSettingList(principalDetails.getMember().getId()));
-    }
-
-    @PatchMapping("/notification-settings")
-    @Operation(summary = "알림 설정 수정")
-    public CommonResponse<AlarmSettingDto.Response> modifyAlarmSetting(@RequestBody AlarmSettingDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(notificationSettingService.modifyAlarmSetting(request, principalDetails.getMember().getId()));
-    }
-
-    @GetMapping("/notices")
-    @Operation(summary = "공지사항 목록 조회")
-    public CommonResponse<NoticeListDto.Response> findNoticeList(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return CommonResponse.status(HttpStatus.OK).body(notificationService.findNoticeList(pageable));
-    }
-
-    @GetMapping("/notices/{id}")
-    @Operation(summary = "공지사항 상세 조회")
-    public CommonResponse<NoticeDetailDto.Response> findNotice(@PathVariable Long id) {
-        return CommonResponse.status(HttpStatus.OK).body(notificationService.findNotification(id));
     }
 
     @PostMapping("/devices")

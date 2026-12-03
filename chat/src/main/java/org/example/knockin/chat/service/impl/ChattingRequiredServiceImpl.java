@@ -20,18 +20,6 @@ public class ChattingRequiredServiceImpl {
 
     private final ChattingRequiredRepository chattingRequiredRepository;
 
-    public List<Long> findIdsForMembers(List<Long> memberIds) {
-        return chattingRequiredRepository.findIdsForMembers(memberIds);
-    }
-
-    public List<Long> findRoomIdsByRequestIds(List<Long> requestIds) {
-        return chattingRequiredRepository.findRoomIdsByRequestIds(requestIds);
-    }
-
-    public List<Long> findScoreIdsByRequestIds(List<Long> requestIds) {
-        return chattingRequiredRepository.findScoreIdsByRequestIds(requestIds);
-    }
-
     @Transactional(propagation = Propagation.MANDATORY)
     public void deleteForMembers(List<Long> memberIds) {
         chattingRequiredRepository.deleteForMembers(memberIds);

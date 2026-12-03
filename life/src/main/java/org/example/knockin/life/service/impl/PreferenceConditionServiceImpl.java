@@ -24,7 +24,6 @@ import org.example.knockin.life.repository.PreferenceConditionWeightLogRepositor
 import org.example.knockin.life.repository.PreferenceConditionWeightRepository;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeightRow;
-import org.example.knockin.member.entity.Member;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -245,10 +244,10 @@ public class PreferenceConditionServiceImpl {
     }
 
     @Transactional
-    public void modifyPreferenceLifeStyle(ModifyPreferencesLifeStyleDto.Request request, Member member) {
+    public void modifyPreferenceLifeStyle(ModifyPreferencesLifeStyleDto.Request request, Long memberId) {
         Map<Long, LifePatternInformation> newInfoMap = request.getLifestyles().stream().collect(
                 Collectors.toMap(ModifyPreferencesLifeStyleDto.Request.LifeStyleInfo::getId, item -> lifeStyleService.findLifePatternInformationById(item.getLifestyleId())));
-        findPreferenceConditionByMemberId(member.getId()).forEach(item -> {
+        findPreferenceConditionByMemberId(memberId).forEach(item -> {
             request.getLifestyles().forEach(data -> {
                 if(Objects.equals(data.getId(), item.getId())) {
                     LifePatternInformation newInfo = newInfoMap.get(data.getId());
