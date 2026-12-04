@@ -25,8 +25,8 @@ public class BasicInformationServiceImpl {
         return basicInformationRepository.findByMember(member);
     }
 
-    public BasicInformation findLatestBasicInformation(Member member) {
-        return basicInformationRepository.findLatestBasicInformation(member)
+    public BasicInformation findLatestBasicInformation(Long memberId) {
+        return basicInformationRepository.findLatestBasicInformation(memberId)
                 .orElseThrow(() -> new BusinessException(MemberErrorCode.BASIC_INFO_NOT_FOUND));
     }
 

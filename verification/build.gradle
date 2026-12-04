@@ -25,6 +25,7 @@ dependencyManagement {
 
 dependencies {
     api project(':common')
+    implementation project(':member')
 
     implementation 'com.resend:resend-java:4.11.0'
     implementation 'com.svix:svix:1.44.0'

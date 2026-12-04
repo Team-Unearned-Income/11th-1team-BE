@@ -370,7 +370,7 @@ class ChatRequestServiceImplTest {
         when(roommateBoardRepository.findById(boardId)).thenReturn(Optional.of(roommateBoard));
         when(chattingRequiredRepository.save(any(ChattingRequired.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(basicInformationRepository.findLatestBasicInformation(requester))
+        when(basicInformationRepository.findLatestBasicInformation(requester.getId()))
                 .thenReturn(Optional.of(basicInformation(requester, "김중민")));
 
         // When
@@ -406,7 +406,7 @@ class ChatRequestServiceImplTest {
         when(chattingRequiredRepository.findLatest(requester.getId(), requestee.getId())).thenReturn(Optional.empty());
         when(chattingRequiredRepository.save(any(ChattingRequired.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(basicInformationRepository.findLatestBasicInformation(requester))
+        when(basicInformationRepository.findLatestBasicInformation(requester.getId()))
                 .thenReturn(Optional.of(basicInformation(requester, "김중민")));
 
         // When
@@ -583,7 +583,7 @@ class ChatRequestServiceImplTest {
         ChattingRequired chattingRequired = chatRequest(requester, requestee, ChattingRequiredStatus.PENDING);
 
         when(chattingRequiredRepository.findById(requestId)).thenReturn(Optional.of(chattingRequired));
-        when(basicInformationRepository.findLatestBasicInformation(requestee))
+        when(basicInformationRepository.findLatestBasicInformation(requestee.getId()))
                 .thenReturn(Optional.of(basicInformation(requestee, "이수현")));
 
         when(memberRepository.findById(requesterId)).thenReturn(Optional.of(requester));
@@ -611,7 +611,7 @@ class ChatRequestServiceImplTest {
         ChattingRequired chattingRequired = chatRequest(requester, requestee, ChattingRequiredStatus.PENDING);
 
         when(chattingRequiredRepository.findById(requestId)).thenReturn(Optional.of(chattingRequired));
-        when(basicInformationRepository.findLatestBasicInformation(requestee))
+        when(basicInformationRepository.findLatestBasicInformation(requestee.getId()))
                 .thenReturn(Optional.of(basicInformation(requestee, "이수현")));
 
         when(memberRepository.findById(requesterId)).thenReturn(Optional.of(requester));
@@ -639,7 +639,7 @@ class ChatRequestServiceImplTest {
         ChattingRequired chattingRequired = chatRequest(requester, requestee, ChattingRequiredStatus.PENDING);
 
         when(chattingRequiredRepository.findById(requestId)).thenReturn(Optional.of(chattingRequired));
-        when(basicInformationRepository.findLatestBasicInformation(requester))
+        when(basicInformationRepository.findLatestBasicInformation(requester.getId()))
                 .thenReturn(Optional.of(basicInformation(requester, "김중민")));
 
         when(memberRepository.findById(requesterId)).thenReturn(Optional.of(requester));

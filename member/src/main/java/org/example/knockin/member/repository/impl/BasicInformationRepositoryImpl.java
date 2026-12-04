@@ -30,10 +30,10 @@ public class BasicInformationRepositoryImpl implements BasicInformationRepositor
     }
 
     @Override
-    public Optional<BasicInformation> findLatestBasicInformation(Member member) {
+    public Optional<BasicInformation> findLatestBasicInformation(Long memberId) {
         return Optional.ofNullable(jpaQueryFactory
                 .selectFrom(basicInformation)
-                .where(basicInformation.member.eq(member))
+                .where(basicInformation.member.id.eq(memberId))
                 .orderBy(basicInformation.id.desc())
                 .fetchFirst()
         );

@@ -143,7 +143,7 @@ class RoommateBoardRepositoryTest {
         assertThat(firstSlice.getContent().getFirst().roomTypeName()).isEqualTo("Studio");
         assertThat(roommateBoardRepository.getBasicInfo(missing.getId())).isEmpty();
         assertThat(roommateBoardRepository.getEditRow(missing.getId())).isEmpty();
-        var ownBoards = roommateBoardRepository.findMyBoardList(PageRequest.of(0, 20), writer);
+        var ownBoards = roommateBoardRepository.findMyBoardList(PageRequest.of(0, 20), writer.getId());
         assertThat(ownBoards.getTotalElements()).isEqualTo(2);
         assertThat(ownBoards.getContent()).extracting(org.example.knockin.board.repository.row.MyRoommateBoardRow::getRoomTypeName)
                 .containsExactly("Studio", "Studio");
@@ -1023,7 +1023,7 @@ class RoommateBoardRepositoryTest {
         }
         assertThat(roommateBoardRepository.getBasicInfo(missing.getId())).isEmpty();
         assertThat(roommateBoardRepository.getEditRow(missing.getId())).isEmpty();
-        var ownBoards = roommateBoardRepository.findMyBoardList(PageRequest.of(0, 1), writer);
+        var ownBoards = roommateBoardRepository.findMyBoardList(PageRequest.of(0, 1), writer.getId());
         assertThat(ownBoards.getTotalElements()).isEqualTo(3);
         assertThat(ownBoards.getContent()).extracting("boardId").doesNotContain(missing.getId());
     }
@@ -1075,7 +1075,7 @@ class RoommateBoardRepositoryTest {
             assertThat(row.memberProfileImageUrl()).isNull();
         });
         assertThat(roommateBoardRepository.getBasicInfo(board.getId()).orElseThrow().memberProfileImageUrl()).isNull();
-        assertThat(roommateBoardRepository.findMyBoardList(PageRequest.of(0, 10), writer).getContent())
+        assertThat(roommateBoardRepository.findMyBoardList(PageRequest.of(0, 10), writer.getId()).getContent())
                 .singleElement().satisfies(row -> assertThat(row.getMemberProfileImageUrl()).isNull());
     }
 

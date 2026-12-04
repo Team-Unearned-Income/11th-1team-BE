@@ -36,7 +36,6 @@ import org.example.knockin.board.repository.row.MyRoommateBoardRow;
 import org.example.knockin.declaration.event.BoardReportsDeleteEvent;
 import org.example.knockin.global.util.QueryDslUtils;
 import org.example.knockin.member.entity.Gender;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberState;
 import org.example.knockin.member.entity.QBasicInformation;
 import org.example.knockin.member.entity.QBasicInformationFile;
@@ -298,7 +297,7 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
     }
 
     @Override
-    public Page<MyRoommateBoardRow> findMyBoardList(Pageable page, Member memberEntity) {
+    public Page<MyRoommateBoardRow> findMyBoardList(Pageable page, Long memberId) {
         Map<Long, RoomTypeCatalogQueryEvent.Info> roomTypes = new RoomTypeCatalogQueryEvent().publish(eventPublisher);
         List<Long> regionIds = new RegionIdsQueryEvent(List.of(), null, true).publish(eventPublisher);
         QBasicInformation latestBasicInformation = new QBasicInformation("searchLatestBasicInformation");
@@ -332,7 +331,7 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                                 .from(latestBasicInformationFile)
                                 .where(latestBasicInformationFile.basicInformation.id.eq(latestBasicInformation.id))
                 ))
-                .where(member.eq(memberEntity), roommateBoard.isDeleted.isFalse())
+                .where(roommateBoard.memberId.eq(memberId), roommateBoard.isDeleted.isFalse())
                 .orderBy(toBoardOrderSpecifiers(page.getSort()))
                 .offset(page.getOffset())
                 .limit(page.getPageSize())
@@ -362,7 +361,7 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                 .select(roommateBoard.count())
                 .from(roommateBoard)
                 .where(roommateBoard.roomTypeId.in(roomTypes.keySet()), roommateBoard.regionId.in(regionIds))
-                .where(roommateBoard.memberId.eq(memberEntity.getId()))
+                .where(roommateBoard.memberId.eq(memberId))
                 .fetchOne();
 
         return new PageImpl<>(content, page, total == null ? 0 : total);

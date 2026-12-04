@@ -19,7 +19,7 @@ public class ChattingRequiredAlarmServiceImpl {
     private int requestAlarmExpireDays;
 
     public void send(Member receiver, Member actor, Long chattingRequiredId, String alarmTemplate) {
-        BasicInformation basicInformation = basicInformationService.findLatestBasicInformation(actor);
+        BasicInformation basicInformation = basicInformationService.findLatestBasicInformation(actor.getId());
         String actorName = basicInformation.getName();
         String message = String.format(alarmTemplate, actorName);
 

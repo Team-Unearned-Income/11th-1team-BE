@@ -186,7 +186,7 @@ class SeparatedRepositoryServiceImplTest {
                 .status(ChattingRequiredStatus.PENDING)
                 .build();
 
-        when(basicInformationRepository.findLatestBasicInformation(actor))
+        when(basicInformationRepository.findLatestBasicInformation(actor.getId()))
                 .thenReturn(Optional.of(basicInformation(actor, "김중민")));
 
         // When
@@ -261,7 +261,7 @@ class SeparatedRepositoryServiceImplTest {
                 .requesteeId(receiver.getId())
                 .status(ChattingRequiredStatus.PENDING)
                 .build();
-        when(basicInformationRepository.findLatestBasicInformation(actor)).thenReturn(Optional.empty());
+        when(basicInformationRepository.findLatestBasicInformation(actor.getId())).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> service.send(receiver, actor, required.getId(), "%s님이 매칭을 요청했어요"))

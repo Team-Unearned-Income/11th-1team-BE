@@ -9,7 +9,7 @@ import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
 public interface BasicInformationRepositoryCustom {
     boolean isExsitBasicInformation(Member member);
 
-    Optional<BasicInformation> findLatestBasicInformation(Member member);
+    Optional<BasicInformation> findLatestBasicInformation(Long memberId);
 
     Optional<ChattingRoomBasicInfoRow> findChattingRoomBasicInfoRow(Long memberId);
 

@@ -437,7 +437,7 @@ class OnBoardingServiceImplTest {
     void findMyBoardList_Success() {
         PageRequest pageable = PageRequest.of(0, 10);
         Page<MyBoardListDto.Response.BoardItem> page = new PageImpl<>(List.of(mock(MyBoardListDto.Response.BoardItem.class)));
-        given(roommateBoardService.getMyBoardList(any(), any())).willReturn(page);
+        given(roommateBoardService.getMyBoardList(pageable, memberId)).willReturn(page);
  
         MyBoardListDto.Response response = onBoardingService.findMyBoardList(pageable, memberId);
  

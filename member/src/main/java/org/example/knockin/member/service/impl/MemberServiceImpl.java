@@ -6,8 +6,6 @@ import lombok.RequiredArgsConstructor;
 import org.example.knockin.mate.event.RoommateDeletionIdsQueryEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import lombok.extern.slf4j.Slf4j;
-import org.example.knockin.member.dto.BoMemberDetailDto;
-import org.example.knockin.member.dto.BoMemberListDto;
 import org.example.knockin.member.dto.DeleteUserDto;
 import org.example.knockin.member.dto.FcmDto;
 import org.example.knockin.member.dto.LogOutDto;
@@ -36,7 +34,6 @@ import org.example.knockin.room.entity.RoomOfferProfile;
 import org.example.knockin.room.entity.RoomProfile;
 import org.example.knockin.room.entity.RoomProfileType;
 import org.example.knockin.room.entity.RoomSeekerProfile;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
@@ -230,14 +227,6 @@ public class MemberServiceImpl {
                 .lifestyles(memberRepository.findPreferenceLifeStyle(member))
                 .conditions(memberRepository.findPreferenceCondition(member))
                 .build();
-    }
-
-    public BoMemberListDto.Response findBackOfficeMemberList(Pageable pageable, BoMemberListDto.Request request) {
-        return BoMemberListDto.Response.builder().memberInfoList(memberRepository.findBackOfficeMemberList(pageable, request)).build();
-    }
-
-    public BoMemberDetailDto.Response findBackOfficeMember(Long id) {
-        return memberRepository.findBackOfficeMember(id);
     }
 
     @Transactional

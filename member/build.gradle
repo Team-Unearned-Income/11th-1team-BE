@@ -26,8 +26,6 @@ dependencyManagement {
 dependencies {
     api project(':common')
     api project(':global')
-    implementation project(':declaration')
-    implementation project(':verification')
     implementation project(':life')
     implementation project(':room')
     implementation project(':meta')

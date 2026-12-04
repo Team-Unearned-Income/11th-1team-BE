@@ -187,7 +187,7 @@ class RoommateRequestServiceImplTest {
         when(roommateMatchingRequiredRepository.findLatest(chatRoomId)).thenReturn(Optional.empty());
         when(roommateMatchingRequiredRepository.save(any(RoommateMatchingRequired.class)))
                 .thenAnswer(invocation -> persistedRoommateRequest(invocation.getArgument(0), 1000L));
-        when(basicInformationRepository.findLatestBasicInformation(requester))
+        when(basicInformationRepository.findLatestBasicInformation(requester.getId()))
                 .thenReturn(Optional.of(requesterBasicInformation));
         RoommateRequestDto.Request request = request(chatRoomId);
 
@@ -296,7 +296,7 @@ class RoommateRequestServiceImplTest {
         when(roommateMatchingRequiredRepository.findLatest(chatRoomId)).thenReturn(Optional.of(previous));
         when(roommateMatchingRequiredRepository.save(any(RoommateMatchingRequired.class)))
                 .thenAnswer(invocation -> persistedRoommateRequest(invocation.getArgument(0), 1001L));
-        when(basicInformationRepository.findLatestBasicInformation(requester))
+        when(basicInformationRepository.findLatestBasicInformation(requester.getId()))
                 .thenReturn(Optional.of(basicInformation(requester, "이수현")));
         // When
         RoommateRequestDto.Response response = roommateRequestService.saveRoommateRequest(requesterId, request(chatRoomId));
@@ -329,7 +329,7 @@ class RoommateRequestServiceImplTest {
         when(roommateMatchingRequiredRepository.findLatest(chatRoomId)).thenReturn(Optional.empty());
         when(roommateMatchingRequiredRepository.save(any(RoommateMatchingRequired.class)))
                 .thenAnswer(invocation -> persistedRoommateRequest(invocation.getArgument(0), 1000L));
-        when(basicInformationRepository.findLatestBasicInformation(requester)).thenReturn(Optional.empty());
+        when(basicInformationRepository.findLatestBasicInformation(requester.getId())).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> roommateRequestService.saveRoommateRequest(requesterId, request(chatRoomId)))
@@ -358,7 +358,7 @@ class RoommateRequestServiceImplTest {
 
         when(roommateMatchingRequiredRepository.findById(requestId)).thenReturn(Optional.of(roommateRequest));
         when(memberRepository.findById(requesterId)).thenReturn(Optional.of(requester));
-        when(basicInformationRepository.findLatestBasicInformation(requestee))
+        when(basicInformationRepository.findLatestBasicInformation(requestee.getId()))
                 .thenReturn(Optional.of(basicInformation(requestee, "이수현")));
         MemberPrivacy requesterPrivacy = MemberPrivacy.builder()
                 .type(MemberPrivacyType.PUBLIC)
@@ -454,7 +454,7 @@ class RoommateRequestServiceImplTest {
 
         when(roommateMatchingRequiredRepository.findById(requestId)).thenReturn(Optional.of(roommateRequest));
         when(memberRepository.findById(requesterId)).thenReturn(Optional.of(requester));
-        when(basicInformationRepository.findLatestBasicInformation(requestee))
+        when(basicInformationRepository.findLatestBasicInformation(requestee.getId()))
                 .thenReturn(Optional.of(basicInformation(requestee, "이수현")));
 
         // When

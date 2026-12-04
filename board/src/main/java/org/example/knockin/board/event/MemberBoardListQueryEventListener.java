@@ -12,6 +12,6 @@ public class MemberBoardListQueryEventListener {
 
     @EventListener
     public void handle(MemberBoardListQueryEvent event) {
-        event.complete(roommateBoardService.getMyBoardList(event.getPageable(), event.getMember()).getContent());
+        event.complete(roommateBoardService.getMyBoardList(event.getPageable(), event.getMemberId()).getContent());
     }
 }

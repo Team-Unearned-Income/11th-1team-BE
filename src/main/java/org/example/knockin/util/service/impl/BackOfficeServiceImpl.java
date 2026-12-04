@@ -66,6 +66,7 @@ import org.example.knockin.inquiry.service.impl.InquiryServiceImpl;
 import org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl;
 import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
 import org.example.knockin.meta.service.FileService;
+import org.example.knockin.util.repository.impl.BackOfficeMemberQueryRepository;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -85,6 +86,7 @@ public class BackOfficeServiceImpl {
     private final AuthenticationServiceImpl authenticationService;
     private final NotificationServiceImpl notificationService;
     private final MemberServiceImpl memberService;
+    private final BackOfficeMemberQueryRepository backOfficeMemberQueryRepository;
     private final InquiryServiceImpl inquirieService;
     private final DeclarationService declarationService;
     private final RoommateBoardServiceImpl roommateBoardService;
@@ -309,12 +311,14 @@ public class BackOfficeServiceImpl {
     }
 
     public BoMemberListDto.Response findMemberList(Pageable pageable, BoMemberListDto.Request request) {
-        return memberService.findBackOfficeMemberList(pageable, request);
+        return BoMemberListDto.Response.builder()
+                .memberInfoList(backOfficeMemberQueryRepository.findBackOfficeMemberList(pageable, request))
+                .build();
     }
 
     public BoMemberDetailDto.Response findMember(Long id) {
         memberService.findById(id).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
-        return memberService.findBackOfficeMember(id);
+        return backOfficeMemberQueryRepository.findBackOfficeMember(id);
     }
 
     @Transactional
