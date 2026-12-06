@@ -21,4 +21,21 @@ public class MatchingPreferencesQueryEvent extends SynchronousQueryEvent<Matchin
     public MatchingPreferencesQueryEvent(List<Long> memberIds) {
         this.memberIds = List.copyOf(memberIds);
     }
+    @Getter
+    public static final class ForScore extends SynchronousQueryEvent<MatchingPreferencesQueryEvent.Details> {
+        private final Long memberId;
+
+        public ForScore(Long memberId) {
+            this.memberId = memberId;
+        }
+    }
+
+    @Getter
+    public static final class Snapshot extends SynchronousQueryEvent<MatchingPreferencesQueryEvent.Details> {
+        private final Long memberId;
+
+        public Snapshot(Long memberId) {
+            this.memberId = memberId;
+        }
+    }
 }

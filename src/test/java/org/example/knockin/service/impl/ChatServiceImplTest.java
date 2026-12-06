@@ -215,7 +215,7 @@ class ChatServiceImplTest {
                 new MemberAuthenticationsQueryEventListener(authenticationRepository),
                 new RoommateScoreQueryEventListener(roommateScoreService),
                 new LifeChatQueryEventListener(null, memberLifePatternLogRepository,
-                        preferenceConditionLogRepository, preferenceConditionWeightLogRepository, null));
+                        preferenceConditionLogRepository, preferenceConditionWeightLogRepository, null, null, null));
         org.mockito.Mockito.lenient().doAnswer(invocation -> {
             events.publishEvent(invocation.getArgument(0, Object.class));
             return null;

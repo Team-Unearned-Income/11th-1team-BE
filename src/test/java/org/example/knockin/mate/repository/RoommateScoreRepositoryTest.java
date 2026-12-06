@@ -40,7 +40,7 @@ class RoommateScoreRepositoryTest {
     static class LifeEvents {
         @org.springframework.context.annotation.Bean
         org.example.knockin.life.event.LifeChatQueryEventListener lifeChatEvents(com.querydsl.jpa.impl.JPAQueryFactory queries) {
-            return new org.example.knockin.life.event.LifeChatQueryEventListener(null, null, null, null, queries);
+            return new org.example.knockin.life.event.LifeChatQueryEventListener(null, null, null, null, queries, null, null);
         }
     }
 

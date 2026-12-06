@@ -12,4 +12,23 @@ public class MatchingLifestylesQueryEvent extends SynchronousQueryEvent<List<Mat
     public MatchingLifestylesQueryEvent(List<Long> memberIds) {
         this.memberIds = List.copyOf(memberIds);
     }
+    @Getter
+    public static final class ForScore extends SynchronousQueryEvent<List<MatchingLifestyleRow>> {
+        private final List<Long> memberIds;
+
+        public ForScore(List<Long> memberIds) {
+            this.memberIds = List.copyOf(memberIds);
+        }
+    }
+
+    @Getter
+    public static final class Snapshot extends SynchronousQueryEvent<List<MatchingLifestyleRow>> {
+        private final Long memberId;
+        private final boolean requireDegree;
+
+        public Snapshot(Long memberId, boolean requireDegree) {
+            this.memberId = memberId;
+            this.requireDegree = requireDegree;
+        }
+    }
 }

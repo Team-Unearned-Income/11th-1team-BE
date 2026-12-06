@@ -13,21 +13,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.util.dto.Compatibility;
-import org.example.knockin.life.entity.LifePatternInformation;
 import org.example.knockin.life.entity.LifePatternType;
-import org.example.knockin.life.entity.MemberLifePatternLog;
-import org.example.knockin.life.entity.MemberLifePatternLogDegree;
-import org.example.knockin.life.entity.PreferenceConditionLog;
-import org.example.knockin.life.entity.PreferenceConditionWeightLog;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.LifePatternErrorCode;
-import org.example.knockin.life.repository.LifePatternInformationRepository;
-import org.example.knockin.life.repository.MemberLifePatternLogRepository;
-import org.example.knockin.life.repository.MemberLifePatternRepository;
-import org.example.knockin.life.repository.PreferenceConditionLogRepository;
-import org.example.knockin.life.repository.PreferenceConditionRepository;
-import org.example.knockin.life.repository.PreferenceConditionWeightLogRepository;
-import org.example.knockin.life.repository.PreferenceConditionWeightRepository;
 import org.example.knockin.life.repository.row.LifePatternInformationValueRow;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
@@ -35,27 +21,26 @@ import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeight
 import org.example.knockin.util.service.RoommateScoreService;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
+import org.example.knockin.life.event.MatchingLifestylesQueryEvent;
+import org.example.knockin.life.event.MatchingPreferencesQueryEvent;
+import org.example.knockin.life.event.LifePatternInformationValuesQueryEvent;
 
 @Service
 @RequiredArgsConstructor
 public class JavaRoommateScoreService implements RoommateScoreService {
-    private final MemberLifePatternRepository memberLifePatternRepository;
-    private final PreferenceConditionRepository preferenceConditionRepository;
-    private final PreferenceConditionWeightRepository preferenceConditionWeightRepository;
-    private final LifePatternInformationRepository lifePatternInformationRepository;
+    private final ApplicationEventPublisher eventPublisher;
     private final RoommateScorePolicy scorePolicy;
-    private final MemberLifePatternLogRepository memberLifePatternLogRepository;
-    private final PreferenceConditionLogRepository preferenceConditionLogRepository;
-    private final PreferenceConditionWeightLogRepository preferenceConditionWeightLogRepository;
 
     @Override
     public Map<Long, Compatibility> calculateScores(Long requesterId, List<Long> targetMemberIds) {
         if (requesterId == null || targetMemberIds == null || targetMemberIds.isEmpty()) return Map.of();
 
         List<Long> memberIds = includeRequester(targetMemberIds, requesterId);
-        List<MatchingLifestyleRow> lifestyleRows = memberLifePatternRepository.findAllLifestyleByMemberIdIn(memberIds);
-        List<MatchingPreferenceConditionRow> conditionRows = preferenceConditionRepository.findAllPreferenceConditionByMemberIdIn(memberIds);
-        List<MatchingPreferenceConditionWeightRow> conditionWeightRows = preferenceConditionWeightRepository.findAllPreferenceConditionWeightByMemberIdIn(memberIds);
+        List<MatchingLifestyleRow> lifestyleRows = new MatchingLifestylesQueryEvent(memberIds).publish(eventPublisher);
+        MatchingPreferencesQueryEvent.Details preferences = new MatchingPreferencesQueryEvent(memberIds).publish(eventPublisher);
+        List<MatchingPreferenceConditionRow> conditionRows = preferences.conditions();
+        List<MatchingPreferenceConditionWeightRow> conditionWeightRows = preferences.weights();
 
         return calculateScores(requesterId, targetMemberIds, lifestyleRows, conditionRows, conditionWeightRows);
     }
@@ -135,19 +120,14 @@ public class JavaRoommateScoreService implements RoommateScoreService {
     }
 
     public Integer calculateSnapshotScore(Long evaluatorId, Long targetId) {
-        List<MemberLifePatternLog> evaluatorLogs = memberLifePatternLogRepository.findLatestLogsWithFetchByMemberId(evaluatorId);
-        if (evaluatorLogs.isEmpty()) throw new BusinessException(LifePatternErrorCode.DEGREE_NOT_FOUND);
-
-        MemberLifePatternLogDegree memberLifePatternLogDegree = evaluatorLogs.getFirst().getMemberLifePatternLogDegree();
-        if (memberLifePatternLogDegree == null) throw new BusinessException(LifePatternErrorCode.DEGREE_NOT_FOUND);
-
-        List<MemberLifePatternLog> targetLogs = memberLifePatternLogRepository.findLatestLogsWithFetchByMemberId(targetId);
-        Map<Long, MemberLifePatternLog> targetLogByPatternId = toLifePatternLogMap(targetLogs);
-
-        Map<Long, List<PreferenceConditionLog>> preferenceLogsByPatternId = findLatestPreferenceLogsByPatternId(evaluatorId);
-
-        List<PreferenceConditionWeightLog> weightLogs = preferenceConditionWeightLogRepository.findLatestLogsWithFetchByMemberId(evaluatorId);
-        Map<Long, PreferenceConditionWeightLog> weightLogByPatternId = toWeightLogMap(weightLogs);
+        List<MatchingLifestyleRow> evaluatorLogs = new MatchingLifestylesQueryEvent.Snapshot(evaluatorId, true).publish(eventPublisher);
+        List<MatchingLifestyleRow> targetLogs = new MatchingLifestylesQueryEvent.Snapshot(targetId, false).publish(eventPublisher);
+        Map<Long, MatchingLifestyleRow> targetLogByPatternId = toLifePatternLogMap(targetLogs);
+        MatchingPreferencesQueryEvent.Details preferences = new MatchingPreferencesQueryEvent.Snapshot(evaluatorId).publish(eventPublisher);
+        Map<Long, List<MatchingPreferenceConditionRow>> preferenceLogsByPatternId = preferences.conditions().stream()
+                .filter(row -> row.lifePatternId() != null)
+                .collect(Collectors.groupingBy(MatchingPreferenceConditionRow::lifePatternId, LinkedHashMap::new, Collectors.toList()));
+        Map<Long, MatchingPreferenceConditionWeightRow> weightLogByPatternId = toWeightLogMap(preferences.weights());
 
         Map<Long, ScaleRange> scaleRangesByPatternId = findScaleRangesByPatternIds(
                 evaluatorLogs.stream()
@@ -157,11 +137,11 @@ public class JavaRoommateScoreService implements RoommateScoreService {
         );
 
         List<ScoreCandidate> candidates = new ArrayList<>();
-        for (MemberLifePatternLog evaluatorLog : evaluatorLogs) {
+        for (MatchingLifestyleRow evaluatorLog : evaluatorLogs) {
             Long lifePatternId = lifePatternId(evaluatorLog);
-            MemberLifePatternLog targetLog = targetLogByPatternId.get(lifePatternId);
-            PreferenceConditionWeightLog weightLog = weightLogByPatternId.get(lifePatternId);
-            List<PreferenceConditionLog> preferenceLogs = preferenceLogsByPatternId.getOrDefault(lifePatternId, List.of());
+            MatchingLifestyleRow targetLog = targetLogByPatternId.get(lifePatternId);
+            MatchingPreferenceConditionWeightRow weightLog = weightLogByPatternId.get(lifePatternId);
+            List<MatchingPreferenceConditionRow> preferenceLogs = preferenceLogsByPatternId.getOrDefault(lifePatternId, List.of());
 
             if (preferenceLogs.isEmpty()) {
                 candidates.add(toScoreCandidate(evaluatorLog, null, weightLog, targetLog, scaleRangesByPatternId));
@@ -202,10 +182,10 @@ public class JavaRoommateScoreService implements RoommateScoreService {
     }
 
     private ScoreCandidate toScoreCandidate(
-            MemberLifePatternLog evaluatorLog,
-            @Nullable PreferenceConditionLog preferenceLog,
-            @Nullable PreferenceConditionWeightLog weightLog,
-            @Nullable MemberLifePatternLog targetLog,
+            MatchingLifestyleRow evaluatorLog,
+            @Nullable MatchingPreferenceConditionRow preferenceLog,
+            @Nullable MatchingPreferenceConditionWeightRow weightLog,
+            @Nullable MatchingLifestyleRow targetLog,
             Map<Long, ScaleRange> scaleRangesByPatternId
     ) {
         Long lifePatternId = lifePatternId(evaluatorLog);
@@ -219,30 +199,28 @@ public class JavaRoommateScoreService implements RoommateScoreService {
     }
 
     private int calculateCandidateScore(
-            MemberLifePatternLog evaluatorLog,
-            @Nullable PreferenceConditionLog preferenceLog,
-            @Nullable MemberLifePatternLog targetLog,
+            MatchingLifestyleRow evaluatorLog,
+            @Nullable MatchingPreferenceConditionRow preferenceLog,
+            @Nullable MatchingLifestyleRow targetLog,
             @Nullable ScaleRange scaleRange
     ) {
         if (targetLog == null) {
             return 0;
         }
 
-        LifePatternInformation criterionInformation = preferenceLog == null
-                ? evaluatorLog.getLifePatternInformation()
-                : preferenceLog.getLifePatternInformation();
-        LifePatternInformation targetInformation = targetLog.getLifePatternInformation();
-        LifePatternType type = evaluatorLog.getLifePatternInformation().getLifePattern().getDtype();
+        Long criterionInformationId = preferenceLog == null ? evaluatorLog.lifePatternInformationId() : preferenceLog.lifePatternInformationId();
+        String criterionValue = preferenceLog == null ? evaluatorLog.value() : preferenceLog.value();
+        LifePatternType type = evaluatorLog.type();
 
         double similarity = switch (type) {
-            case SINGLE_CHOICE -> calculateSingleChoiceSimilarity(criterionInformation.getId(), targetInformation.getId());
-            case BOOLEAN -> calculateBooleanSimilarity(criterionInformation.getDvalue(), targetInformation.getDvalue());
-            case SCALE -> calculateScaleSimilarity(criterionInformation.getDvalue(), targetInformation.getDvalue(), scaleRange);
+            case SINGLE_CHOICE -> calculateSingleChoiceSimilarity(criterionInformationId, targetLog.lifePatternInformationId());
+            case BOOLEAN -> calculateBooleanSimilarity(criterionValue, targetLog.value());
+            case SCALE -> calculateScaleSimilarity(criterionValue, targetLog.value(), scaleRange);
         };
         return scorePolicy.toPercent(similarity);
     }
 
-    private Map<Long, MemberLifePatternLog> toLifePatternLogMap(List<MemberLifePatternLog> logs) {
+    private Map<Long, MatchingLifestyleRow> toLifePatternLogMap(List<MatchingLifestyleRow> logs) {
         return logs.stream()
                 .filter(log -> lifePatternId(log) != null)
                 .collect(Collectors.toMap(
@@ -253,30 +231,14 @@ public class JavaRoommateScoreService implements RoommateScoreService {
                 ));
     }
 
-    private Map<Long, PreferenceConditionWeightLog> toWeightLogMap(List<PreferenceConditionWeightLog> logs) {
+    private Map<Long, MatchingPreferenceConditionWeightRow> toWeightLogMap(List<MatchingPreferenceConditionWeightRow> logs) {
         return logs.stream()
-                .filter(log -> log.getLifePattern() != null && log.getLifePattern().getId() != null)
+                .filter(log -> log.lifePatternId() != null)
                 .collect(Collectors.toMap(
-                        log -> log.getLifePattern().getId(),
+                        MatchingPreferenceConditionWeightRow::lifePatternId,
                         Function.identity(),
                         (first, ignored) -> first,
                         LinkedHashMap::new
-                ));
-    }
-
-    private Map<Long, List<PreferenceConditionLog>> findLatestPreferenceLogsByPatternId(Long memberId) {
-        List<Long> lifePatternInformationIds = preferenceConditionRepository.findLifeInformationIdByMemberId(memberId);
-        if (lifePatternInformationIds.isEmpty()) {
-            return Map.of();
-        }
-
-        return preferenceConditionLogRepository.findLatestLogsWithFetchByMemberId(memberId, lifePatternInformationIds)
-                .stream()
-                .filter(log -> lifePatternId(log) != null)
-                .collect(Collectors.groupingBy(
-                        this::lifePatternId,
-                        LinkedHashMap::new,
-                        Collectors.toList()
                 ));
     }
 
@@ -427,8 +389,7 @@ public class JavaRoommateScoreService implements RoommateScoreService {
 
         if (scalePatternIds.isEmpty()) return Map.of();
 
-        Map<Long, List<Integer>> valuesByPatternId = lifePatternInformationRepository
-                .findAllValueRowsByLifePatternIdIn(scalePatternIds)
+        Map<Long, List<Integer>> valuesByPatternId = new LifePatternInformationValuesQueryEvent(scalePatternIds).publish(eventPublisher)
                 .stream()
                 .collect(Collectors.groupingBy(
                         LifePatternInformationValueRow::lifePatternId,
@@ -459,8 +420,7 @@ public class JavaRoommateScoreService implements RoommateScoreService {
 
         if (distinctLifePatternIds.isEmpty()) return Map.of();
 
-        Map<Long, List<Integer>> valuesByPatternId = lifePatternInformationRepository
-                .findAllValueRowsByLifePatternIdIn(distinctLifePatternIds)
+        Map<Long, List<Integer>> valuesByPatternId = new LifePatternInformationValuesQueryEvent(distinctLifePatternIds).publish(eventPublisher)
                 .stream()
                 .collect(Collectors.groupingBy(
                         LifePatternInformationValueRow::lifePatternId,
@@ -483,18 +443,8 @@ public class JavaRoommateScoreService implements RoommateScoreService {
                 ));
     }
 
-    private Long lifePatternId(MemberLifePatternLog log) {
-        if (log == null || log.getLifePatternInformation() == null || log.getLifePatternInformation().getLifePattern() == null) {
-            return null;
-        }
-        return log.getLifePatternInformation().getLifePattern().getId();
-    }
-
-    private Long lifePatternId(PreferenceConditionLog log) {
-        if (log == null || log.getLifePatternInformation() == null || log.getLifePatternInformation().getLifePattern() == null) {
-            return null;
-        }
-        return log.getLifePatternInformation().getLifePattern().getId();
+    private Long lifePatternId(MatchingLifestyleRow log) {
+        return log == null ? null : log.lifePatternId();
     }
 
     private Integer parseInteger(String value) {
@@ -519,9 +469,9 @@ public class JavaRoommateScoreService implements RoommateScoreService {
     }
 
     private record ScoreCandidate(
-            MemberLifePatternLog lifePatternInformationLog,
-            @Nullable PreferenceConditionLog preferenceConditionLog,
-            @Nullable PreferenceConditionWeightLog preferenceConditionWeightLog,
+            MatchingLifestyleRow lifePatternInformationLog,
+            @Nullable MatchingPreferenceConditionRow preferenceConditionLog,
+            @Nullable MatchingPreferenceConditionWeightRow preferenceConditionWeightLog,
             Integer score
     ) {
     }
