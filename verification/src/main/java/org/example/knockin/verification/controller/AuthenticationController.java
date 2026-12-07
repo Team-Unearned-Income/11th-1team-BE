@@ -25,25 +25,25 @@ public class AuthenticationController {
     @PostMapping("/student/send")
     @Operation(summary = "학생 이메일 인증번호 발송")
     public CommonResponse<EmailSendDto.Response> sendAuthNumStudent(@RequestBody EmailSendDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(authenticationService.sendAuthNumStudent(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(authenticationService.sendAuthNumStudent(request, principalDetails.getMemberId()));
     }
 
     @PostMapping("/company/send")
     @Operation(summary = "직장인 이메일 인증번호 발송")
     public CommonResponse<EmailSendDto.Response> sendAuthNumCompany(@RequestBody EmailSendDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(authenticationService.sendAuthNumCompany(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(authenticationService.sendAuthNumCompany(request, principalDetails.getMemberId()));
     }
 
     @PostMapping("/student/confirm")
     @Operation(summary = "학생 이메일 인증번호 확인")
     public CommonResponse<EmailConfirmDto.Response> confirmAuthNumStudent(@RequestBody EmailConfirmDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(authenticationService.confirmAuthNumStudent(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(authenticationService.confirmAuthNumStudent(request, principalDetails.getMemberId()));
     }
 
     @PostMapping("/company/confirm")
     @Operation(summary = "직장인 이메일 인증번호 확인")
     public CommonResponse<EmailConfirmDto.Response> confirmAuthNumCompany(@RequestBody EmailConfirmDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(authenticationService.confirmAuthNumCompany(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(authenticationService.confirmAuthNumCompany(request, principalDetails.getMemberId()));
     }
 
     @PostMapping("/webhook")

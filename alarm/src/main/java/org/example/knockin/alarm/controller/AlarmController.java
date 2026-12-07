@@ -28,25 +28,25 @@ public class AlarmController {
     @GetMapping("")
     @Operation(summary = "알림 목록 조회")
     public CommonResponse<AlarmListDto.Response> findAlarmList(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(alarmService.findAlarmList(pageable, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(alarmService.findAlarmList(pageable, principalDetails.getMemberId()));
     }
 
     @PatchMapping("/{id}/read")
     @Operation(summary = "알림 읽음 처리")
     public CommonResponse<AlarmReadDto.Response> modifyAlarmRead(@PathVariable Long id, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(alarmService.modifyAlarmRead(id, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(alarmService.modifyAlarmRead(id, principalDetails.getMemberId()));
     }
 
     @PatchMapping("/read-all")
     @Operation(summary = "알림 전체 읽음 처리")
     public CommonResponse<AlarmReadAllDto.Response> modifyAllAlarmRead(@AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(alarmService.modifyAllAlarmRead(principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(alarmService.modifyAllAlarmRead(principalDetails.getMemberId()));
     }
 
     @GetMapping(value = "/subscribe", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "알림 구독 처리")
     public SseEmitter subscribeAlarm(@AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return alarmService.subscribe(principalDetails.getMember().getId());
+        return alarmService.subscribe(principalDetails.getMemberId());
     }
 }
 

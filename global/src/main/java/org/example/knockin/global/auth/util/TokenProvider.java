@@ -7,12 +7,13 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.member.entity.Member;
+import org.example.knockin.global.auth.dto.MemberPrincipalDto;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
 import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.global.exception.AuthException;
-import org.example.knockin.member.service.impl.MemberServiceImpl;
+import org.example.knockin.member.event.MemberAuthenticationEvents;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -38,7 +39,7 @@ public class TokenProvider {
     private static final String KEY_ROLE = "role";
     private static final String KEY_MEMBER_ID = "memberId";
 
-    private final MemberServiceImpl memberService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @PostConstruct
     private void setSecretKey() {
@@ -61,7 +62,7 @@ public class TokenProvider {
         return Jwts.builder()
                 .subject(authentication.getName())
                 .claim(KEY_ROLE, authorities)
-                .claim(KEY_MEMBER_ID, principal.getMember().getId())
+                .claim(KEY_MEMBER_ID, principal.getMemberId())
                 .issuedAt(now)
                 .expiration(expiredDate)
                 .signWith(secretKey, Jwts.SIG.HS512)
@@ -79,17 +80,16 @@ public class TokenProvider {
         Claims claims = parseClaims(token);
         List<SimpleGrantedAuthority> authorities = getAuthorities(claims);
 
-        Member member = getMember(claims);
-        PrincipalDetails principal = new PrincipalDetails(member);
+        PrincipalDetails principal = new PrincipalDetails(findMember(claims));
         return new UsernamePasswordAuthenticationToken(principal, token, authorities);
     }
 
-    private Member getMember(Claims claims) {
+    private MemberPrincipalDto findMember(Claims claims) {
         Long memberId = claims.get(KEY_MEMBER_ID, Long.class);
         if (memberId == null) {
             throw new AuthException(AuthErrorCode.TOKEN_INVALID);
         }
-        return memberService.findById(memberId)
+        return new MemberAuthenticationEvents.FindMember(memberId).publish(eventPublisher)
                 .orElseThrow(() -> new AuthException(AuthErrorCode.TOKEN_INVALID));
     }
 

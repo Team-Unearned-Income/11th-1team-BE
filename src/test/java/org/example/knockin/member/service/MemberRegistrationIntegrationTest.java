@@ -8,12 +8,17 @@ import org.example.knockin.alarm.service.impl.NotificationSettingServiceImpl;
 import org.example.knockin.global.auth.dto.OAuth2UserInfo;
 import org.example.knockin.global.auth.service.Oauth2DeleteFactory;
 import org.example.knockin.global.config.QueryDslConfig;
+import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.member.event.MemberAuthenticationEventListener;
+import org.example.knockin.member.event.MemberAuthenticationEvents;
 import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.member.repository.StateRepository;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
 import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -28,20 +33,22 @@ import static org.mockito.Mockito.mock;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({QueryDslConfig.class, MemberServiceImpl.class, NotificationSettingEventListener.class,
-        NotificationSettingServiceImpl.class})
+@Import({QueryDslConfig.class, MemberServiceImpl.class, MemberAuthenticationEventListener.class,
+        NotificationSettingEventListener.class, NotificationSettingServiceImpl.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class MemberRegistrationIntegrationTest {
 
-    @Autowired MemberServiceImpl memberService;
+    @Autowired ApplicationEventPublisher eventPublisher;
     @Autowired MemberRepository memberRepository;
+    @Autowired StateRepository stateRepository;
     @Autowired AlarmSettingRepository alarmSettingRepository;
     @Autowired PlatformTransactionManager transactionManager;
     @MockitoBean Oauth2DeleteFactory oauth2DeleteFactory;
 
     @Test
     void commitsMemberAndEnabledDefaultAlarmSettingsTogether() {
-        Long memberId = memberService.getOrSave(oauthUser("registration-commit")).getId();
+        Long memberId = new MemberAuthenticationEvents.GetOrRegisterMember(oauthUser("registration-commit"))
+                .publish(eventPublisher).memberId();
 
         assertThat(memberRepository.findById(memberId)).isPresent();
         assertEnabledDefaultAlarmSettings(memberId);
@@ -50,7 +57,8 @@ class MemberRegistrationIntegrationTest {
     @Test
     void rollsBackMemberAndDefaultAlarmSettingsTogether() {
         Long memberId = new TransactionTemplate(transactionManager).execute(status -> {
-            Long id = memberService.getOrSave(oauthUser("registration-rollback")).getId();
+            Long id = new MemberAuthenticationEvents.GetOrRegisterMember(oauthUser("registration-rollback"))
+                    .publish(eventPublisher).memberId();
             assertEnabledDefaultAlarmSettings(id);
             status.setRollbackOnly();
             return id;
@@ -58,6 +66,34 @@ class MemberRegistrationIntegrationTest {
 
         assertThat(memberRepository.findById(memberId)).isEmpty();
         assertThat(alarmSettingRepository.findByMemberId(memberId)).isEmpty();
+    }
+
+    @Test
+    void authenticationEventsRetainThePrincipalAndLoginStatusForExistingMembers() {
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            OAuth2UserInfo user = oauthUser("registration-login");
+            var member = new MemberAuthenticationEvents.GetOrRegisterMember(user).publish(eventPublisher);
+            Long memberId = member.memberId();
+
+            assertThat(member.providerId()).isEqualTo("registration-login");
+            assertThat(member.providerType()).isEqualTo(LoginProviderType.KAKAO);
+            assertThat(member.role()).isEqualTo(MemberRole.USER);
+            assertThat(new MemberAuthenticationEvents.GetOrRegisterMember(user).publish(eventPublisher)).isEqualTo(member);
+            assertThat(new MemberAuthenticationEvents.FindMember(memberId).publish(eventPublisher)).contains(member);
+            assertThat(new MemberAuthenticationEvents.FindLoginResponse(memberId).publish(eventPublisher)
+                    .getDeleteInfo().isDelete()).isFalse();
+
+            stateRepository.findByMemberId(memberId).getFirst().rejectState("이용 정지 사유");
+            var suspended = new MemberAuthenticationEvents.FindLoginResponse(memberId).publish(eventPublisher).getDeleteInfo();
+            assertThat(suspended.isDelete()).isTrue();
+            assertThat(suspended.getReason()).isEqualTo("이용 정지 사유");
+
+            memberRepository.findById(memberId).orElseThrow().delete();
+            var withdrawn = new MemberAuthenticationEvents.FindLoginResponse(memberId).publish(eventPublisher).getDeleteInfo();
+            assertThat(withdrawn.isDelete()).isTrue();
+            assertThat(withdrawn.getReason()).isEqualTo("탈퇴한 회원입니다.");
+            status.setRollbackOnly();
+        });
     }
 
     private void assertEnabledDefaultAlarmSettings(Long memberId) {

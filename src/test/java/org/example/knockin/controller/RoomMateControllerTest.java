@@ -10,7 +10,6 @@ import java.util.List;
 import org.example.knockin.board.controller.RoomMateController;
 import org.example.knockin.board.dto.BoardListDto;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.board.service.RoommateBoardService;
 import org.example.knockin.mate.service.RoommateMatchingService;
 import org.junit.jupiter.api.DisplayName;
@@ -63,12 +62,10 @@ class RoomMateControllerTest {
         // Given
         Long requesterId = 42L;
         PrincipalDetails details = org.mockito.Mockito.mock(PrincipalDetails.class);
-        Member member = org.mockito.Mockito.mock(Member.class);
         BoardListDto.Request request = new BoardListDto.Request();
         Pageable pageable = PageRequest.of(1, 1);
         Slice<BoardListDto.Response> boards = new SliceImpl<>(List.of(new BoardListDto.Response()), pageable, true);
-        when(details.getMember()).thenReturn(member);
-        when(member.getId()).thenReturn(requesterId);
+        when(details.getMemberId()).thenReturn(requesterId);
         when(roommateBoardService.getBoardList(request, pageable, requesterId))
                 .thenReturn(boards);
 

@@ -76,10 +76,9 @@ public class MemberServiceImpl {
                 });
     }
 
-    public AuthResponse findMemberForLogin(Member member, String accessToken) {
-        AuthResponse authResponse = memberRepository.findMemberInfo(member).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
-        authResponse.setAccessToken(accessToken);
-        return authResponse;
+    public AuthResponse findMemberForLogin(Long memberId) {
+        return memberRepository.findMemberInfo(memberId)
+                .orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
     }
 
     @Transactional

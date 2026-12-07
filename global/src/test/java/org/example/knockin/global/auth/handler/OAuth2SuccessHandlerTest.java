@@ -1,35 +1,41 @@
-package org.example.knockin.auth.handler;
+package org.example.knockin.global.auth.handler;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import org.example.knockin.global.auth.handler.OAuth2SuccessHandler;
-import org.example.knockin.global.auth.repository.HttpCookieOAuth2AuthorizationRequestRepository;
-import org.example.knockin.global.auth.util.TokenProvider;
-import org.example.knockin.meta.dto.AuthResponse;
-import org.example.knockin.global.auth.dto.PrincipalDetails;
-import org.example.knockin.verification.entity.LoginProviderType;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.entity.MemberRole;
-import org.example.knockin.global.exception.AuthErrorCode;
+import jakarta.servlet.http.Cookie;
+import java.util.Map;
 import org.example.knockin.global.KnockInProps;
-import org.example.knockin.member.service.impl.MemberServiceImpl;
+import org.example.knockin.global.auth.dto.MemberPrincipalDto;
+import org.example.knockin.global.auth.dto.PrincipalDetails;
+import org.example.knockin.global.auth.repository.HttpCookieOAuth2AuthorizationRequestRepository;
+import org.example.knockin.global.auth.util.TokenConstants;
+import org.example.knockin.global.auth.util.TokenProvider;
+import org.example.knockin.global.exception.AuthErrorCode;
+import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.member.event.MemberAuthenticationEvents;
+import org.example.knockin.meta.dto.AuthResponse;
+import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("OAuth2 로그인 성공 핸들러")
 class OAuth2SuccessHandlerTest {
 
+    private static final Long MEMBER_ID = 1L;
     private static final String ACCESS_TOKEN = "knockin-access-token";
 
     @Mock
@@ -39,33 +45,25 @@ class OAuth2SuccessHandlerTest {
     private KnockInProps knockInProps;
 
     @Mock
-    private MemberServiceImpl memberService;
+    private ApplicationEventPublisher eventPublisher;
 
     @Mock
     private HttpCookieOAuth2AuthorizationRequestRepository authorizationRequestRepository;
 
-    @Mock
-    private Authentication authentication;
-
+    private OAuth2AuthenticationToken authentication;
     private OAuth2SuccessHandler successHandler;
-    private Member member;
 
     @BeforeEach
     void setUp() {
         successHandler = new OAuth2SuccessHandler(
                 tokenProvider,
                 knockInProps,
-                memberService,
+                eventPublisher,
                 authorizationRequestRepository
         );
-        member = Member.builder()
-                .id(1L)
-                .providerType(LoginProviderType.KAKAO)
-                .providerId("kakao-member")
-                .role(MemberRole.USER)
-                .isDelete(false)
-                .build();
-        when(authentication.getPrincipal()).thenReturn(new PrincipalDetails(member));
+        MemberPrincipalDto member = new MemberPrincipalDto(MEMBER_ID, "kakao-member", LoginProviderType.KAKAO, MemberRole.USER);
+        PrincipalDetails principal = new PrincipalDetails(member, Map.of("id", "provider-subject"), "id");
+        authentication = new OAuth2AuthenticationToken(principal, principal.getAuthorities(), "kakao");
         when(tokenProvider.generateAccessToken(authentication)).thenReturn(ACCESS_TOKEN);
     }
 
@@ -74,8 +72,7 @@ class OAuth2SuccessHandlerTest {
     void sdkLoginReturnsAccessTokenForActiveMember() throws Exception {
         MockHttpServletRequest request = sdkLoginRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
-        AuthResponse authResponse = authResponse(false, null, ACCESS_TOKEN);
-        when(memberService.findMemberForLogin(member, ACCESS_TOKEN)).thenReturn(authResponse);
+        completeLoginResponse(authResponse(false, null));
 
         successHandler.onAuthenticationSuccess(request, response, authentication);
 
@@ -85,7 +82,6 @@ class OAuth2SuccessHandlerTest {
                 .contains("\"status\":200")
                 .contains("\"accessToken\":\"" + ACCESS_TOKEN + "\"")
                 .contains("\"reason\":null");
-        verify(memberService).findMemberForLogin(member, ACCESS_TOKEN);
     }
 
     @Test
@@ -94,8 +90,8 @@ class OAuth2SuccessHandlerTest {
         MockHttpServletRequest request = sdkLoginRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
         String reason = "신고 누적으로 이용이 정지되었습니다.";
-        AuthResponse authResponse = authResponse(true, reason, ACCESS_TOKEN);
-        when(memberService.findMemberForLogin(member, ACCESS_TOKEN)).thenReturn(authResponse);
+        AuthResponse authResponse = authResponse(true, reason);
+        completeLoginResponse(authResponse);
 
         successHandler.onAuthenticationSuccess(request, response, authentication);
 
@@ -109,7 +105,47 @@ class OAuth2SuccessHandlerTest {
                 .contains("\"reason\":\"" + reason + "\"");
         assertThat(authResponse.getAccessToken()).isNull();
         assertThat(response.getHeaders(HttpHeaders.SET_COOKIE)).isEmpty();
-        verify(memberService).findMemberForLogin(member, ACCESS_TOKEN);
+    }
+
+    @Test
+    void webLoginRedirectsWithTheAccessTokenCookie() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        when(knockInProps.getClientSuccessUrl()).thenReturn("https://client.example/login");
+        completeLoginResponse(authResponse(false, null));
+
+        successHandler.onAuthenticationSuccess(request, response, authentication);
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("https://client.example/login");
+        assertThat(response.getHeader(HttpHeaders.SET_COOKIE))
+                .startsWith(TokenConstants.ACCESS_TOKEN_COOKIE_NAME + "=" + ACCESS_TOKEN)
+                .contains("Path=/", "Max-Age=604800", "Secure", "HttpOnly", "SameSite=None");
+        verify(authorizationRequestRepository).clearCookies(request, response);
+    }
+
+    @Test
+    void appLoginRedirectRetainsTheProviderNameAndDeletionFields() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie(HttpCookieOAuth2AuthorizationRequestRepository.REDIRECT_URI_PARAM_COOKIE_NAME,
+                "knockinrn://login"));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        completeLoginResponse(authResponse(true, "account closed"));
+
+        successHandler.onAuthenticationSuccess(request, response, authentication);
+
+        assertThat(response.getRedirectedUrl()).startsWith("knockinrn://login?")
+                .contains("accessToken=" + ACCESS_TOKEN, "basicInfo=true", "preferenceInfo=true",
+                        "name=kakao-member", "isDelete=true", "reason=account%20closed");
+        verify(authorizationRequestRepository).clearCookies(request, response);
+    }
+
+    private void completeLoginResponse(AuthResponse response) {
+        doAnswer(invocation -> {
+            MemberAuthenticationEvents.FindLoginResponse event = invocation.getArgument(0);
+            assertThat(event.getMemberId()).isEqualTo(MEMBER_ID);
+            event.complete(response);
+            return null;
+        }).when(eventPublisher).publishEvent(any(MemberAuthenticationEvents.FindLoginResponse.class));
     }
 
     private MockHttpServletRequest sdkLoginRequest() {
@@ -118,13 +154,12 @@ class OAuth2SuccessHandlerTest {
         return request;
     }
 
-    private AuthResponse authResponse(boolean delete, String reason, String accessToken) {
+    private AuthResponse authResponse(boolean delete, String reason) {
         AuthResponse.DeleteInfo deleteInfo = new AuthResponse.DeleteInfo();
         deleteInfo.setDelete(delete);
         deleteInfo.setReason(reason);
 
         return AuthResponse.builder()
-                .accessToken(accessToken)
                 .basicInfo(true)
                 .preferenceInfo(true)
                 .deleteInfo(deleteInfo)

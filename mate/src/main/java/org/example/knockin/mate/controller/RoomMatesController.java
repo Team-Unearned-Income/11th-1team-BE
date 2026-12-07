@@ -25,7 +25,7 @@ public class RoomMatesController {
     @GetMapping("/me")
     @Operation(summary = "내 룸메이트 조회")
     public CommonResponse<MyRoommateCardDto.Response> findMyRoomMate(@AuthenticationPrincipal PrincipalDetails details) {
-        MyRoommateCardDto.Response response = myRoomMateService.findMyRoommate(details.getMember().getId());
+        MyRoommateCardDto.Response response = myRoomMateService.findMyRoommate(details.getMemberId());
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -35,7 +35,7 @@ public class RoomMatesController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PathVariable Long id
     ) {
-        MyRoommateDto.Response response = myRoomMateService.deleteMyRoommate(id, details.getMember().getId());
+        MyRoommateDto.Response response = myRoomMateService.deleteMyRoommate(id, details.getMemberId());
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -45,7 +45,7 @@ public class RoomMatesController {
             @AuthenticationPrincipal PrincipalDetails details,
             @Valid @RequestBody HouseRuleDto.Request request
     ) {
-        Response response = myRoomMateService.saveHouseRule(request, details.getMember().getId());
+        Response response = myRoomMateService.saveHouseRule(request, details.getMemberId());
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -54,7 +54,7 @@ public class RoomMatesController {
     public CommonResponse<List<HouseRuleListDto.Response>> findHouseRuleList(
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        List<HouseRuleListDto.Response> responses = myRoomMateService.findHouseRuleList(details.getMember().getId());
+        List<HouseRuleListDto.Response> responses = myRoomMateService.findHouseRuleList(details.getMemberId());
         return CommonResponse.status(HttpStatus.OK).body(responses);
     }
 
@@ -64,7 +64,7 @@ public class RoomMatesController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PathVariable Long id
     ) {
-        HouseRuleDetailDto.Response response = myRoomMateService.findHouseRuleDetail(details.getMember().getId(), id);
+        HouseRuleDetailDto.Response response = myRoomMateService.findHouseRuleDetail(details.getMemberId(), id);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -75,7 +75,7 @@ public class RoomMatesController {
             @PathVariable Long id,
             @Valid @RequestBody HouseRuleDto.Request request
     ) {
-        Response response = myRoomMateService.modifyHouseRule(details.getMember().getId(), id, request);
+        Response response = myRoomMateService.modifyHouseRule(details.getMemberId(), id, request);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -85,7 +85,7 @@ public class RoomMatesController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PathVariable Long id
     ) {
-        Response response = myRoomMateService.deleteHouseRule(details.getMember().getId(), id);
+        Response response = myRoomMateService.deleteHouseRule(details.getMemberId(), id);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -96,7 +96,7 @@ public class RoomMatesController {
             @RequestParam(required = false) Integer year,
             @RequestParam(required = false) Integer month
     ) {
-        MyRoommateMonthlyCalendarListDto.Response response = myRoomMateService.findMyMonthlyCalendarList(details.getMember().getId(), year, month);
+        MyRoommateMonthlyCalendarListDto.Response response = myRoomMateService.findMyMonthlyCalendarList(details.getMemberId(), year, month);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -108,7 +108,7 @@ public class RoomMatesController {
             @RequestParam Integer month,
             @RequestParam Integer day
     ) {
-        MyRoommateDailyCalendarListDto.Response response = myRoomMateService.findDailyCalendarList(details.getMember().getId(), year, month, day);
+        MyRoommateDailyCalendarListDto.Response response = myRoomMateService.findDailyCalendarList(details.getMemberId(), year, month, day);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -129,7 +129,7 @@ public class RoomMatesController {
     public CommonResponse<CalendarEditDto.Response> findCalendarEditForm(
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        CalendarEditDto.Response response = myRoomMateService.getRoommateCalendarEditForm(details.getMember().getId());
+        CalendarEditDto.Response response = myRoomMateService.getRoommateCalendarEditForm(details.getMemberId());
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -139,7 +139,7 @@ public class RoomMatesController {
             @AuthenticationPrincipal PrincipalDetails principalDetails,
             @Valid @RequestBody CalendarDto.Request request
     ) {
-        CalendarDto.Response response = myRoomMateService.saveBasicCalendar(principalDetails.getMember().getId(), request);
+        CalendarDto.Response response = myRoomMateService.saveBasicCalendar(principalDetails.getMemberId(), request);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -149,7 +149,7 @@ public class RoomMatesController {
             @AuthenticationPrincipal PrincipalDetails principalDetails,
             @Valid @RequestBody RepeatCalendarDto.Request request
     ) {
-        RepeatCalendarDto.Response response = myRoomMateService.saveRepeatCalendar(principalDetails.getMember().getId(), request);
+        RepeatCalendarDto.Response response = myRoomMateService.saveRepeatCalendar(principalDetails.getMemberId(), request);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -160,7 +160,7 @@ public class RoomMatesController {
             @Valid @RequestBody CalendarDto.Request request,
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        CalendarDto.Response response = myRoomMateService.modifyCalendar(details.getMember().getId(), id, request);
+        CalendarDto.Response response = myRoomMateService.modifyCalendar(details.getMemberId(), id, request);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -171,7 +171,7 @@ public class RoomMatesController {
             @Valid @RequestBody RepeatCalendarModifyDto.Request request,
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        RepeatCalendarModifyDto.Response response = myRoomMateService.modifyRepeatCalendar(details.getMember().getId(), id, request);
+        RepeatCalendarModifyDto.Response response = myRoomMateService.modifyRepeatCalendar(details.getMemberId(), id, request);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -181,7 +181,7 @@ public class RoomMatesController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PathVariable Long id
     ) {
-        CalendarDto.Response response = myRoomMateService.deleteCalendar(details.getMember().getId(), id);
+        CalendarDto.Response response = myRoomMateService.deleteCalendar(details.getMemberId(), id);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 }

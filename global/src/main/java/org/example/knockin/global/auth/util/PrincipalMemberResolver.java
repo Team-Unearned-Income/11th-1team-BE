@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 public class PrincipalMemberResolver {
 
     public Long resolveMemberId(Principal principal) {
-        return resolvePrincipalDetails(principal).getMember().getId();
+        return resolvePrincipalDetails(principal).getMemberId();
     }
 
     public PrincipalDetails resolvePrincipalDetails(Principal principal) {

@@ -1,8 +1,9 @@
 package org.example.knockin.controller;
 
+import org.example.knockin.global.auth.dto.MemberPrincipalDto;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.verification.entity.LoginProviderType;
 import org.example.knockin.meta.controller.UtilsController;
 import org.example.knockin.meta.dto.PresignedUrlDto;
 import org.example.knockin.meta.service.impl.AppVersionServiceImpl;
@@ -39,11 +40,8 @@ class UtilsControllerTest {
         MockMvc mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();
-        PrincipalDetails principal = new PrincipalDetails(Member.builder()
-                .id(memberId)
-                .providerId("provider-id")
-                .role(MemberRole.USER)
-                .build());
+        PrincipalDetails principal = new PrincipalDetails(
+                new MemberPrincipalDto(memberId, "provider-id", LoginProviderType.KAKAO, MemberRole.USER));
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
 

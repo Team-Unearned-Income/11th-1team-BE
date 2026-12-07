@@ -11,7 +11,7 @@ import java.util.Date;
 import java.util.Map;
 import java.util.Optional;
 import org.example.knockin.verification.entity.LoginProviderType;
-import org.example.knockin.member.entity.Member;
+import org.example.knockin.global.auth.dto.MemberPrincipalDto;
 import org.example.knockin.member.entity.MemberRole;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
 import org.example.knockin.global.auth.util.PrincipalMemberResolver;
@@ -121,12 +121,7 @@ class StompAuthenticationChannelInterceptorTest {
     }
 
     private Authentication authentication(Long memberId) {
-        Member member = Member.builder()
-                .id(memberId)
-                .providerType(LoginProviderType.KAKAO)
-                .providerId("provider-id")
-                .role(MemberRole.USER)
-                .build();
+        MemberPrincipalDto member = new MemberPrincipalDto(memberId, "provider-id", LoginProviderType.KAKAO, MemberRole.USER);
         PrincipalDetails details = new PrincipalDetails(member);
         return new UsernamePasswordAuthenticationToken(details, null, details.getAuthorities());
     }

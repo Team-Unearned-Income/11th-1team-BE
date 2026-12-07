@@ -52,127 +52,128 @@ public class UserController {
     @DeleteMapping
     @Operation(summary = "회원 탈퇴")
     public CommonResponse<DeleteUserDto.Response> deleteUser(@AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(memberService.deleteMember(principalDetails.getMember().getProviderId(), principalDetails.getMember().getProviderType()));
+        return CommonResponse.status(HttpStatus.OK)
+                .body(memberService.deleteMember(principalDetails.getProviderId(), principalDetails.getProviderType()));
     }
 
     @PostMapping("/profile/basic")
     @Operation(summary = "기본정보 저장")
     public CommonResponse<SaveProfileBasicDto.Response> saveBasicInfo(@Valid @RequestBody SaveProfileBasicDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.saveBasicInfoLogic(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.saveBasicInfoLogic(request, principalDetails.getMemberId()));
     }
 
     @PostMapping("/profile/lifestyle")
     @Operation(summary = "라이프스타일 저장")
     public CommonResponse<SaveProfileLifeStyleDto.Response> saveLifeStyle(@Valid @RequestBody SaveProfileLifeStyleDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.saveLifeStyleLogic(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.saveLifeStyleLogic(request, principalDetails.getMemberId()));
     }
 
     @PostMapping("/profile/roominfo")
     @Operation(summary = "방 정보 저장")
     public CommonResponse<SaveProfileRoomInfoDto.Response> saveRoomInfo(@Valid @RequestBody SaveProfileRoomInfoDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.saveRoomInfoLogic(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.saveRoomInfoLogic(request, principalDetails.getMemberId()));
     }
 
     @PostMapping("/profile/all")
     @Operation(summary = "전체 정보 저장")
     public CommonResponse<SaveProfileAllDto.Response> saveAll(@Valid @RequestBody SaveProfileAllDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.saveAll(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.saveAll(request, principalDetails.getMemberId()));
     }
 
     @PutMapping(value = "/profile/basic", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "기본정보 수정")
     public CommonResponse<ModifyProfileBasicDto.Response> modifyBasicInfo(@Valid @RequestPart(value = "request") ModifyProfileBasicDto.Request request, @RequestPart(value = "file", required = false) MultipartFile file, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.modifyBasicInfoLogic(request, principalDetails.getMember().getId(), file));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.modifyBasicInfoLogic(request, principalDetails.getMemberId(), file));
     }
 
     @PutMapping("/profile/lifestyle")
     @Operation(summary = "라이프스타일 수정")
     public CommonResponse<ModifyProfileLifeStyleDto.Response> modifyLifeStyle(@Valid @RequestBody ModifyProfileLifeStyleDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.modifyLifeStyleLogic(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.modifyLifeStyleLogic(request, principalDetails.getMemberId()));
     }
 
     @PutMapping("/profile/roominfo")
     @Operation(summary = "방 정보 수정")
     public CommonResponse<ModifyProfileRoomInfoDto.Response> modifyRoomInfo(@Valid @RequestBody ModifyProfileRoomInfoDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.modifyRoomInfoLogic(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.modifyRoomInfoLogic(request, principalDetails.getMemberId()));
     }
 
     @PutMapping("/profile/all")
     @Operation(summary = "전체 정보 수정")
     public CommonResponse<ModifyProfileAllDto.Response> modifyAll(@Valid @RequestBody ModifyProfileAllDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.modifyAll(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.modifyAll(request, principalDetails.getMemberId()));
     }
 
     @PostMapping("/preferences/lifestyle")
     @Operation(summary = "선호 라이프스타일 저장")
     public CommonResponse<SavePreferencesLifeStyleDto.Response> savePreLifeStyle(@RequestBody SavePreferencesLifeStyleDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.savePreferenceLifeStyleLogic(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.savePreferenceLifeStyleLogic(request, principalDetails.getMemberId()));
     }
 
     @PostMapping("/preferences/conditions")
     @Operation(summary = "선호 조건 저장")
     public CommonResponse<SavePreferencesConditionsDto.Response> savePreConditions(@RequestBody SavePreferencesConditionsDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.savePreferenceConditionLogic(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.savePreferenceConditionLogic(request, principalDetails.getMemberId()));
     }
 
     @PostMapping("/preferences/all")
     @Operation(summary = "선호 전체 저장")
     public CommonResponse<SavePreferencesAllDto.Response> savePreAll(@RequestBody SavePreferencesAllDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.savePreferenceAll(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.savePreferenceAll(request, principalDetails.getMemberId()));
     }
 
     @PutMapping("/preferences/lifestyle")
     @Operation(summary = "선호 라이프스타일 수정")
     public CommonResponse<ModifyPreferencesLifeStyleDto.Response> modifyPreLifeStyle(@RequestBody ModifyPreferencesLifeStyleDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.modifyPreLifeStyleLogic(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.modifyPreLifeStyleLogic(request, principalDetails.getMemberId()));
     }
 
     @PutMapping("/preferences/conditions")
     @Operation(summary = "선호 조건 수정")
     public CommonResponse<ModifyPreferencesConditionsDto.Response> modifyPreConditions(@RequestBody ModifyPreferencesConditionsDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.modifyPreConditionLogic(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.modifyPreConditionLogic(request, principalDetails.getMemberId()));
     }
 
     @PutMapping("/preferences/all")
     @Operation(summary = "선호 전체 수정")
     public CommonResponse<ModifyPreferencesAllDto.Response> modifyPreAll(@RequestBody ModifyPreferencesAllDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.modifyPreAll(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.modifyPreAll(request, principalDetails.getMemberId()));
     }
 
     @GetMapping("/preferences/all")
     @Operation(summary = "선호 전체 조회")
     public CommonResponse<MyPreferencesAllDto.Response> findPreAll(@AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.findPreAll(principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.findPreAll(principalDetails.getMemberId()));
     }
 
     @GetMapping("/profile")
     @Operation(summary = "내 프로필 정보 조회")
     public CommonResponse<MyProfileAllDto.Response.UserInfo> findProfileInfo(@AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.findProfileInfo(principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.findProfileInfo(principalDetails.getMemberId()));
     }
 
     @GetMapping("/profile/all")
     @Operation(summary = "내 프로필 전체 조회")
     public CommonResponse<MyProfileAllDto.Response> findProfileAll(@AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.findProfileAll(principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.findProfileAll(principalDetails.getMemberId()));
     }
 
     @PatchMapping("/visibility")
     @Operation(summary = "프로필 공개 여부 변경")
     public CommonResponse<ProfileVisibilityDto.Response> changeProfileStatus(@RequestBody ProfileVisibilityDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.changeProfileStatus(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.changeProfileStatus(request, principalDetails.getMemberId()));
     }
 
     @GetMapping("/boards")
     @Operation(summary = "내가 쓴 게시글 조회")
     public CommonResponse<MyBoardListDto.Response> findMyBoardList(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.findMyBoardList(pageable, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.findMyBoardList(pageable, principalDetails.getMemberId()));
     }
 
     @GetMapping("/verifications")
     @Operation(summary = "내 인증 현황 조회")
     public CommonResponse<MyVerificationListDto.Response> findVerificationList(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.findVerificationList(pageable, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(onBoardingService.findVerificationList(pageable, principalDetails.getMemberId()));
     }
 
     @PostMapping("/devices")
@@ -181,20 +182,20 @@ public class UserController {
             @AuthenticationPrincipal PrincipalDetails details,
             @Valid @RequestBody FcmDto.Request request
     ) {
-        Response response = memberService.upsertFcmProps(details.getMember().getId(), request);
+        Response response = memberService.upsertFcmProps(details.getMemberId(), request);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
     @PostMapping("/logout")
     @Operation(summary = "로그아웃")
     public CommonResponse<LogOutDto.Response> logout(@AuthenticationPrincipal PrincipalDetails details) {
-        LogOutDto.Response response = memberService.logout(details.getMember().getId());
+        LogOutDto.Response response = memberService.logout(details.getMemberId());
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
     @GetMapping("/account")
     @Operation(summary = "내 계정 권한 및 로그인 제공자 조회")
     public CommonResponse<MyAccountDto.Response> findMyAccount(@AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(memberService.findMyAccountRole(principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(memberService.findMyAccountRole(principalDetails.getMemberId()));
     }
 }

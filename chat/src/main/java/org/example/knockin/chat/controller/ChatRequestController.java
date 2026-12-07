@@ -28,7 +28,7 @@ public class ChatRequestController {
     public CommonResponse<List<ChatRequestListDto.Response>> findChatRequestList(
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         List<ChatRequestListDto.Response> pendingChatRequestList = chatRequestService.getPendingChatRequestList(memberId);
         return CommonResponse.status(HttpStatus.OK).body(pendingChatRequestList);
     }
@@ -39,7 +39,7 @@ public class ChatRequestController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PathVariable Long requestId
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         ChatRequestDetailDto.Response response = chatRequestService.getChatRequestDetail(memberId, requestId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -50,7 +50,7 @@ public class ChatRequestController {
             @AuthenticationPrincipal PrincipalDetails details,
             @Valid @RequestBody ChatRequestDto.Request request
     ) {
-        Long requesterId = details.getMember().getId();
+        Long requesterId = details.getMemberId();
         Response response = chatRequestService.saveChatRequest(requesterId, request);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -62,7 +62,7 @@ public class ChatRequestController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PathVariable Long requestId
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         Response response = chatRequestService.acceptRequired(memberId, requestId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -73,7 +73,7 @@ public class ChatRequestController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PathVariable Long requestId
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         Response response = chatRequestService.rejectRequired(memberId, requestId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -84,7 +84,7 @@ public class ChatRequestController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PathVariable Long requestId
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         Response response = chatRequestService.cancelRequired(memberId, requestId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }

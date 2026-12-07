@@ -23,12 +23,12 @@ public class AlarmSettingController {
     @GetMapping("/users/me/notification-settings")
     @Operation(summary = "알림 설정 조회")
     public CommonResponse<Response> findAlarmSettingList(@AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(notificationSettingService.findAlaramSettingList(principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(notificationSettingService.findAlaramSettingList(principalDetails.getMemberId()));
     }
 
     @PatchMapping("/users/me/notification-settings")
     @Operation(summary = "알림 설정 수정")
     public CommonResponse<AlarmSettingDto.Response> modifyAlarmSetting(@RequestBody AlarmSettingDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(notificationSettingService.modifyAlarmSetting(request, principalDetails.getMember().getId()));
+        return CommonResponse.status(HttpStatus.OK).body(notificationSettingService.modifyAlarmSetting(request, principalDetails.getMemberId()));
     }
 }

@@ -67,7 +67,7 @@ public class RoomMateController {
             @ParameterObject @Validated @ModelAttribute BoardListDto.Request request,
             @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
 
-        Long memberId = details == null || details.getMember() == null ? null : details.getMember().getId();
+        Long memberId = details == null ? null : details.getMemberId();
         Slice<BoardListDto.Response> responses = roommateBoardService.getBoardList(request, pageable, memberId);
         return CommonResponse.status(HttpStatus.OK).body(responses);
     }
@@ -78,7 +78,7 @@ public class RoomMateController {
             @PathVariable Long boardId,
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         return CommonResponse.status(HttpStatus.OK).body(roommateBoardService.getBoardDetail(boardId, memberId));
     }
 
@@ -88,7 +88,7 @@ public class RoomMateController {
             @PathVariable Long boardId,
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         Response response = roommateBoardService.likeBoard(boardId, memberId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -97,7 +97,7 @@ public class RoomMateController {
     @Operation(summary = "게시글 편집 form")
     public CommonResponse<BoardEditDto.Response> findEditForm(
             @AuthenticationPrincipal PrincipalDetails principalDetails, @PathVariable Long boardId) {
-        Long memberId = principalDetails.getMember().getId();
+        Long memberId = principalDetails.getMemberId();
         BoardEditDto.Response response = roommateBoardService.getEditForm(memberId, boardId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -108,7 +108,7 @@ public class RoomMateController {
             @Valid @RequestPart("request") BoardDto.Request request,
             @RequestPart(value = "files", required = false) List<MultipartFile> files,
             @AuthenticationPrincipal PrincipalDetails details) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         Response response = roommateBoardService.save(request, memberId, files);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -118,7 +118,7 @@ public class RoomMateController {
     public CommonResponse<BoardPreSignedDto.Response> saveBoardPreSigned(
             @Valid @RequestBody BoardPreSignedDto.Request request,
             @AuthenticationPrincipal PrincipalDetails details) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         return CommonResponse.status(HttpStatus.OK).body(roommateBoardService.saveBoardPreSigned(request, memberId));
     }
 
@@ -130,7 +130,7 @@ public class RoomMateController {
             @RequestPart(value = "files", required = false) List<MultipartFile> files,
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         BoardModifyDto.Response response = roommateBoardService.modify(memberId, boardId, request, files);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -141,7 +141,7 @@ public class RoomMateController {
             @PathVariable Long boardId,
             @Valid @RequestBody BoardPreSignedModifyDto.Request request,
             @AuthenticationPrincipal PrincipalDetails details) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         return CommonResponse.status(HttpStatus.OK).body(roommateBoardService.modifyBoardPreSigned(memberId, boardId, request));
     }
 
@@ -152,7 +152,7 @@ public class RoomMateController {
             @Valid @RequestBody ReportDto.Request request,
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         ReportDto.Response response = roommateBoardService.reportBoard(request, boardId, memberId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -163,7 +163,7 @@ public class RoomMateController {
             @PathVariable Long boardId,
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         Response response = roommateBoardService.deleteBoard(boardId, memberId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -177,7 +177,7 @@ public class RoomMateController {
             @AuthenticationPrincipal PrincipalDetails details,
             @ParameterObject @Validated @ModelAttribute MatchListDto.Request request
     ) {
-        Long memberId = details == null ? null : details.getMember().getId();
+        Long memberId = details == null ? null : details.getMemberId();
         Slice<MatchListDto.Response> responses = new RoommateMatchingListQueryEvent(memberId, request).publish(eventPublisher);
         return CommonResponse.status(HttpStatus.OK).body(responses);
     }
@@ -188,7 +188,7 @@ public class RoomMateController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PathVariable Long memberId
     ) {
-        Long requesterId = details == null ? null : details.getMember().getId();
+        Long requesterId = details == null ? null : details.getMemberId();
         MatchDetailDto.Response response = new RoommateMatchingDetailQueryEvent(memberId, requesterId).publish(eventPublisher);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -205,7 +205,7 @@ public class RoomMateController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PathVariable Long memberId
     ) {
-        Long senderId = details.getMember().getId();
+        Long senderId = details.getMemberId();
         MatchDto.Response response = new RoommateMatchingLikeEvent(senderId, memberId).publish(eventPublisher);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -217,7 +217,7 @@ public class RoomMateController {
             @Valid @RequestBody MemberReportDto.Request request,
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        Long reporterId = details.getMember().getId();
+        Long reporterId = details.getMemberId();
         MemberReportDto.Response response = new RoommateMatchingReportEvent(reporterId, memberId, request).publish(eventPublisher);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
