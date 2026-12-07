@@ -129,7 +129,7 @@ class ChatRequestServiceImplTest {
                 new BoardChatQueryEventListener(roommateBoardRepository, null),
                 new ChatAlarmEventListener(memberRepository, basicInformationService, chattingRequiredAlarmService, null),
                 new RoommateScoreQueryEventListener(roommateScoreService),
-                new LifeChatQueryEventListener(memberLifePatternService, null, null, null, null));
+                new LifeChatQueryEventListener(memberLifePatternService, null, null, null, null, null, null));
         chatRequestService = new ChatRequestServiceImpl(
                 new ChattingRequiredServiceImpl(chattingRequiredRepository), events);
 

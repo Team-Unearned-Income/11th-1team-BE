@@ -30,6 +30,6 @@ public class ChatRepositoryEventConfiguration {
     LifeChatQueryEventListener lifeChatEvents(MemberLifePatternLogRepository lifestyle,
             PreferenceConditionLogRepository preference, PreferenceConditionWeightLogRepository weight,
             JPAQueryFactory queryFactory) {
-        return new LifeChatQueryEventListener(null, lifestyle, preference, weight, queryFactory);
+        return new LifeChatQueryEventListener(null, lifestyle, preference, weight, queryFactory, null, null);
     }
 }

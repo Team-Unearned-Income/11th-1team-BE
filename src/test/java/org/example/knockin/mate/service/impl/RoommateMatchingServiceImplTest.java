@@ -153,9 +153,9 @@ class RoommateMatchingServiceImplTest {
         eventContext.registerBean(MemberInterestEventListener.class,
                 () -> new MemberInterestEventListener(memberRepository, new MemberInterestServiceImpl(memberInterestRepository)));
         eventContext.registerBean(LifeChatQueryEventListener.class,
-                () -> new LifeChatQueryEventListener(memberLifePatternService, null, null, null, null));
+                () -> new LifeChatQueryEventListener(memberLifePatternService, null, null, null, null, null, null));
         eventContext.registerBean(MatchingPreferencesQueryEventListener.class,
-                () -> new MatchingPreferencesQueryEventListener(preferenceConditionService));
+                () -> new MatchingPreferencesQueryEventListener(preferenceConditionService, null, null, null, null));
         eventContext.registerBean(RoommateScoreQueryEventListener.class,
                 () -> new RoommateScoreQueryEventListener(roommateScoreService));
         eventContext.refresh();
