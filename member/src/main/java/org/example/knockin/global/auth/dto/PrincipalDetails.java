@@ -15,13 +15,18 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 @Getter
 @AllArgsConstructor
-public class PrincipalDetails implements OAuth2User, UserDetails {
+public class PrincipalDetails implements OAuth2User, UserDetails, AuthenticatedMember {
     @OnDelete(action = OnDeleteAction.CASCADE) private Member member;
     private Map<String, Object> attributes;
     private String attributeKey;
 
     public PrincipalDetails(Member member) {
         this(member, Collections.emptyMap(), null);
+    }
+
+    @Override
+    public Long getMemberId() {
+        return member.getId();
     }
 
     @Override

@@ -5,10 +5,16 @@ import org.example.knockin.agreement.dto.BoTermsDto;
 import org.example.knockin.agreement.dto.BoTermsListDto;
 import org.example.knockin.agreement.dto.BoTypeTermsDto;
 import org.example.knockin.agreement.dto.BoTypeTermsListDto;
+import org.example.knockin.agreement.event.AgreementBackOfficeEventListener;
+import org.example.knockin.agreement.service.AgreementService;
 import org.example.knockin.agreement.service.impl.AgreementServiceImpl;
+import org.example.knockin.alarm.event.NoticeBackOfficeEventListener;
+import org.example.knockin.backoffice.BackOfficeMemberQueryEventListener;
+import org.example.knockin.backoffice.BackOfficeMemberQueryRepository;
 import org.example.knockin.board.dto.BoBoardDeleteDto;
 import org.example.knockin.board.dto.BoBoardDetailDto;
 import org.example.knockin.board.dto.BoBoardListDto;
+import org.example.knockin.board.event.BoardBackOfficeEventListener;
 import org.example.knockin.member.dto.BoMemberAuthDto;
 import org.example.knockin.member.dto.BoMemberCancelDto;
 import org.example.knockin.member.dto.BoMemberDetailDto;
@@ -23,6 +29,7 @@ import org.example.knockin.verification.dto.BoVerificationCancelListDto;
 import org.example.knockin.verification.dto.BoVerificationDto;
 import org.example.knockin.verification.dto.BoVerificationWaitingDetailDto;
 import org.example.knockin.verification.dto.BoVerificationWaitingListDto;
+import org.example.knockin.verification.event.VerificationBackOfficeEventListener;
 import org.example.knockin.verification.service.impl.AuthenticationServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
 import org.example.knockin.declaration.dto.BoReportDoneListDto;
@@ -30,6 +37,7 @@ import org.example.knockin.declaration.dto.BoReportHiddenDto;
 import org.example.knockin.declaration.dto.BoReportNoActionDto;
 import org.example.knockin.declaration.dto.BoReportSuspendedDto;
 import org.example.knockin.declaration.dto.BoReportWaitListDto;
+import org.example.knockin.declaration.event.DeclarationBackOfficeEventListener;
 import org.example.knockin.declaration.service.DeclarationService;
 import org.example.knockin.alarm.entity.Notification;
 import org.example.knockin.inquiry.dto.BoInquiryDetailDto;
@@ -37,34 +45,41 @@ import org.example.knockin.inquiry.dto.BoInquiryListDto;
 import org.example.knockin.inquiry.dto.BoInquiryReplyDto;
 import org.example.knockin.inquiry.entity.Inquiry;
 import org.example.knockin.inquiry.entity.InquiryComment;
+import org.example.knockin.inquiry.event.InquiryBackOfficeEventListener;
 import org.example.knockin.life.service.impl.LifeStyleServiceImpl;
 import org.example.knockin.life.dto.BoLifeStylePatternDetailDto;
 import org.example.knockin.life.dto.BoLifeStylePatternDto;
 import org.example.knockin.life.dto.BoLifeStylePatternListDto;
 import org.example.knockin.life.entity.LifePatternType;
+import org.example.knockin.life.event.LifeBackOfficeEventListener;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
 import org.example.knockin.member.entity.MemberState;
 import org.example.knockin.member.entity.State;
+import org.example.knockin.member.event.MemberBackOfficeEventListener;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
 import org.example.knockin.room.dto.BoRoomTypeDetailDto;
 import org.example.knockin.room.dto.BoRoomTypeDto;
 import org.example.knockin.room.dto.BoRoomTypeListDto;
 import org.example.knockin.room.entity.RoomType;
+import org.example.knockin.room.event.RoomBackOfficeEventListener;
 import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.DeclarationErrorCode;
 import org.example.knockin.global.util.ReportType;
 import org.example.knockin.inquiry.service.impl.InquiryServiceImpl;
 import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
-import org.example.knockin.util.repository.impl.BackOfficeMemberQueryRepository;
+import org.example.knockin.meta.event.ChatFileEventListener;
+import org.example.knockin.meta.event.FileUploadEventListener;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
@@ -133,8 +148,39 @@ class BackOfficeServiceImplTest {
     @Mock
     private FileRepository fileRepository;
 
-    @InjectMocks
+    private AnnotationConfigApplicationContext eventContext;
     private BackOfficeServiceImpl backOfficeService;
+
+    @BeforeEach
+    void registerBackOfficeListeners() {
+        eventContext = new AnnotationConfigApplicationContext();
+        eventContext.registerBean(AgreementService.class, () -> agreementService);
+        eventContext.registerBean(RoomTypeServiceImpl.class, () -> roomTypeService);
+        eventContext.registerBean(RoomExtraOptionServiceImpl.class, () -> roomExtraOptionService);
+        eventContext.registerBean(LifeStyleServiceImpl.class, () -> lifeStyleService);
+        eventContext.registerBean(AuthenticationServiceImpl.class, () -> authenticationService);
+        eventContext.registerBean(NotificationServiceImpl.class, () -> notificationService);
+        eventContext.registerBean(InquiryServiceImpl.class, () -> inquirieService);
+        eventContext.registerBean(MemberServiceImpl.class, () -> memberService);
+        eventContext.registerBean(BackOfficeMemberQueryRepository.class, () -> backOfficeMemberQueryRepository);
+        eventContext.registerBean(DeclarationService.class, () -> declarationService);
+        eventContext.registerBean(RoommateBoardServiceImpl.class, () -> roommateBoardService);
+        eventContext.registerBean(FileRepository.class, () -> fileRepository);
+        eventContext.registerBean(FileService.class, () -> fileService);
+        eventContext.register(AgreementBackOfficeEventListener.class, RoomBackOfficeEventListener.class,
+                LifeBackOfficeEventListener.class, VerificationBackOfficeEventListener.class,
+                NoticeBackOfficeEventListener.class, InquiryBackOfficeEventListener.class,
+                MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class,
+                DeclarationBackOfficeEventListener.class, BoardBackOfficeEventListener.class,
+                ChatFileEventListener.class, FileUploadEventListener.class, BackOfficeServiceImpl.class);
+        eventContext.refresh();
+        backOfficeService = eventContext.getBean(BackOfficeServiceImpl.class);
+    }
+
+    @AfterEach
+    void closeEventContext() {
+        eventContext.close();
+    }
 
     @Test
     @DisplayName("약관 등록 성공 테스트 (saveTerms)")
@@ -340,8 +386,8 @@ class BackOfficeServiceImplTest {
         given(roomTypeService.findRoomType(roomTypeId)).willReturn(roomType);
         given(roomTypeService.findRoomTypeFile(roomType))
                 .willReturn(RoomTypeFile.builder().roomType(roomType).fileId(100L).build());
-        given(fileRepository.findById(100L))
-                .willReturn(Optional.of(File.builder().id(100L).savedFileName("room.png").build()));
+        given(fileRepository.findAllById(List.of(100L)))
+                .willReturn(List.of(File.builder().id(100L).savedFileName("room.png").build()));
 
         // when
         BoRoomTypeDetailDto.Response response = backOfficeService.findRoomType(roomTypeId);
@@ -730,7 +776,7 @@ class BackOfficeServiceImplTest {
     void findMemberSuccessTest() {
         // given
         Long id = 1L;
-        Member member = mock(Member.class);
+        Member member = Member.builder().id(id).build();
         BoMemberDetailDto.Response expected = new BoMemberDetailDto.Response();
 
         given(memberService.findById(id)).willReturn(Optional.of(member));
@@ -1039,6 +1085,15 @@ class BackOfficeServiceImplTest {
     }
 
     @Test
+    void returnsNullForMissingDetailResponses() {
+        given(roommateBoardService.findBackOffcieBoard(99L)).willReturn(null);
+        given(lifeStyleService.findLifeStylePattern(99L)).willReturn(null);
+
+        assertThat(backOfficeService.findBoard(99L)).isNull();
+        assertThat(backOfficeService.findLifeStylePattern(99L)).isNull();
+    }
+
+    @Test
     @DisplayName("백오피스 게시글 삭제 성공 테스트 (deleteBoard)")
     void deleteBoardSuccessTest() {
         // given
@@ -1129,8 +1184,8 @@ class BackOfficeServiceImplTest {
         given(roomExtraOptionService.findRoomAddOptions(1L)).willReturn(option);
         given(roomExtraOptionService.findRoomExtraOptionFile(option))
                 .willReturn(RoomExtraOptionFile.builder().roomExtraOption(option).fileId(200L).build());
-        given(fileRepository.findById(200L))
-                .willReturn(Optional.of(File.builder().id(200L).savedFileName("option.png").build()));
+        given(fileRepository.findAllById(List.of(200L)))
+                .willReturn(List.of(File.builder().id(200L).savedFileName("option.png").build()));
 
         assertThat(backOfficeService.findRoomAddOptions(1L).getImage()).isEqualTo("option.png");
     }
