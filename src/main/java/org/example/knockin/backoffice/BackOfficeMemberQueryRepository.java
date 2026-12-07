@@ -1,4 +1,4 @@
-package org.example.knockin.util.repository.impl;
+package org.example.knockin.backoffice;
 
 import com.querydsl.core.types.ExpressionUtils;
 import com.querydsl.core.types.Projections;

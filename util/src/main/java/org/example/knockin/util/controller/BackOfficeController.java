@@ -24,7 +24,7 @@ import org.example.knockin.declaration.dto.BoReportNoActionDto;
 import org.example.knockin.declaration.dto.BoReportSuspendedDto;
 import org.example.knockin.declaration.dto.BoReportWaitListDto;
 import org.example.knockin.global.api.CommonResponse;
-import org.example.knockin.global.auth.dto.PrincipalDetails;
+import org.example.knockin.global.auth.dto.AuthenticatedMember;
 import org.example.knockin.inquiry.dto.BoInquiryDetailDto;
 import org.example.knockin.inquiry.dto.BoInquiryListDto;
 import org.example.knockin.inquiry.dto.BoInquiryReplyDto;
@@ -51,9 +51,6 @@ import org.example.knockin.meta.dto.FaqDto;
 import org.example.knockin.meta.dto.FaqListDto;
 import org.example.knockin.meta.dto.FaqModifyDto;
 import org.example.knockin.meta.dto.FaqSaveDto;
-import org.example.knockin.meta.service.impl.AppVersionServiceImpl;
-import org.example.knockin.meta.service.impl.AuthEmailServiceImpl;
-import org.example.knockin.meta.service.impl.FaqServiceImpl;
 import org.example.knockin.room.dto.BoRoomAddOptionDetailDto;
 import org.example.knockin.room.dto.BoRoomAddOptionDto;
 import org.example.knockin.room.dto.BoRoomAddOptionListDto;
@@ -74,9 +71,6 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/bo")
 @Tag(name = "10. 백오피스 [BO]")
 public class BackOfficeController {
-    private final FaqServiceImpl faqService;
-    private final AppVersionServiceImpl appVersionService;
-    private final AuthEmailServiceImpl authEmailService;
     private final BackOfficeServiceImpl backOfficeService;
 
     @GetMapping("/type/terms")
@@ -268,8 +262,8 @@ public class BackOfficeController {
 
     @PostMapping("/notices")
     @Operation(summary = "공지사항 저장")
-    public CommonResponse<BoNoticeDto.Response> saveNotice(@RequestBody BoNoticeDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.saveNotice(request, principalDetails.getMember().getId()));
+    public CommonResponse<BoNoticeDto.Response> saveNotice(@RequestBody BoNoticeDto.Request request, @AuthenticationPrincipal AuthenticatedMember principal) {
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.saveNotice(request, principal.getMemberId()));
     }
 
     @GetMapping("/notices")
@@ -286,20 +280,20 @@ public class BackOfficeController {
 
     @PutMapping("/notices/{id}")
     @Operation(summary = "공지사항 수정")
-    public CommonResponse<BoNoticeDto.Response> modifyNotice(@PathVariable Long id, @RequestBody BoNoticeDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.modifyNotice(request, id, principalDetails.getMember().getId()));
+    public CommonResponse<BoNoticeDto.Response> modifyNotice(@PathVariable Long id, @RequestBody BoNoticeDto.Request request, @AuthenticationPrincipal AuthenticatedMember principal) {
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.modifyNotice(request, id, principal.getMemberId()));
     }
 
     @DeleteMapping("/notices/{id}")
     @Operation(summary = "공지사항 삭제")
-    public CommonResponse<BoNoticeDto.Response> deleteNotice(@PathVariable Long id, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.deleteNotice(id, principalDetails.getMember().getId()));
+    public CommonResponse<BoNoticeDto.Response> deleteNotice(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedMember principal) {
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.deleteNotice(id, principal.getMemberId()));
     }
 
     @PostMapping("/inquiries")
     @Operation(summary = "문의 답변 저장")
-    public CommonResponse<BoInquiryReplyDto.Response> saveInquiryReply(@RequestBody BoInquiryReplyDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.saveInquiryReply(request, principalDetails.getMember().getId()));
+    public CommonResponse<BoInquiryReplyDto.Response> saveInquiryReply(@RequestBody BoInquiryReplyDto.Request request, @AuthenticationPrincipal AuthenticatedMember principal) {
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.saveInquiryReply(request, principal.getMemberId()));
     }
 
     @GetMapping("/inquiries")
@@ -316,86 +310,86 @@ public class BackOfficeController {
 
     @PostMapping("/faq")
     @Operation(summary = "자주묻는 질문 저장")
-    public CommonResponse<FaqSaveDto.Response> saveFaq(@RequestBody FaqSaveDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(faqService.saveFaq(request, principalDetails.getMember().getId()));
+    public CommonResponse<FaqSaveDto.Response> saveFaq(@RequestBody FaqSaveDto.Request request, @AuthenticationPrincipal AuthenticatedMember principal) {
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.saveFaq(request, principal.getMemberId()));
     }
 
     @PutMapping("/faq")
     @Operation(summary = "자주묻는 질문 수정")
-    public CommonResponse<FaqModifyDto.Response> modifyFaq(@RequestBody FaqModifyDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(faqService.modifyFaq(request, principalDetails.getMember().getId()));
+    public CommonResponse<FaqModifyDto.Response> modifyFaq(@RequestBody FaqModifyDto.Request request, @AuthenticationPrincipal AuthenticatedMember principal) {
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.modifyFaq(request, principal.getMemberId()));
     }
 
     @DeleteMapping("/faq/{id}")
     @Operation(summary = "자주묻는 질문 삭제")
-    public CommonResponse<FaqDeleteDto.Response> deleteFaq(@PathVariable Long id, @AuthenticationPrincipal PrincipalDetails principalDetails) {
-        return CommonResponse.status(HttpStatus.OK).body(faqService.deleteFaq(id, principalDetails.getMember().getId()));
+    public CommonResponse<FaqDeleteDto.Response> deleteFaq(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedMember principal) {
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.deleteFaq(id, principal.getMemberId()));
     }
 
     @GetMapping("/faq")
     @Operation(summary = "자주묻는 질문 목록 조회")
     public CommonResponse<FaqListDto.Response> findFaqList(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return CommonResponse.status(HttpStatus.OK).body(faqService.findFaqList(pageable));
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.findFaqList(pageable));
     }
 
     @GetMapping("/faq/{id}")
     @Operation(summary = "자주묻는 질문 상세 조회")
     public CommonResponse<FaqDto.Response> findFaq(@PathVariable Long id) {
-        return CommonResponse.status(HttpStatus.OK).body(faqService.findFaq(id));
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.findFaq(id));
     }
 
     @GetMapping("/app-version")
     @Operation(summary = "현재 앱버전 전체 조회")
     public CommonResponse<AppVersionListDto.Response> findAppVersion(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return CommonResponse.status(HttpStatus.OK).body(appVersionService.findAppVersion(pageable));
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.findAppVersion(pageable));
     }
 
     @GetMapping("/app-version/ios")
     @Operation(summary = "현재 앱버전 ios 조회")
     public CommonResponse<AppVersionListDto.Response> findAppIosVersion(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return CommonResponse.status(HttpStatus.OK).body(appVersionService.findAppIosVersion(pageable));
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.findAppIosVersion(pageable));
     }
 
     @GetMapping("/app-version/android")
     @Operation(summary = "현재 앱버전 android 조회")
     public CommonResponse<AppVersionListDto.Response> findAppAndroidVersion(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return CommonResponse.status(HttpStatus.OK).body(appVersionService.findAppAndroidVersion(pageable));
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.findAppAndroidVersion(pageable));
     }
 
     @PostMapping("/app-version")
     @Operation(summary = "앱버전 삽입")
     public CommonResponse<AppVersionSaveDto.Response> saveAppVersion(@RequestBody AppVersionSaveDto.Request request) {
-        return CommonResponse.status(HttpStatus.OK).body(appVersionService.saveAppVersion(request));
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.saveAppVersion(request));
     }
 
     @PutMapping("/app-version")
     @Operation(summary = "앱버전 수정")
     public CommonResponse<AppVersionModifyDto.Response> modifyAppVersion(@RequestBody AppVersionModifyDto.Request request) {
-        return CommonResponse.status(HttpStatus.OK).body(appVersionService.modifyAppVersion(request));
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.modifyAppVersion(request));
     }
 
     @GetMapping("/auth-email")
     @Operation(summary = "인증 이메일 목록 조회")
     public CommonResponse<AuthEmailListDto.Response> findAuthEmailList() {
-        return CommonResponse.status(HttpStatus.OK).body(authEmailService.findAuthEmailList());
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.findAuthEmailList());
     }
 
     @PostMapping("/auth-email")
     @Operation(summary = "인증 이메일 정보 삽입")
     public CommonResponse<AuthEmailSaveDto.Response> saveAuthEmail(@RequestBody AuthEmailSaveDto.Request request) {
-        return CommonResponse.status(HttpStatus.OK).body(authEmailService.saveAuthEmail(request));
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.saveAuthEmail(request));
     }
 
     @PutMapping("/auth-email")
     @Operation(summary = "인증 이메일 정보 수정")
     public CommonResponse<AuthEmailModifyDto.Response> modifyAuthEmail(@RequestBody AuthEmailModifyDto.Request request) {
-        return CommonResponse.status(HttpStatus.OK).body(authEmailService.modifyAuthEmail(request));
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.modifyAuthEmail(request));
     }
 
     @DeleteMapping("/auth-email/{id}")
     @Operation(summary = "인증 이메일 정보 삭제")
     public CommonResponse<AuthEmailDeleteDto.Response> deleteAuthEmail(@PathVariable Long id) {
-        return CommonResponse.status(HttpStatus.OK).body(authEmailService.deleteAuthEmail(id));
+        return CommonResponse.status(HttpStatus.OK).body(backOfficeService.deleteAuthEmail(id));
     }
 
     @GetMapping("/member")
