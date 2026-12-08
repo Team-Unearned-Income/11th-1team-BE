@@ -12,12 +12,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.io.File;
 import java.io.IOException;
+import org.example.knockin.global.auth.dto.MemberPrincipalDto;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.FileErrorCode;
 import org.example.knockin.member.dto.BoMemberListDto;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.verification.entity.LoginProviderType;
 import org.example.knockin.meta.entity.Faq;
 import org.example.knockin.meta.repository.FaqRepository;
 import org.example.knockin.room.dto.BoRoomTypeDto;
@@ -82,7 +83,8 @@ class KnockInApplicationTests {
     void savesFaqWithTheAuthenticatedMemberId() throws Exception {
         long memberId = 42L;
         int sort = faqs.findAll().stream().mapToInt(Faq::getSort).max().orElse(0) + 1;
-        PrincipalDetails principal = new PrincipalDetails(Member.builder().id(memberId).role(MemberRole.ADMIN).build());
+        PrincipalDetails principal = new PrincipalDetails(
+                new MemberPrincipalDto(memberId, "admin", LoginProviderType.KAKAO, MemberRole.ADMIN));
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
         try {

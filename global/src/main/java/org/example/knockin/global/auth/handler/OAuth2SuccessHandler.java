@@ -7,19 +7,19 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 import lombok.RequiredArgsConstructor;
+import org.example.knockin.global.KnockInProps;
+import org.example.knockin.global.api.CommonResponse;
+import org.example.knockin.global.auth.dto.PrincipalDetails;
 import org.example.knockin.global.auth.repository.HttpCookieOAuth2AuthorizationRequestRepository;
 import org.example.knockin.global.auth.util.CookieUtils;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.global.api.CommonResponse;
-import org.example.knockin.meta.dto.AuthResponse;
-import org.example.knockin.global.auth.dto.PrincipalDetails;
-import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.global.auth.util.TokenConstants;
 import org.example.knockin.global.auth.util.TokenProvider;
-import org.example.knockin.global.KnockInProps;
+import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.member.service.impl.MemberServiceImpl;
+import org.example.knockin.member.event.MemberAuthenticationEvents;
+import org.example.knockin.meta.dto.AuthResponse;
 import org.jspecify.annotations.NullMarked;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -38,7 +38,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
     private final TokenProvider tokenProvider;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final KnockInProps knockInProps;
-    private final MemberServiceImpl memberService;
+    private final ApplicationEventPublisher eventPublisher;
     private final HttpCookieOAuth2AuthorizationRequestRepository httpCookieOAuth2AuthorizationRequestRepository;
 
     @Override
@@ -47,8 +47,9 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         PrincipalDetails principalDetails = (PrincipalDetails) authentication.getPrincipal();
 
         if(ObjectUtils.isEmpty(principalDetails)) throw new BusinessException(AuthErrorCode.ILLEGAL_LOGIN_ACCESS);
-        Member member = principalDetails.getMember();
-        AuthResponse authResponse = memberService.findMemberForLogin(member, accessToken);
+        AuthResponse authResponse = new MemberAuthenticationEvents.FindLoginResponse(principalDetails.getMemberId())
+                .publish(eventPublisher);
+        authResponse.setAccessToken(accessToken);
         CommonResponse<AuthResponse> commonResponse = formatCommonResponse(authResponse);
 
         if (request.getAttribute("isSdkLogin") != null) {

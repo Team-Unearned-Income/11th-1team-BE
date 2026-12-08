@@ -8,7 +8,6 @@ import org.example.knockin.declaration.dto.MemberReportDto;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
 import org.example.knockin.mate.event.RoommateMatchingEventListener;
 import org.example.knockin.mate.service.RoommateMatchingService;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.support.ChatEventTestPublisher;
 import org.example.knockin.util.dto.MatchDetailDto;
 import org.example.knockin.util.dto.MatchDto;
@@ -73,7 +72,7 @@ class BoardMatchingControllerTest {
     @Test
     void matchingActionsRetainAuthenticatedRequesterAndTargetOrder() throws Exception {
         principal = mock(PrincipalDetails.class);
-        when(principal.getMember()).thenReturn(Member.builder().id(42L).build());
+        when(principal.getMemberId()).thenReturn(42L);
         when(matching.findMatchingDetail(7L, 42L)).thenReturn(MatchDetailDto.Response.builder().build());
         when(matching.likeMatching(42L, 7L)).thenReturn(new MatchDto.Response(LocalDateTime.now()));
         when(matching.reportMatching(eq(42L), eq(7L), any())).thenReturn(new MemberReportDto.Response(LocalDateTime.now()));

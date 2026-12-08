@@ -45,7 +45,7 @@ public class ChatController {
     public CommonResponse<List<ChatRoomListDto.Response>> findChatRoomList(
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         List<Response> responses = chatService.getChatRoomList(memberId);
         return CommonResponse.status(HttpStatus.OK).body(responses);
     }
@@ -56,7 +56,7 @@ public class ChatController {
             @PathVariable Long chatRoomId,
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         ChatRoomDetailDto.Response response = chatService.getChatRoomDetail(chatRoomId, memberId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -67,7 +67,7 @@ public class ChatController {
             @AuthenticationPrincipal PrincipalDetails details,
             @Valid @RequestBody ChatRoomCreateDto.Request request
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         ChatRoomCreateDto.Response response = chatService.createChattingRoom(memberId, request);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -78,7 +78,7 @@ public class ChatController {
             @PathVariable Long chatRoomId,
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         ChatRoomDto.Response response = chatService.leaveChatRoom(memberId, chatRoomId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -90,7 +90,7 @@ public class ChatController {
             @RequestPart(value = "file", required = false) MultipartFile file,
             @AuthenticationPrincipal PrincipalDetails details
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         ChatRoomImageDto.Response response = chatService.uploadImage(chatRoomId, memberId, file);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }

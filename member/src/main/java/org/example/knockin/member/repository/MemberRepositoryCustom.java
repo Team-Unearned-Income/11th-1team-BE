@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 
 public interface MemberRepositoryCustom {
     Optional<Member> findMemberByProvider(String providerId, LoginProviderType providerType);
-    Optional<AuthResponse> findMemberInfo(Member member);
+    Optional<AuthResponse> findMemberInfo(Long memberId);
     Optional<Member> findByProviderId(String providerId);
     List<Long> findDeletionTargetIdsForUpdate(List<Long> memberIds, LocalDateTime thresholdDate);
     long deleteMembersByIds(List<Long> memberIds);

@@ -29,7 +29,7 @@ public class BlockController {
             @AuthenticationPrincipal PrincipalDetails details,
             @RequestBody BlockDto.Request request
     ) {
-        Response response = blockServiceImpl.saveBlock(details.getMember().getId(), request.getUserId());
+        Response response = blockServiceImpl.saveBlock(details.getMemberId(), request.getUserId());
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -39,7 +39,7 @@ public class BlockController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
     ) {
-        BlockListDto.Response response = blockServiceImpl.findMyList(details.getMember().getId(), pageable);
+        BlockListDto.Response response = blockServiceImpl.findMyList(details.getMemberId(), pageable);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -49,7 +49,7 @@ public class BlockController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PathVariable Long blockId
     ) {
-        Response response = blockServiceImpl.deleteBlock(details.getMember().getId(), blockId);
+        Response response = blockServiceImpl.deleteBlock(details.getMemberId(), blockId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 }

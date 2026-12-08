@@ -85,7 +85,7 @@ public class UtilsController {
     @Operation(summary = "R2 PreSigned Url 호출")
     public CommonResponse<PresignedUrlDto.Response> presignedUploadUrl(
             @Valid @RequestBody PresignedUrlDto.Request request,
-            @AuthenticationPrincipal(expression = "member.id") Long memberId) {
+            @AuthenticationPrincipal(expression = "memberId") Long memberId) {
         return CommonResponse.status(HttpStatus.OK).body(metaService.presignedUploadUrl(request, memberId));
     }
 }

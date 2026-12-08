@@ -30,7 +30,7 @@ public class RoomMateRequestController {
             @AuthenticationPrincipal PrincipalDetails details,
             @RequestBody RoommateRequestDto.Request request
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         Response response = roommateRequestService.saveRoommateRequest(memberId, request);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -41,7 +41,7 @@ public class RoomMateRequestController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PathVariable Long requestId
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         Response response = roommateRequestService.acceptRequired(memberId, requestId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -52,7 +52,7 @@ public class RoomMateRequestController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PathVariable Long requestId
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         Response response = roommateRequestService.rejectRequired(memberId, requestId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -63,7 +63,7 @@ public class RoomMateRequestController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PathVariable Long requestId
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         Response response = roommateRequestService.cancelRequired(memberId, requestId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
@@ -74,7 +74,7 @@ public class RoomMateRequestController {
             @AuthenticationPrincipal PrincipalDetails details,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
     ) {
-        Long memberId = details.getMember().getId();
+        Long memberId = details.getMemberId();
         Page<RoommateRequestListDto.Response> result = roommateRequestService.getRequiredList(memberId, pageable);
         return CommonResponse.status(HttpStatus.OK).body(result);
     }

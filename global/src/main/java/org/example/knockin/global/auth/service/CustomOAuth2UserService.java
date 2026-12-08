@@ -2,13 +2,14 @@ package org.example.knockin.global.auth.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.global.auth.util.OAuth2UserInfoProvider;
+import org.example.knockin.global.auth.dto.MemberPrincipalDto;
 import org.example.knockin.global.auth.dto.OAuth2UserInfo;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
+import org.example.knockin.global.auth.util.OAuth2UserInfoProvider;
 import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.global.exception.AuthException;
-import org.example.knockin.member.service.impl.MemberServiceImpl;
+import org.example.knockin.member.event.MemberAuthenticationEvents;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -29,7 +30,7 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class CustomOAuth2UserService extends DefaultOAuth2UserService {
-    private final MemberServiceImpl memberService;
+    private final ApplicationEventPublisher eventPublisher;
     private final ObjectMapper objectMapper = new ObjectMapper();
     public static final String JWT_DELIMITER_REGEX = "\\.";
 
@@ -70,7 +71,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
 
         Class<? extends OAuth2UserInfo> infoClass = OAuth2UserInfoProvider.findByRegistrationId(registrationId).getInfoClass();
         OAuth2UserInfo oAuth2UserInfo = objectMapper.convertValue(oAuth2UserAttributes, infoClass);
-        Member member = memberService.getOrSave(oAuth2UserInfo);
+        MemberPrincipalDto member = new MemberAuthenticationEvents.GetOrRegisterMember(oAuth2UserInfo).publish(eventPublisher);
 
         return new PrincipalDetails(member, oAuth2UserAttributes, userNameAttributeName);
     }

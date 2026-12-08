@@ -69,7 +69,8 @@ public class MemberRepositoryImpl implements MemberRepositoryCustom {
                 .fetchOne());
     }
 
-    public Optional<AuthResponse> findMemberInfo(Member memberEntity) {
+    @Override
+    public Optional<AuthResponse> findMemberInfo(Long memberId) {
         AuthResponse response = jpaQueryFactory
                 .select(Projections.fields(AuthResponse.class,
                         basicInformation.name.as("name"),
@@ -98,19 +99,14 @@ public class MemberRepositoryImpl implements MemberRepositoryCustom {
                         Projections.fields(AuthResponse.DeleteInfo.class,
                                 new CaseBuilder().when(member.isDelete.isTrue().or(state.states.eq(MemberState.INACTIVE)))
                                         .then(true).otherwise(false).as("isDelete"),
-                                state.rejectReason.as("reason")).as("deleteInfo")
+                                new CaseBuilder().when(member.isDelete.isTrue())
+                                        .then("탈퇴한 회원입니다.").otherwise(state.rejectReason).as("reason")).as("deleteInfo")
                 ))
                 .from(member)
                 .leftJoin(basicInformation).on(basicInformation.member.eq(member))
                 .leftJoin(state).on(state.member.eq(member))
-                .where(member.id.eq(memberEntity.getId()))
+                .where(member.id.eq(memberId))
                 .fetchOne();
-
-        if (response != null && response.getDeleteInfo() != null) {
-            if (memberEntity.isDelete()) {
-                response.getDeleteInfo().setReason("탈퇴한 회원입니다.");
-            }
-        }
 
         return Optional.ofNullable(response);
     }
