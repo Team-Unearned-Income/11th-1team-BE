@@ -1,17 +1,20 @@
 package org.example.knockin.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.Optional;
 import org.example.knockin.alarm.entity.AlarmSettingType;
-import org.example.knockin.alarm.port.FcmTokenReader;
 import org.example.knockin.alarm.repository.AlarmSettingRepository;
 import org.example.knockin.alarm.service.impl.FcmServiceImpl;
 import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
 import org.example.knockin.global.entity.InquiryAlarmTemplate;
 import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.event.MemberFcmTokenQueryEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +24,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("푸시 알림 서비스")
@@ -33,7 +37,7 @@ class PushNotificationServiceTest {
     private FcmServiceImpl fcmService;
 
     @Mock
-    private FcmTokenReader fcmTokenReader;
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private PushNotificationServiceImpl pushNotificationService;
@@ -133,7 +137,7 @@ class PushNotificationServiceTest {
         Long memberId = 1L;
         AlarmSettingType settingType = AlarmSettingType.NOTIFICATION;
         InquiryAlarmTemplate template = InquiryAlarmTemplate.INQUIRIE_REPLY;
-        given(fcmTokenReader.readFcmTokenById(memberId)).willReturn(Optional.of("fcm-token"));
+        givenTokenForMember(memberId, "fcm-token");
         given(alarmSettingRepository.existsByMemberIdAndAlarmSettingTypeAndIsEnabledTrue(memberId, settingType))
                 .willReturn(true);
 
@@ -147,7 +151,7 @@ class PushNotificationServiceTest {
     void doesNotSendNotificationByMemberIdWhenDisabled() {
         Long memberId = 1L;
         AlarmSettingType settingType = AlarmSettingType.NOTIFICATION;
-        given(fcmTokenReader.readFcmTokenById(memberId)).willReturn(Optional.of("fcm-token"));
+        givenTokenForMember(memberId, "fcm-token");
         given(alarmSettingRepository.existsByMemberIdAndAlarmSettingTypeAndIsEnabledTrue(memberId, settingType))
                 .willReturn(false);
 
@@ -162,11 +166,20 @@ class PushNotificationServiceTest {
     @DisplayName("회원 ID로 조회한 토큰이 없거나 공백이면 설정을 조회하거나 푸시를 전송하지 않는다")
     void skipsNotificationByMemberIdWhenTokenHasNoText(String token) {
         Long memberId = 1L;
-        given(fcmTokenReader.readFcmTokenById(memberId)).willReturn(Optional.ofNullable(token));
+        givenTokenForMember(memberId, token);
 
         pushNotificationService.send(memberId, AlarmSettingType.NOTIFICATION, InquiryAlarmTemplate.INQUIRIE_REPLY);
 
         verifyNoInteractions(alarmSettingRepository, fcmService);
+    }
+
+    private void givenTokenForMember(Long memberId, String token) {
+        willAnswer(invocation -> {
+            MemberFcmTokenQueryEvent event = invocation.getArgument(0);
+            assertThat(event.getMemberId()).isEqualTo(memberId);
+            event.complete(Optional.ofNullable(token));
+            return null;
+        }).given(eventPublisher).publishEvent(any(MemberFcmTokenQueryEvent.class));
     }
 
     private Member member(String fcmToken) {
