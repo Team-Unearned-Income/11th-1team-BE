@@ -1,4 +1,4 @@
-package org.example.knockin.global.config;
+package org.example.knockin.integration;
 
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.chat.dto.MessageType;
@@ -169,9 +169,10 @@ import org.example.knockin.mate.repository.RoommateScoreRepository;
 import org.example.knockin.room.repository.SeekerRoomTypeRepository;
 import org.example.knockin.meta.repository.AppVersionRepository;
 import org.example.knockin.meta.repository.AuthEmailRepository;
+import org.example.knockin.global.event.InitializeSeedDataEvent;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -183,7 +184,7 @@ import java.util.List;
 @Component
 @RequiredArgsConstructor
 @Profile("!prod")
-public class SeedDataConfig implements CommandLineRunner {
+public class SeedDataInitializer {
     @Value("${seed.load-test.records-per-entity:0}")
     private int loadTestRecordsPerEntity;
 
@@ -265,10 +266,14 @@ public class SeedDataConfig implements CommandLineRunner {
     private final PreferenceConditionLogDegreeRepository preferenceConditionLogDegreeRepository;
     private final PreferenceConditionWeightLogDegreeRepository preferenceConditionWeightLogDegreeRepository;
 
-    @Override
+    @EventListener
     @Transactional
-    @Profile("!prod")
-    public void run(String... args) throws Exception {
+    public void initialize(InitializeSeedDataEvent event) {
+        seedData();
+        event.complete(true);
+    }
+
+    private void seedData() {
         if (agreementRepository.count() > 0) {
             return;
         }

@@ -1,19 +1,18 @@
-package org.example.knockin.config;
+package org.example.knockin.chat.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Optional;
-import org.example.knockin.global.config.StompDestinationResolver;
-import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.chat.exception.ChattingErrorCode;
+import org.example.knockin.global.exception.BusinessException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 @DisplayName("STOMP destination 해석기")
-class StompDestinationResolverTest {
+class ChatStompDestinationResolverTest {
 
-    private final StompDestinationResolver resolver = new StompDestinationResolver();
+    private final ChatStompDestinationResolver resolver = new ChatStompDestinationResolver();
 
     @Test
     @DisplayName("채팅방 구독 destination이면 채팅방 식별자를 반환한다")
