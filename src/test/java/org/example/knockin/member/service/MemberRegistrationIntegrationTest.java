@@ -8,9 +8,13 @@ import org.example.knockin.alarm.service.impl.NotificationSettingServiceImpl;
 import org.example.knockin.global.auth.dto.OAuth2UserInfo;
 import org.example.knockin.global.auth.service.Oauth2DeleteFactory;
 import org.example.knockin.global.config.QueryDslConfig;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.MemberErrorCode;
 import org.example.knockin.member.entity.MemberRole;
 import org.example.knockin.member.event.MemberAuthenticationEventListener;
 import org.example.knockin.member.event.MemberAuthenticationEvents;
+import org.example.knockin.member.event.MemberFcmTokenQueryEvent;
+import org.example.knockin.member.event.MemberFcmTokenQueryEventListener;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.StateRepository;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
@@ -28,12 +32,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({QueryDslConfig.class, MemberServiceImpl.class, MemberAuthenticationEventListener.class,
+@Import({QueryDslConfig.class, MemberServiceImpl.class, MemberAuthenticationEventListener.class, MemberFcmTokenQueryEventListener.class,
         NotificationSettingEventListener.class, NotificationSettingServiceImpl.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class MemberRegistrationIntegrationTest {
@@ -94,6 +99,23 @@ class MemberRegistrationIntegrationTest {
             assertThat(withdrawn.getReason()).isEqualTo("탈퇴한 회원입니다.");
             status.setRollbackOnly();
         });
+    }
+
+    @Test
+    void fcmTokenQueryReturnsTheTokenAndDistinguishesAMissingMember() {
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            Long memberId = new MemberAuthenticationEvents.GetOrRegisterMember(oauthUser("registration-fcm"))
+                    .publish(eventPublisher).memberId();
+            assertThat(new MemberFcmTokenQueryEvent(memberId).publish(eventPublisher)).isEmpty();
+
+            memberRepository.findById(memberId).orElseThrow().setFcmProps("test-device", "fcm-token", null);
+            assertThat(new MemberFcmTokenQueryEvent(memberId).publish(eventPublisher)).contains("fcm-token");
+            status.setRollbackOnly();
+        });
+
+        assertThatThrownBy(() -> new MemberFcmTokenQueryEvent(Long.MAX_VALUE).publish(eventPublisher))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(MemberErrorCode.MEMBER_NOT_FOUND));
     }
 
     private void assertEnabledDefaultAlarmSettings(Long memberId) {

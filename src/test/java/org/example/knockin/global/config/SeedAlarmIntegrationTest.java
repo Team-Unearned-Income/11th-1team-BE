@@ -2,10 +2,12 @@ package org.example.knockin.global.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.example.knockin.global.event.InitializeSeedDataEvent;
 import org.example.knockin.support.IsolatedExternalServices;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -20,6 +22,20 @@ import org.springframework.test.context.ActiveProfiles;
 class SeedAlarmIntegrationTest {
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
+
+    @Test
+    void skipsInitializationWhenAgreementsAlreadyExist() {
+        Long agreementCount = jdbc.queryForObject("SELECT COUNT(*) FROM agreement", Long.class);
+        Long memberCount = jdbc.queryForObject("SELECT COUNT(*) FROM member", Long.class);
+
+        assertThat(new InitializeSeedDataEvent().publish(eventPublisher)).isTrue();
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM agreement", Long.class)).isEqualTo(agreementCount);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member", Long.class)).isEqualTo(memberCount);
+    }
 
     @Test
     void roommateReferencesUsePersistedChatIds() {

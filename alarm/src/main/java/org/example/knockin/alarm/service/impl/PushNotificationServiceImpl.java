@@ -3,10 +3,11 @@ package org.example.knockin.alarm.service.impl;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.alarm.entity.AlarmSettingType;
-import org.example.knockin.alarm.port.FcmTokenReader;
 import org.example.knockin.global.entity.AlarmMessageTemplate;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.alarm.repository.AlarmSettingRepository;
+import org.example.knockin.member.event.MemberFcmTokenQueryEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -15,7 +16,7 @@ import org.springframework.util.StringUtils;
 public class PushNotificationServiceImpl {
     private final AlarmSettingRepository alarmSettingRepository;
     private final FcmServiceImpl fcmService;
-    private final FcmTokenReader fcmTokenReader;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Deprecated
     public void send(Member receiver, AlarmSettingType alarmSettingType, String title, String body, String deepLink) {
@@ -32,7 +33,7 @@ public class PushNotificationServiceImpl {
     }
 
     public void send(Long receiverId, AlarmSettingType alarmSettingType, String title, String body, String deepLink) {
-        Optional<String> fcmToken = fcmTokenReader.readFcmTokenById(receiverId);
+        Optional<String> fcmToken = new MemberFcmTokenQueryEvent(receiverId).publish(eventPublisher);
         if (fcmToken.isEmpty()) return;
 
         if (!StringUtils.hasText(fcmToken.get())) return;
