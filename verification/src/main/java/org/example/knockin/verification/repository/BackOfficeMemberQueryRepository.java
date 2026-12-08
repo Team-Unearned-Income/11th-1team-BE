@@ -1,9 +1,7 @@
-package org.example.knockin.backoffice;
+package org.example.knockin.verification.repository;
 
-import com.querydsl.core.types.ExpressionUtils;
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.BooleanExpression;
-import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.member.dto.BoMemberDetailDto;
@@ -18,7 +16,6 @@ import java.util.List;
 
 import static com.querydsl.core.group.GroupBy.groupBy;
 import static com.querydsl.core.group.GroupBy.list;
-import static org.example.knockin.declaration.entity.QMemberDeclaration.memberDeclaration;
 import static org.example.knockin.member.entity.QBasicInformation.basicInformation;
 import static org.example.knockin.member.entity.QMember.member;
 import static org.example.knockin.member.entity.QState.state;
@@ -70,10 +67,6 @@ public class BackOfficeMemberQueryRepository {
                         basicInformation.gender,
                         basicInformation.birth,
                         state.states.as("state"),
-                        ExpressionUtils.as(JPAExpressions
-                                .select(memberDeclaration.count().intValue())
-                                .from(memberDeclaration)
-                                .where(memberDeclaration.reportedId.eq(member.id)), "reportCount"),
                         list(Projections.fields(BoMemberDetailDto.Response.AuthenticationInfo.class,
                                 authentication.type.as("authenticationType"),
                                 authentication.email.as("authenticationEmail"))).as("authenticationInfoList"))))

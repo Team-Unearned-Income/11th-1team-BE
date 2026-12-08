@@ -64,6 +64,7 @@ import org.example.knockin.verification.event.VerificationBackOfficeEvents;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -277,6 +278,7 @@ public class BackOfficeServiceImpl {
         return new MemberBackOfficeEvents.FindMemberList(pageable, request).publish(publisher);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public BoMemberDetailDto.Response findMember(Long id) {
         return new MemberBackOfficeEvents.FindMember(id).publish(publisher).orElse(null);
     }

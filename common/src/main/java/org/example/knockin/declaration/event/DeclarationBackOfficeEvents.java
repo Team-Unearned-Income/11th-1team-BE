@@ -15,6 +15,12 @@ public final class DeclarationBackOfficeEvents {
 
     @Getter
     @RequiredArgsConstructor
+    public static final class CountMemberReports extends SynchronousQueryEvent<Integer> {
+        private final Long memberId;
+    }
+
+    @Getter
+    @RequiredArgsConstructor
     public static final class FindReportWaitList extends SynchronousQueryEvent<BoReportWaitListDto.Response> {
         private final Pageable pageable;
     }

@@ -9,8 +9,9 @@ import org.example.knockin.agreement.event.AgreementBackOfficeEventListener;
 import org.example.knockin.agreement.service.AgreementService;
 import org.example.knockin.agreement.service.impl.AgreementServiceImpl;
 import org.example.knockin.alarm.event.NoticeBackOfficeEventListener;
-import org.example.knockin.backoffice.BackOfficeMemberQueryEventListener;
-import org.example.knockin.backoffice.BackOfficeMemberQueryRepository;
+import org.example.knockin.util.event.BackOfficeMemberQueryEventListener;
+import org.example.knockin.verification.event.BackOfficeMemberVerificationQueryEventListener;
+import org.example.knockin.verification.repository.BackOfficeMemberQueryRepository;
 import org.example.knockin.board.dto.BoBoardDeleteDto;
 import org.example.knockin.board.dto.BoBoardDetailDto;
 import org.example.knockin.board.dto.BoBoardListDto;
@@ -38,6 +39,8 @@ import org.example.knockin.declaration.dto.BoReportNoActionDto;
 import org.example.knockin.declaration.dto.BoReportSuspendedDto;
 import org.example.knockin.declaration.dto.BoReportWaitListDto;
 import org.example.knockin.declaration.event.DeclarationBackOfficeEventListener;
+import org.example.knockin.declaration.event.MemberReportCountQueryEventListener;
+import org.example.knockin.declaration.repository.MemberDeclarationRepository;
 import org.example.knockin.declaration.service.DeclarationService;
 import org.example.knockin.alarm.entity.Notification;
 import org.example.knockin.inquiry.dto.BoInquiryDetailDto;
@@ -137,6 +140,9 @@ class BackOfficeServiceImplTest {
     private BackOfficeMemberQueryRepository backOfficeMemberQueryRepository;
 
     @Mock
+    private MemberDeclarationRepository memberDeclarationRepository;
+
+    @Mock
     private InquiryServiceImpl inquirieService;
 
     @Mock
@@ -163,6 +169,7 @@ class BackOfficeServiceImplTest {
         eventContext.registerBean(InquiryServiceImpl.class, () -> inquirieService);
         eventContext.registerBean(MemberServiceImpl.class, () -> memberService);
         eventContext.registerBean(BackOfficeMemberQueryRepository.class, () -> backOfficeMemberQueryRepository);
+        eventContext.registerBean(MemberDeclarationRepository.class, () -> memberDeclarationRepository);
         eventContext.registerBean(DeclarationService.class, () -> declarationService);
         eventContext.registerBean(RoommateBoardServiceImpl.class, () -> roommateBoardService);
         eventContext.registerBean(FileRepository.class, () -> fileRepository);
@@ -171,6 +178,7 @@ class BackOfficeServiceImplTest {
                 LifeBackOfficeEventListener.class, VerificationBackOfficeEventListener.class,
                 NoticeBackOfficeEventListener.class, InquiryBackOfficeEventListener.class,
                 MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class,
+                BackOfficeMemberVerificationQueryEventListener.class, MemberReportCountQueryEventListener.class,
                 DeclarationBackOfficeEventListener.class, BoardBackOfficeEventListener.class,
                 ChatFileEventListener.class, FileUploadEventListener.class, BackOfficeServiceImpl.class);
         eventContext.refresh();
@@ -781,12 +789,14 @@ class BackOfficeServiceImplTest {
 
         given(memberService.findById(id)).willReturn(Optional.of(member));
         given(backOfficeMemberQueryRepository.findBackOfficeMember(id)).willReturn(expected);
+        given(memberDeclarationRepository.countByReportedId(id)).willReturn(2L);
 
         // when
         BoMemberDetailDto.Response response = backOfficeService.findMember(id);
 
         // then
         assertThat(response).isSameAs(expected);
+        assertThat(response.getReportCount()).isEqualTo(2);
         verify(backOfficeMemberQueryRepository).findBackOfficeMember(id);
     }
 
@@ -801,7 +811,7 @@ class BackOfficeServiceImplTest {
         assertThatThrownBy(() -> backOfficeService.findMember(id))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.MEMBER_NOT_FOUND);
-        verifyNoInteractions(backOfficeMemberQueryRepository);
+        verifyNoInteractions(backOfficeMemberQueryRepository, memberDeclarationRepository);
     }
 
     @Test
