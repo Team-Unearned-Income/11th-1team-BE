@@ -6,12 +6,12 @@ import java.util.HashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.knockin.global.exception.AuthErrorCode;
-import org.example.knockin.global.exception.AuthException;
-import org.example.knockin.global.auth.util.PrincipalMemberResolver;
 import org.example.knockin.global.auth.util.TokenConstants;
 import org.example.knockin.global.auth.util.TokenProvider;
-import org.example.knockin.chat.service.impl.ChatRoomMemberServiceImpl;
+import org.example.knockin.global.event.StompSubscriptionAuthorizationEvent;
+import org.example.knockin.global.exception.AuthErrorCode;
+import org.example.knockin.global.exception.AuthException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
@@ -28,9 +28,7 @@ public class StompAuthenticationChannelInterceptor implements ChannelInterceptor
     public static final String TOKEN_EXPIRES_AT_SESSION_KEY = "TOKEN_EXPIRES_AT";
 
     private final TokenProvider tokenProvider;
-    private final StompDestinationResolver stompDestinationResolver;
-    private final PrincipalMemberResolver principalMemberResolver;
-    private final ChatRoomMemberServiceImpl chatRoomMemberService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -70,7 +68,7 @@ public class StompAuthenticationChannelInterceptor implements ChannelInterceptor
 
     private void handleSubscribe(StompHeaderAccessor accessor) {
         authenticateSession(accessor);
-        authorizeChatSubscription(accessor);
+        new StompSubscriptionAuthorizationEvent(accessor.getDestination(), accessor.getUser()).publish(eventPublisher);
     }
 
     private Authentication authenticate(String accessToken) {
@@ -95,15 +93,6 @@ public class StompAuthenticationChannelInterceptor implements ChannelInterceptor
         if (!tokenExpiresAt.after(new Date())) {
             throw new AuthException(AuthErrorCode.TOKEN_EXPIRED);
         }
-    }
-
-    private void authorizeChatSubscription(StompHeaderAccessor accessor) {
-        var chatRoomId = stompDestinationResolver.resolveChatSubscribeRoomId(accessor.getDestination());
-        if (chatRoomId.isEmpty()) {
-            return;
-        }
-        Long memberId = principalMemberResolver.resolveMemberId(accessor.getUser());
-        chatRoomMemberService.checkCanSubscribe(chatRoomId.get(), memberId);
     }
 
     private String resolveAccessToken(StompHeaderAccessor accessor) {

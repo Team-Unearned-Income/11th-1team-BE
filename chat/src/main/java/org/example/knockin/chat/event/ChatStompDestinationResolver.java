@@ -1,16 +1,16 @@
-package org.example.knockin.global.config;
+package org.example.knockin.chat.event;
 
 import java.util.Optional;
-import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.chat.exception.ChattingErrorCode;
+import org.example.knockin.global.exception.BusinessException;
+import org.springframework.http.server.PathContainer;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
-import org.springframework.http.server.PathContainer;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 
 @Component
-public class StompDestinationResolver {
+public class ChatStompDestinationResolver {
     private static final PathPattern CHAT_SUBSCRIBE_PATTERN = new PathPatternParser().parse("/sub/chats/{chatRoomId}");
 
     public Optional<Long> resolveChatSubscribeRoomId(String destination) {
