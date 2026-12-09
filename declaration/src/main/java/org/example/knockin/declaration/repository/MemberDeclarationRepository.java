@@ -6,4 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface MemberDeclarationRepository extends JpaRepository<MemberDeclaration, Long>,
         MemberDeclarationRepositoryCustom {
     boolean existsByReporterIdAndReportedId(Long reporterId, Long reportedId);
+
+    long countByReportedId(Long reportedId);
 }

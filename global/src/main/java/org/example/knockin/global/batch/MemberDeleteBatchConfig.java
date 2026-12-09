@@ -2,10 +2,9 @@ package org.example.knockin.global.batch;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Map;
 import javax.sql.DataSource;
-import org.example.knockin.member.service.impl.MemberServiceImpl;
+import org.example.knockin.member.event.MemberHardDeleteChunkEvent;
 import org.springframework.batch.core.configuration.annotation.JobScope;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
@@ -17,6 +16,7 @@ import org.springframework.batch.infrastructure.item.ItemReader;
 import org.springframework.batch.infrastructure.item.database.Order;
 import org.springframework.batch.infrastructure.item.database.builder.JdbcPagingItemReaderBuilder;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -33,7 +33,7 @@ public class MemberDeleteBatchConfig {
     @Bean
     @JobScope
     public Step memberDeleteStep(JobRepository jobRepository, PlatformTransactionManager transactionManager,
-                                 DataSource dataSource, MemberServiceImpl memberService,
+                                 DataSource dataSource, ApplicationEventPublisher eventPublisher,
                                  @Value("#{jobParameters['cutoff']}") String cutoff,
                                  @Value("#{jobParameters['chunkSize']}") Integer chunkSize) throws Exception {
         LocalDateTime thresholdDate = LocalDateTime.parse(cutoff);
@@ -51,7 +51,10 @@ public class MemberDeleteBatchConfig {
                 .saveState(true)
                 .build();
 
-        return new StepBuilder("memberDeleteStep", jobRepository).<Long, Long>chunk(chunkSize).transactionManager(transactionManager)
-                .reader(reader).writer(chunk -> memberService.hardDeleteMember(List.copyOf(chunk.getItems()), thresholdDate)).build();
+        return new StepBuilder("memberDeleteStep", jobRepository).<Long, Long>chunk(chunkSize)
+                .transactionManager(transactionManager)
+                .reader(reader)
+                .writer(chunk -> new MemberHardDeleteChunkEvent(chunk.getItems(), thresholdDate).publish(eventPublisher))
+                .build();
     }
 }

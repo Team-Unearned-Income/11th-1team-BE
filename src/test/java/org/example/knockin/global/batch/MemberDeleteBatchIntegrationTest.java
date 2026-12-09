@@ -50,6 +50,7 @@ import org.example.knockin.life.entity.PreferenceConditionWeightLog;
 import org.example.knockin.life.entity.PreferenceConditionWeightLogDegree;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.member.event.MemberHardDeleteChunkEvent;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
 import org.example.knockin.meta.entity.Region;
@@ -245,7 +246,7 @@ class MemberDeleteBatchIntegrationTest {
         jdbc.update("UPDATE member SET is_delete = false, deleted_at = NULL WHERE id = ?", recovered);
         jdbc.update("UPDATE member SET deleted_at = ? WHERE id = ?", cutoff.plusDays(1), deletedAgain);
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
-                memberService.hardDeleteMember(selectedIds, cutoff));
+                new MemberHardDeleteChunkEvent(selectedIds, cutoff).publish(eventPublisher));
         assertThat(members.findAllById(selectedIds)).extracting(Member::getId)
                 .containsExactlyInAnyOrder(recovered, deletedAgain);
         assertRelatedRows(recoveredReferences, true);
