@@ -11,17 +11,20 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.entity.RoommateBoardOption;
+import org.example.knockin.board.repository.RoommateBoardOptionRepository;
 import org.example.knockin.board.service.impl.RoommateBoardOptionServiceImpl;
-import org.example.knockin.room.entity.RoomExtraOption;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.MetaErrorCode;
-import org.example.knockin.board.repository.RoommateBoardOptionRepository;
+import org.example.knockin.room.entity.RoomExtraOption;
+import org.example.knockin.room.event.BoardRoomValidationEventListener;
 import org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl;
+import org.example.knockin.support.ChatEventTestPublisher;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -35,8 +38,20 @@ class RoommateBoardOptionServiceImplTest {
     @Mock
     private RoommateBoardOptionRepository roommateBoardOptionRepository;
 
-    @InjectMocks
     private RoommateBoardOptionServiceImpl roommateBoardOptionService;
+
+    private ChatEventTestPublisher events;
+
+    @BeforeEach
+    void setUp() {
+        events = new ChatEventTestPublisher(new BoardRoomValidationEventListener(null, roomExtraOptionService));
+        roommateBoardOptionService = new RoommateBoardOptionServiceImpl(events, roommateBoardOptionRepository);
+    }
+
+    @AfterEach
+    void closeEvents() {
+        events.close();
+    }
 
     @Test
     @DisplayName("추가 옵션 ID가 있으면 중복을 제거해 조회하고 게시글 옵션을 저장한다")
@@ -55,8 +70,8 @@ class RoommateBoardOptionServiceImplTest {
         // Then
         assertThat(result).hasSize(2);
         assertThat(result).extracting(RoommateBoardOption::getRoommateBoard).containsOnly(board);
-        assertThat(result).extracting(RoommateBoardOption::getRoomExtraOption)
-                .containsExactly(parking, elevator);
+        assertThat(result).extracting(RoommateBoardOption::getRoomExtraOptionId)
+                .containsExactly(parking.getId(), elevator.getId());
         verify(roomExtraOptionService).findAllById(List.of(10L, 11L));
         verify(roommateBoardOptionRepository).saveAll(any());
     }
@@ -124,7 +139,7 @@ class RoommateBoardOptionServiceImplTest {
     private RoommateBoardOption createBoardOption(Long extraOptionId) {
         return RoommateBoardOption.builder()
                 .roommateBoard(RoommateBoard.builder().id(1L).build())
-                .roomExtraOption(createRoomExtraOption(extraOptionId, "옵션-" + extraOptionId))
+                .roomExtraOptionId(createRoomExtraOption(extraOptionId, "옵션-" + extraOptionId).getId())
                 .build();
     }
 

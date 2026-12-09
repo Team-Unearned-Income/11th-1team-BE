@@ -5,10 +5,17 @@ import org.example.knockin.agreement.dto.BoTermsDto;
 import org.example.knockin.agreement.dto.BoTermsListDto;
 import org.example.knockin.agreement.dto.BoTypeTermsDto;
 import org.example.knockin.agreement.dto.BoTypeTermsListDto;
+import org.example.knockin.agreement.event.AgreementBackOfficeEventListener;
+import org.example.knockin.agreement.service.AgreementService;
 import org.example.knockin.agreement.service.impl.AgreementServiceImpl;
+import org.example.knockin.alarm.event.NoticeBackOfficeEventListener;
+import org.example.knockin.util.event.BackOfficeMemberQueryEventListener;
+import org.example.knockin.verification.event.BackOfficeMemberVerificationQueryEventListener;
+import org.example.knockin.verification.repository.BackOfficeMemberQueryRepository;
 import org.example.knockin.board.dto.BoBoardDeleteDto;
 import org.example.knockin.board.dto.BoBoardDetailDto;
 import org.example.knockin.board.dto.BoBoardListDto;
+import org.example.knockin.board.event.BoardBackOfficeEventListener;
 import org.example.knockin.member.dto.BoMemberAuthDto;
 import org.example.knockin.member.dto.BoMemberCancelDto;
 import org.example.knockin.member.dto.BoMemberDetailDto;
@@ -16,13 +23,14 @@ import org.example.knockin.member.dto.BoMemberListDto;
 import org.example.knockin.meta.dto.BoNoticeDetailDto;
 import org.example.knockin.meta.dto.BoNoticeDto;
 import org.example.knockin.meta.dto.BoNoticeListDto;
-import org.example.knockin.meta.service.impl.NotificationServiceImpl;
+import org.example.knockin.alarm.service.impl.NotificationServiceImpl;
 import org.example.knockin.util.service.impl.BackOfficeServiceImpl;
 import org.example.knockin.verification.dto.BoVerificationApproveListDto;
 import org.example.knockin.verification.dto.BoVerificationCancelListDto;
 import org.example.knockin.verification.dto.BoVerificationDto;
 import org.example.knockin.verification.dto.BoVerificationWaitingDetailDto;
 import org.example.knockin.verification.dto.BoVerificationWaitingListDto;
+import org.example.knockin.verification.event.VerificationBackOfficeEventListener;
 import org.example.knockin.verification.service.impl.AuthenticationServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
 import org.example.knockin.declaration.dto.BoReportDoneListDto;
@@ -30,46 +38,61 @@ import org.example.knockin.declaration.dto.BoReportHiddenDto;
 import org.example.knockin.declaration.dto.BoReportNoActionDto;
 import org.example.knockin.declaration.dto.BoReportSuspendedDto;
 import org.example.knockin.declaration.dto.BoReportWaitListDto;
-import org.example.knockin.declaration.service.impl.DeclarationServiceImpl;
-import org.example.knockin.agreement.entity.Agreement;
-import org.example.knockin.agreement.entity.AgreementType;
-import org.example.knockin.meta.entity.Notification;
+import org.example.knockin.declaration.event.DeclarationBackOfficeEventListener;
+import org.example.knockin.declaration.event.MemberReportCountQueryEventListener;
+import org.example.knockin.declaration.repository.MemberDeclarationRepository;
+import org.example.knockin.declaration.service.DeclarationService;
+import org.example.knockin.alarm.entity.Notification;
 import org.example.knockin.inquiry.dto.BoInquiryDetailDto;
 import org.example.knockin.inquiry.dto.BoInquiryListDto;
 import org.example.knockin.inquiry.dto.BoInquiryReplyDto;
 import org.example.knockin.inquiry.entity.Inquiry;
 import org.example.knockin.inquiry.entity.InquiryComment;
+import org.example.knockin.inquiry.event.InquiryBackOfficeEventListener;
 import org.example.knockin.life.service.impl.LifeStyleServiceImpl;
 import org.example.knockin.life.dto.BoLifeStylePatternDetailDto;
 import org.example.knockin.life.dto.BoLifeStylePatternDto;
 import org.example.knockin.life.dto.BoLifeStylePatternListDto;
-import org.example.knockin.life.entity.LifePattern;
-import org.example.knockin.life.entity.LifePatternInformation;
 import org.example.knockin.life.entity.LifePatternType;
+import org.example.knockin.life.event.LifeBackOfficeEventListener;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
 import org.example.knockin.member.entity.MemberState;
+import org.example.knockin.member.entity.State;
+import org.example.knockin.member.event.MemberBackOfficeEventListener;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
 import org.example.knockin.room.dto.BoRoomTypeDetailDto;
 import org.example.knockin.room.dto.BoRoomTypeDto;
 import org.example.knockin.room.dto.BoRoomTypeListDto;
 import org.example.knockin.room.entity.RoomType;
+import org.example.knockin.room.event.RoomBackOfficeEventListener;
 import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.DeclarationErrorCode;
 import org.example.knockin.global.util.ReportType;
-import org.example.knockin.inquiry.service.impl.InquirieServiceImpl;
+import org.example.knockin.inquiry.service.impl.InquiryServiceImpl;
 import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
+import org.example.knockin.meta.event.ChatFileEventListener;
+import org.example.knockin.meta.event.FileUploadEventListener;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import org.example.knockin.meta.service.FileService;
+import org.example.knockin.meta.repository.FileRepository;
+import org.example.knockin.meta.entity.File;
+import org.example.knockin.room.entity.RoomTypeFile;
+import org.example.knockin.room.entity.RoomExtraOptionFile;
+import org.example.knockin.room.entity.RoomExtraOption;
+import org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -78,11 +101,12 @@ import static org.mockito.Mockito.mock;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("관리자 백오피스 서비스 테스트")
@@ -98,6 +122,9 @@ class BackOfficeServiceImplTest {
     private RoomTypeServiceImpl roomTypeService;
 
     @Mock
+    private RoomExtraOptionServiceImpl roomExtraOptionService;
+
+    @Mock
     private LifeStyleServiceImpl lifeStyleService;
 
     @Mock
@@ -110,16 +137,58 @@ class BackOfficeServiceImplTest {
     private MemberServiceImpl memberService;
 
     @Mock
-    private InquirieServiceImpl inquirieService;
+    private BackOfficeMemberQueryRepository backOfficeMemberQueryRepository;
 
     @Mock
-    private DeclarationServiceImpl declarationService;
+    private MemberDeclarationRepository memberDeclarationRepository;
+
+    @Mock
+    private InquiryServiceImpl inquirieService;
+
+    @Mock
+    private DeclarationService declarationService;
 
     @Mock
     private RoommateBoardServiceImpl roommateBoardService;
 
-    @InjectMocks
+    @Mock
+    private FileRepository fileRepository;
+
+    private AnnotationConfigApplicationContext eventContext;
     private BackOfficeServiceImpl backOfficeService;
+
+    @BeforeEach
+    void registerBackOfficeListeners() {
+        eventContext = new AnnotationConfigApplicationContext();
+        eventContext.registerBean(AgreementService.class, () -> agreementService);
+        eventContext.registerBean(RoomTypeServiceImpl.class, () -> roomTypeService);
+        eventContext.registerBean(RoomExtraOptionServiceImpl.class, () -> roomExtraOptionService);
+        eventContext.registerBean(LifeStyleServiceImpl.class, () -> lifeStyleService);
+        eventContext.registerBean(AuthenticationServiceImpl.class, () -> authenticationService);
+        eventContext.registerBean(NotificationServiceImpl.class, () -> notificationService);
+        eventContext.registerBean(InquiryServiceImpl.class, () -> inquirieService);
+        eventContext.registerBean(MemberServiceImpl.class, () -> memberService);
+        eventContext.registerBean(BackOfficeMemberQueryRepository.class, () -> backOfficeMemberQueryRepository);
+        eventContext.registerBean(MemberDeclarationRepository.class, () -> memberDeclarationRepository);
+        eventContext.registerBean(DeclarationService.class, () -> declarationService);
+        eventContext.registerBean(RoommateBoardServiceImpl.class, () -> roommateBoardService);
+        eventContext.registerBean(FileRepository.class, () -> fileRepository);
+        eventContext.registerBean(FileService.class, () -> fileService);
+        eventContext.register(AgreementBackOfficeEventListener.class, RoomBackOfficeEventListener.class,
+                LifeBackOfficeEventListener.class, VerificationBackOfficeEventListener.class,
+                NoticeBackOfficeEventListener.class, InquiryBackOfficeEventListener.class,
+                MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class,
+                BackOfficeMemberVerificationQueryEventListener.class, MemberReportCountQueryEventListener.class,
+                DeclarationBackOfficeEventListener.class, BoardBackOfficeEventListener.class,
+                ChatFileEventListener.class, FileUploadEventListener.class, BackOfficeServiceImpl.class);
+        eventContext.refresh();
+        backOfficeService = eventContext.getBean(BackOfficeServiceImpl.class);
+    }
+
+    @AfterEach
+    void closeEventContext() {
+        eventContext.close();
+    }
 
     @Test
     @DisplayName("약관 등록 성공 테스트 (saveTerms)")
@@ -131,15 +200,13 @@ class BackOfficeServiceImplTest {
         request.setContents("약관 내용");
         request.setIsRequired(true);
  
-        given(agreementService.findAgreementTypeById(1L)).willReturn(AgreementType.builder().id(1L).name("약관동의").isDeleted(false).build());
- 
         // when
         BoTermsDto.Response response = backOfficeService.saveTerms(request);
  
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(agreementService).saveAgreement(any(Agreement.class));
+        verify(agreementService).saveAgreement(request);
     }
  
     @Test
@@ -152,15 +219,13 @@ class BackOfficeServiceImplTest {
         request.setContents("임시 약관 내용");
         request.setIsRequired(false);
  
-        given(agreementService.findAgreementType(termsId)).willReturn(AgreementType.builder().id(1L).name("약관동의").isDeleted(false).build());
- 
         // when
         BoTermsDto.Response response = backOfficeService.modifyTerms(request, termsId);
  
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(agreementService).modifyTemporaryAgreement(any(Agreement.class));
+        verify(agreementService).modifyTemporaryAgreement(request, termsId);
     }
  
     @Test
@@ -197,14 +262,14 @@ class BackOfficeServiceImplTest {
     void findTermsSuccessTest() {
         // given
         Long termsId = 100L;
-        Agreement agreement = Agreement.builder()
+        BoTermsDetailDto.Response detail = BoTermsDetailDto.Response.builder()
                 .id(termsId)
                 .title("상세 약관")
                 .contents("상세 내용")
+                .createAt(LocalDateTime.now())
                 .build();
-        ReflectionTestUtils.setField(agreement, "createdAt", LocalDateTime.now());
 
-        given(agreementService.findAgreement(termsId)).willReturn(agreement);
+        given(agreementService.findBoAgreement(termsId)).willReturn(detail);
 
         // when
         BoTermsDetailDto.Response response = backOfficeService.findTerms(termsId);
@@ -215,6 +280,7 @@ class BackOfficeServiceImplTest {
         assertThat(response.getTitle()).isEqualTo("상세 약관");
         assertThat(response.getContents()).isEqualTo("상세 내용");
         assertThat(response.getCreateAt()).isNotNull();
+        assertThat(response).isSameAs(detail);
     }
 
     @Test
@@ -248,7 +314,7 @@ class BackOfficeServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(agreementService).modifyAgreement(any(Agreement.class), eq(termsId));
+        verify(agreementService).modifyAgreement(request, termsId);
     }
 
     @Test
@@ -326,6 +392,10 @@ class BackOfficeServiceImplTest {
         RoomType roomType = RoomType.builder().id(roomTypeId).name("원룸").build();
 
         given(roomTypeService.findRoomType(roomTypeId)).willReturn(roomType);
+        given(roomTypeService.findRoomTypeFile(roomType))
+                .willReturn(RoomTypeFile.builder().roomType(roomType).fileId(100L).build());
+        given(fileRepository.findAllById(List.of(100L)))
+                .willReturn(List.of(File.builder().id(100L).savedFileName("room.png").build()));
 
         // when
         BoRoomTypeDetailDto.Response response = backOfficeService.findRoomType(roomTypeId);
@@ -334,6 +404,7 @@ class BackOfficeServiceImplTest {
         assertThat(response).isNotNull();
         assertThat(response.getId()).isEqualTo(roomTypeId);
         assertThat(response.getName()).isEqualTo("원룸");
+        assertThat(response.getImage()).isEqualTo("room.png");
     }
 
     @Test
@@ -350,18 +421,14 @@ class BackOfficeServiceImplTest {
         request.setSort(1);
         request.setDetails(List.of(detail));
 
-        LifePattern lifePattern = LifePattern.builder().id(100L).name("흡연 여부").build();
-
-        given(lifeStyleService.saveLifePattern(any(LifePattern.class))).willReturn(lifePattern);
-
         // when
         BoLifeStylePatternDto.Response response = backOfficeService.saveLifeStylePattern(request, null);
 
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(lifeStyleService).saveLifePattern(any(LifePattern.class));
-        verify(lifeStyleService).saveLifePatternInformation(anyList());
+        verify(lifeStyleService).saveLifePatternLogic(request);
+        verifyNoInteractions(fileService);
     }
 
     @Test
@@ -413,20 +480,14 @@ class BackOfficeServiceImplTest {
         request.setPreferenceDescription("선호조건 설명");
         request.setDetails(List.of(detail));
 
-        LifePattern pattern = spy(LifePattern.builder().id(id).name("흡연 여부").dtype(LifePatternType.BOOLEAN).sort(1).build());
-
-        given(lifeStyleService.findLifeStyle(id)).willReturn(pattern);
-        given(lifeStyleService.findLifeInformationByPattern(pattern)).willReturn(List.of());
-
         // when
         BoLifeStylePatternDto.Response response = backOfficeService.modifyLifeStylePattern(request, id, null);
 
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(lifeStyleService).findLifeInformationByPattern(pattern);
-        verify(lifeStyleService).saveLifeInformation(any(LifePatternInformation.class));
-        verify(pattern).modifyLifePattern("흡연 여부 변경", LifePatternType.BOOLEAN, 2, "생활패턴 설명", "선호조건 설명");
+        verify(lifeStyleService).modifyLifePattern(request, id);
+        verifyNoInteractions(fileService);
     }
 
     @Test
@@ -543,9 +604,6 @@ class BackOfficeServiceImplTest {
         // given
         Long memberId = 1L;
         BoNoticeDto.Request request = new BoNoticeDto.Request("공지 제목", "공지 내용");
-        Member member = mock(Member.class);
-
-        given(memberService.findById(memberId)).willReturn(Optional.of(member));
 
         // when
         BoNoticeDto.Response response = backOfficeService.saveNotice(request, memberId);
@@ -553,22 +611,12 @@ class BackOfficeServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(notificationService).saveNotification(any(Notification.class));
-    }
-
-    @Test
-    @DisplayName("공지사항 등록 시 회원을 찾을 수 없으면 BusinessException 발생")
-    void saveNoticeMemberNotFoundTest() {
-        // given
-        Long memberId = 1L;
-        BoNoticeDto.Request request = new BoNoticeDto.Request("공지 제목", "공지 내용");
-
-        given(memberService.findById(memberId)).willReturn(Optional.empty());
-
-        // when & then
-        assertThatThrownBy(() -> backOfficeService.saveNotice(request, memberId))
-                .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.MEMBER_NOT_FOUND);
+        ArgumentCaptor<Notification> noticeCaptor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationService).saveNotification(noticeCaptor.capture());
+        Notification notice = noticeCaptor.getValue();
+        assertThat(notice.getMemberId()).isEqualTo(memberId);
+        assertThat(notice.getTitle()).isEqualTo(request.getTitle());
+        assertThat(notice.getContents()).isEqualTo(request.getContents());
     }
 
     @Test
@@ -621,14 +669,13 @@ class BackOfficeServiceImplTest {
         Long id = 1L;
         Long memberId = 2L;
         BoNoticeDto.Request request = new BoNoticeDto.Request("수정 제목", "수정 내용");
-        Member member = mock(Member.class);
-        Notification notification = spy(Notification.builder()
+        Notification notification = Notification.builder()
                 .id(id)
+                .memberId(1L)
                 .title("기존 제목")
                 .contents("기존 내용")
-                .build());
+                .build();
 
-        given(memberService.findById(memberId)).willReturn(Optional.of(member));
         given(notificationService.findNotificationById(id)).willReturn(notification);
 
         // when
@@ -637,23 +684,9 @@ class BackOfficeServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(notification).modifyNotification(request, member);
-    }
-
-    @Test
-    @DisplayName("공지사항 수정 시 회원을 찾을 수 없으면 BusinessException 발생")
-    void modifyNoticeMemberNotFoundTest() {
-        // given
-        Long id = 1L;
-        Long memberId = 2L;
-        BoNoticeDto.Request request = new BoNoticeDto.Request("수정 제목", "수정 내용");
-
-        given(memberService.findById(memberId)).willReturn(Optional.empty());
-
-        // when & then
-        assertThatThrownBy(() -> backOfficeService.modifyNotice(request, id, memberId))
-                .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.MEMBER_NOT_FOUND);
+        assertThat(notification.getMemberId()).isEqualTo(memberId);
+        assertThat(notification.getTitle()).isEqualTo(request.getTitle());
+        assertThat(notification.getContents()).isEqualTo(request.getContents());
     }
 
     @Test
@@ -662,13 +695,12 @@ class BackOfficeServiceImplTest {
         // given
         Long id = 1L;
         Long memberId = 2L;
-        Member member = mock(Member.class);
-        Notification notification = spy(Notification.builder()
+        Notification notification = Notification.builder()
                 .id(id)
+                .memberId(1L)
                 .isDeleted(false)
-                .build());
+                .build();
 
-        given(memberService.findById(memberId)).willReturn(Optional.of(member));
         given(notificationService.findNotificationById(id)).willReturn(notification);
 
         // when
@@ -677,22 +709,8 @@ class BackOfficeServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(notification).deleteNotification(member);
-    }
-
-    @Test
-    @DisplayName("공지사항 삭제 시 회원을 찾을 수 없으면 BusinessException 발생")
-    void deleteNoticeMemberNotFoundTest() {
-        // given
-        Long id = 1L;
-        Long memberId = 2L;
-
-        given(memberService.findById(memberId)).willReturn(Optional.empty());
-
-        // when & then
-        assertThatThrownBy(() -> backOfficeService.deleteNotice(id, memberId))
-                .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.MEMBER_NOT_FOUND);
+        assertThat(notification.getMemberId()).isEqualTo(memberId);
+        assertThat(notification.getIsDeleted()).isTrue();
     }
 
     @Test
@@ -704,8 +722,8 @@ class BackOfficeServiceImplTest {
         request.setInquirieId(100L);
         request.setContents("답변 내용");
 
-        Member member = mock(Member.class);
-        Inquiry inquiry = mock(Inquiry.class);
+        Member member = Member.builder().id(memberId).build();
+        Inquiry inquiry = Inquiry.builder().id(100L).memberId(42L).build();
 
         given(memberService.findById(memberId)).willReturn(Optional.of(member));
         given(inquirieService.findInquiryById(100L)).willReturn(inquiry);
@@ -716,7 +734,12 @@ class BackOfficeServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(inquirieService).saveInquirieReply(any(InquiryComment.class));
+        ArgumentCaptor<InquiryComment> commentCaptor = ArgumentCaptor.forClass(InquiryComment.class);
+        verify(inquirieService).saveInquiryReply(commentCaptor.capture());
+        InquiryComment comment = commentCaptor.getValue();
+        assertThat(comment.getMemberId()).isEqualTo(memberId);
+        assertThat(comment.getInquiry()).isSameAs(inquiry);
+        assertThat(comment.getContents()).isEqualTo(request.getContents());
     }
 
     @Test
@@ -730,24 +753,30 @@ class BackOfficeServiceImplTest {
         given(memberService.findById(memberId)).willReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> backOfficeService.saveInquiryReply(request, memberId));
+        assertThatThrownBy(() -> backOfficeService.saveInquiryReply(request, memberId))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.MEMBER_NOT_FOUND);
+        verifyNoInteractions(inquirieService);
     }
 
+    @Test
     @DisplayName("회원 목록 조회 성공 테스트 (findMemberList)")
     void findMemberListSuccessTest() {
         // given
         Pageable pageable = PageRequest.of(0, 10);
-        BoMemberListDto.Response expected = BoMemberListDto.Response.builder().build();
+        BoMemberListDto.Response.MemberInfo memberInfo = new BoMemberListDto.Response.MemberInfo();
+        memberInfo.setId(1L);
+        memberInfo.setName("홍길동");
         BoMemberListDto.Request request = new BoMemberListDto.Request();
 
-        given(memberService.findBackOfficeMemberList(pageable, request)).willReturn(expected);
+        given(backOfficeMemberQueryRepository.findBackOfficeMemberList(pageable, request)).willReturn(List.of(memberInfo));
 
         // when
         BoMemberListDto.Response response = backOfficeService.findMemberList(pageable, request);
 
         // then
-        assertThat(response).isEqualTo(expected);
-        verify(memberService).findBackOfficeMemberList(pageable, request);
+        assertThat(response.getMemberInfoList()).containsExactly(memberInfo);
+        verify(backOfficeMemberQueryRepository).findBackOfficeMemberList(pageable, request);
     }
 
     @Test
@@ -755,18 +784,20 @@ class BackOfficeServiceImplTest {
     void findMemberSuccessTest() {
         // given
         Long id = 1L;
-        Member member = mock(Member.class);
+        Member member = Member.builder().id(id).build();
         BoMemberDetailDto.Response expected = new BoMemberDetailDto.Response();
 
         given(memberService.findById(id)).willReturn(Optional.of(member));
-        given(memberService.findBackOfficeMember(id)).willReturn(expected);
+        given(backOfficeMemberQueryRepository.findBackOfficeMember(id)).willReturn(expected);
+        given(memberDeclarationRepository.countByReportedId(id)).willReturn(2L);
 
         // when
         BoMemberDetailDto.Response response = backOfficeService.findMember(id);
 
         // then
-        assertThat(response).isEqualTo(expected);
-        verify(memberService).findBackOfficeMember(id);
+        assertThat(response).isSameAs(expected);
+        assertThat(response.getReportCount()).isEqualTo(2);
+        verify(backOfficeMemberQueryRepository).findBackOfficeMember(id);
     }
 
     @Test
@@ -780,6 +811,7 @@ class BackOfficeServiceImplTest {
         assertThatThrownBy(() -> backOfficeService.findMember(id))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.MEMBER_NOT_FOUND);
+        verifyNoInteractions(backOfficeMemberQueryRepository, memberDeclarationRepository);
     }
 
     @Test
@@ -980,6 +1012,44 @@ class BackOfficeServiceImplTest {
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
         verify(declarationService).reportSuspended(100L, ReportType.BOARD, "사유");
+        verify(declarationService, never()).findReportedMemberId(any());
+        verifyNoInteractions(memberService);
+    }
+
+    @Test
+    @DisplayName("회원 신고 정지는 신고 ID가 아닌 신고 대상 회원 ID로 상태를 변경한다")
+    void reportSuspendedMemberUsesReportedMemberId() {
+        BoReportSuspendedDto.Request request = new BoReportSuspendedDto.Request(100L, ReportType.MEMBER, "정지 사유");
+        State state = State.builder()
+                .member(Member.builder().id(20L).build())
+                .states(MemberState.ACTIVE)
+                .build();
+        given(declarationService.findReportedMemberId(100L)).willReturn(20L);
+        given(memberService.findStateByMemberId(20L)).willReturn(state);
+
+        BoReportSuspendedDto.Response response = backOfficeService.reportSuspended(request);
+
+        assertThat(response.getUpdatedAt()).isNotNull();
+        assertThat(state.getStates()).isEqualTo(MemberState.INACTIVE);
+        assertThat(state.getRejectReason()).isEqualTo("정지 사유");
+        verify(declarationService).reportSuspended(100L, ReportType.MEMBER, "정지 사유");
+        verify(memberService).findStateByMemberId(20L);
+        verify(memberService, never()).findStateByMemberId(100L);
+    }
+
+    @Test
+    @DisplayName("정지 처리할 신고가 없으면 회원 상태를 조회하거나 변경하지 않는다")
+    void reportSuspendedMissingDeclarationDoesNotChangeMemberState() {
+        BoReportSuspendedDto.Request request = new BoReportSuspendedDto.Request(100L, ReportType.MEMBER, "정지 사유");
+        doThrow(new BusinessException(DeclarationErrorCode.DECLARATION_NOT_FOUND))
+                .when(declarationService).reportSuspended(100L, ReportType.MEMBER, "정지 사유");
+
+        assertThatThrownBy(() -> backOfficeService.reportSuspended(request))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", DeclarationErrorCode.DECLARATION_NOT_FOUND);
+
+        verify(declarationService, never()).findReportedMemberId(any());
+        verifyNoInteractions(memberService);
     }
 
     @Test
@@ -1022,6 +1092,15 @@ class BackOfficeServiceImplTest {
         assertThat(response).isNotNull();
         assertThat(response.getTitle()).isEqualTo("게시글 제목");
         verify(roommateBoardService).findBackOffcieBoard(id);
+    }
+
+    @Test
+    void returnsNullForMissingDetailResponses() {
+        given(roommateBoardService.findBackOffcieBoard(99L)).willReturn(null);
+        given(lifeStyleService.findLifeStylePattern(99L)).willReturn(null);
+
+        assertThat(backOfficeService.findBoard(99L)).isNull();
+        assertThat(backOfficeService.findLifeStylePattern(99L)).isNull();
     }
 
     @Test
@@ -1070,16 +1149,13 @@ class BackOfficeServiceImplTest {
         BoTypeTermsDto.Request request = new BoTypeTermsDto.Request();
         request.setTitle("수정된 약관 유형");
 
-        AgreementType agreementType = spy(AgreementType.builder().id(termTypeId).name("기존 약관 유형").build());
-        given(agreementService.findAgreementTypeById(termTypeId)).willReturn(agreementType);
-
         // when
         BoTypeTermsDto.Response response = backOfficeService.modifyTermType(termTypeId, request);
 
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(agreementType).modifyAgreementType("수정된 약관 유형");
+        verify(agreementService).modifyAgreementType(termTypeId, request);
     }
 
     @Test
@@ -1095,7 +1171,7 @@ class BackOfficeServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(agreementService).saveTermType(any(AgreementType.class));
+        verify(agreementService).saveTermType(request);
     }
 
     @Test
@@ -1111,5 +1187,16 @@ class BackOfficeServiceImplTest {
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
         verify(agreementService).deleteTermType(termTypeId);
+    }
+    @Test
+    void findsRoomExtraOptionImageByFileId() {
+        RoomExtraOption option = RoomExtraOption.builder().id(1L).name("풀옵션").build();
+        given(roomExtraOptionService.findRoomAddOptions(1L)).willReturn(option);
+        given(roomExtraOptionService.findRoomExtraOptionFile(option))
+                .willReturn(RoomExtraOptionFile.builder().roomExtraOption(option).fileId(200L).build());
+        given(fileRepository.findAllById(List.of(200L)))
+                .willReturn(List.of(File.builder().id(200L).savedFileName("option.png").build()));
+
+        assertThat(backOfficeService.findRoomAddOptions(1L).getImage()).isEqualTo("option.png");
     }
 }

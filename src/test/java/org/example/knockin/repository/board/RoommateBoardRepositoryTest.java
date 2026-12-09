@@ -1,32 +1,37 @@
 package org.example.knockin.repository.board;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import jakarta.persistence.EntityManager;
+import com.querydsl.jpa.impl.JPAQueryFactory;
+import org.example.knockin.board.dto.BoBoardListDto;
+import org.example.knockin.board.repository.impl.RoommateBoardRepositoryImpl;
+import org.example.knockin.meta.event.RegionIdsQueryEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import jakarta.persistence.EntityManager;
 import org.example.knockin.board.dto.BoardDetailDto;
-import org.example.knockin.board.repository.RoommateBoardFileRepository;
-import org.example.knockin.board.repository.RoommateBoardInterestRepository;
-import org.example.knockin.board.repository.RoommateBoardOptionRepository;
-import org.example.knockin.board.repository.RoommateBoardRepository;
-import org.example.knockin.global.config.QueryDslConfig;
-import org.example.knockin.board.dto.BoardListDto;
 import org.example.knockin.board.dto.BoardDetailDto.Response.RoomExtraOptionInfo;
-import org.example.knockin.verification.entity.Authentication;
-import org.example.knockin.verification.entity.AuthenticationType;
-import org.example.knockin.verification.entity.LoginProviderType;
+import org.example.knockin.board.dto.BoardListDto;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.entity.RoommateBoardFile;
 import org.example.knockin.board.entity.RoommateBoardInterest;
 import org.example.knockin.board.entity.RoommateBoardOption;
-import org.example.knockin.member.entity.BasicInformationFile;
-import org.example.knockin.meta.entity.File;
-import org.example.knockin.meta.entity.FileType;
+import org.example.knockin.board.repository.RoommateBoardFileRepository;
+import org.example.knockin.board.repository.RoommateBoardInterestRepository;
+import org.example.knockin.board.repository.RoommateBoardOptionRepository;
+import org.example.knockin.board.repository.RoommateBoardRepository;
+import org.example.knockin.board.repository.row.BasicInfoRow;
+import org.example.knockin.board.repository.row.BoardBaseRow;
+import org.example.knockin.board.repository.row.BoardInterestCountRow;
+import org.example.knockin.board.repository.row.BoardThumbnailRow;
+import org.example.knockin.board.repository.row.EditFormRow;
+import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.life.entity.LifePattern;
 import org.example.knockin.life.entity.LifePatternFile;
 import org.example.knockin.life.entity.LifePatternInformation;
@@ -34,31 +39,32 @@ import org.example.knockin.life.entity.LifePatternType;
 import org.example.knockin.life.entity.MemberLifePattern;
 import org.example.knockin.life.entity.PreferenceCondition;
 import org.example.knockin.life.entity.PreferenceConditionWeight;
-import org.example.knockin.member.entity.BasicInformation;
-import org.example.knockin.member.entity.Block;
-import org.example.knockin.member.entity.Gender;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.entity.MemberRole;
-import org.example.knockin.member.entity.MemberState;
-import org.example.knockin.member.entity.State;
-import org.example.knockin.meta.entity.Region;
-import org.example.knockin.room.entity.RoomExtraOption;
-import org.example.knockin.room.entity.RoomExtraOptionFile;
-import org.example.knockin.room.entity.RoomType;
-import org.example.knockin.room.entity.RoomTypeFile;
-import org.example.knockin.verification.repository.AuthenticationRepository;
-import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
-import org.example.knockin.board.repository.row.BasicInfoRow;
-import org.example.knockin.board.repository.row.BoardBaseRow;
-import org.example.knockin.board.repository.row.BoardInterestCountRow;
-import org.example.knockin.board.repository.row.BoardThumbnailRow;
-import org.example.knockin.board.repository.row.EditFormRow;
 import org.example.knockin.life.repository.MemberLifePatternRepository;
 import org.example.knockin.life.repository.PreferenceConditionRepository;
 import org.example.knockin.life.repository.PreferenceConditionWeightRepository;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeightRow;
+import org.example.knockin.member.entity.BasicInformation;
+import org.example.knockin.member.entity.BasicInformationFile;
+import org.example.knockin.member.entity.Block;
+import org.example.knockin.member.entity.Gender;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.member.entity.MemberState;
+import org.example.knockin.member.entity.State;
+import org.example.knockin.meta.entity.File;
+import org.example.knockin.meta.entity.FileType;
+import org.example.knockin.meta.entity.Region;
+import org.example.knockin.room.entity.RoomExtraOption;
+import org.example.knockin.room.entity.RoomExtraOptionFile;
+import org.example.knockin.room.entity.RoomType;
+import org.example.knockin.room.entity.RoomTypeFile;
+import org.example.knockin.verification.entity.Authentication;
+import org.example.knockin.verification.entity.AuthenticationType;
+import org.example.knockin.verification.entity.LoginProviderType;
+import org.example.knockin.verification.repository.AuthenticationRepository;
+import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -75,7 +81,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import(QueryDslConfig.class)
+@Import({QueryDslConfig.class, org.example.knockin.room.event.BoardRoomMetadataQueryEventListener.class,
+        org.example.knockin.meta.event.RoomMetadataQueryEventListener.class,
+        org.example.knockin.meta.event.RegionIdsQueryEventListener.class})
 @DisplayName("룸메이트 게시글 Repository")
 class RoommateBoardRepositoryTest {
 
@@ -105,6 +113,41 @@ class RoommateBoardRepositoryTest {
 
     @Autowired
     private EntityManager entityManager;
+
+    @Autowired private JPAQueryFactory queryFactory;
+    @Autowired private ApplicationEventPublisher eventPublisher;
+
+    @Test
+    @DisplayName("방 유형 이벤트 조회 결과를 페이지네이션 전에 반영하고 누락된 유형의 게시글은 제외한다")
+    void roomTypeMetadataPreservesSearchPaginationAndMyBoardProjection() {
+        LocalDateTime cutoff = LocalDateTime.of(2026, 6, 1, 12, 0);
+        Member writer = persistMember("event-room-type-writer");
+        RoomType type = persistRoomType("Studio");
+        Region region = persistRegion("역삼동", 3, null);
+        RoommateBoard first = persistBoard("first", writer, type, region, cutoff.plusDays(1));
+        RoommateBoard second = persistBoard("second", writer, type, region, cutoff.plusDays(1));
+        RoommateBoard missing = persistBoard("missing", writer, type, region, cutoff.plusDays(1));
+        missing.modifyRoomType(-1L);
+        entityManager.flush();
+        entityManager.clear();
+        var request = defaultRequest();
+        request.setKeyword("  sTuDiO  ");
+        var page = PageRequest.of(0, 1);
+
+        var firstSlice = roommateBoardRepository.search(request, page, cutoff, null);
+        var secondSlice = roommateBoardRepository.search(request, page.next(), cutoff, null);
+        assertThat(firstSlice.getContent()).extracting(BoardBaseRow::boardId).containsExactly(second.getId());
+        assertThat(firstSlice.hasNext()).isTrue();
+        assertThat(secondSlice.getContent()).extracting(BoardBaseRow::boardId).containsExactly(first.getId());
+        assertThat(secondSlice.hasNext()).isFalse();
+        assertThat(firstSlice.getContent().getFirst().roomTypeName()).isEqualTo("Studio");
+        assertThat(roommateBoardRepository.getBasicInfo(missing.getId())).isEmpty();
+        assertThat(roommateBoardRepository.getEditRow(missing.getId())).isEmpty();
+        var ownBoards = roommateBoardRepository.findMyBoardList(PageRequest.of(0, 20), writer.getId());
+        assertThat(ownBoards.getTotalElements()).isEqualTo(2);
+        assertThat(ownBoards.getContent()).extracting(org.example.knockin.board.repository.row.MyRoommateBoardRow::getRoomTypeName)
+                .containsExactly("Studio", "Studio");
+    }
 
     @Test
     @DisplayName("입주 가능시기가 노출 기준일 이전인 게시글은 목록에서 제외한다")
@@ -373,12 +416,12 @@ class RoommateBoardRepositoryTest {
                 "해제한 관심 게시글", owner, roomType, region, visibleEndDate.plusDays(2));
         persistBoard("관심하지 않은 게시글", owner, roomType, region, visibleEndDate.plusDays(3));
         entityManager.persist(RoommateBoardInterest.builder()
-                .member(requester)
+                .memberId(requester.getId())
                 .roommateBoard(activeBoard)
                 .isDeleted(false)
                 .build());
         entityManager.persist(RoommateBoardInterest.builder()
-                .member(requester)
+                .memberId(requester.getId())
                 .roommateBoard(deletedBoard)
                 .isDeleted(true)
                 .build());
@@ -421,12 +464,12 @@ class RoommateBoardRepositoryTest {
         RoommateBoard noInterestBoard = persistBoard(
                 "관심 없는 게시글", owner, roomType, region, LocalDateTime.now().plusDays(1));
         entityManager.persist(RoommateBoardInterest.builder()
-                .member(activeMember)
+                .memberId(activeMember.getId())
                 .roommateBoard(interestedBoard)
                 .isDeleted(false)
                 .build());
         entityManager.persist(RoommateBoardInterest.builder()
-                .member(deletedMember)
+                .memberId(deletedMember.getId())
                 .roommateBoard(interestedBoard)
                 .isDeleted(true)
                 .build());
@@ -742,7 +785,7 @@ class RoommateBoardRepositoryTest {
 
     @Test
     @DisplayName("생활패턴 조회는 회원의 생활패턴 정보를 sort 순서대로 반환한다")
-    void getLifeStyleDtoReturnsMemberLifePatterns() {
+    void findLifestyleRowsByMemberIdReturnsMemberLifePatterns() {
         // Given
         Member member = persistMember("provider-detail-lifestyles");
         LifePattern sleepPattern = persistLifePattern("취침", LifePatternType.SCALE, 2);
@@ -755,24 +798,24 @@ class RoommateBoardRepositoryTest {
         entityManager.clear();
 
         // When
-        List<BoardDetailDto.Response.Lifestyle> lifeStyles =
-                memberLifePatternRepository.getLifeStyleDto(member.getId());
+        List<MatchingLifestyleRow> lifeStyles =
+                memberLifePatternRepository.findLifestyleRowsByMemberId(member.getId());
         List<MatchingLifestyleRow> matchingRows =
                 memberLifePatternRepository.findAllLifestyleByMemberIdIn(List.of(member.getId()));
 
         // Then
         assertThat(lifeStyles)
-                .extracting(BoardDetailDto.Response.Lifestyle::getName)
+                .extracting(MatchingLifestyleRow::name)
                 .containsExactly("방문객", "취침");
         assertThat(lifeStyles)
-                .filteredOn(lifeStyle -> lifeStyle.getName().equals("취침"))
+                .filteredOn(lifeStyle -> lifeStyle.name().equals("취침"))
                 .singleElement()
                 .satisfies(lifeStyle -> {
-                    assertThat(lifeStyle.getLifestyleId()).isNotNull();
-                    assertThat(lifeStyle.getValue()).isEqualTo("23:00");
-                    assertThat(lifeStyle.getDescription()).isEqualTo("일찍 자요");
-                    assertThat(lifeStyle.getType()).isEqualTo(LifePatternType.SCALE);
-                    assertThat(lifeStyle.getImageUrl()).isEqualTo("sleep.png");
+                    assertThat(lifeStyle.lifestyleId()).isNotNull();
+                    assertThat(lifeStyle.value()).isEqualTo("23:00");
+                    assertThat(lifeStyle.description()).isEqualTo("일찍 자요");
+                    assertThat(lifeStyle.type()).isEqualTo(LifePatternType.SCALE);
+                    assertThat(lifeStyle.imageUrl()).isEqualTo("sleep.png");
                 });
         assertThat(matchingRows)
                 .extracting(MatchingLifestyleRow::name, MatchingLifestyleRow::imageUrl)
@@ -784,7 +827,7 @@ class RoommateBoardRepositoryTest {
 
     @Test
     @DisplayName("선호 룸메이트 조건 조회는 조건의 이름과 표시 정보를 반환한다")
-    void getConditionDtoByMemberIdReturnsPreferenceConditions() {
+    void findConditionRowsByMemberIdReturnsPreferenceConditions() {
         // Given
         Member member = persistMember("provider-detail-conditions");
         LifePattern smokingPattern = persistLifePattern("흡연", LifePatternType.BOOLEAN);
@@ -794,20 +837,20 @@ class RoommateBoardRepositoryTest {
         entityManager.clear();
 
         // When
-        List<BoardDetailDto.Response.Condition> conditions =
-                preferenceConditionRepository.getConditionDtoByMemberId(member.getId());
+        List<MatchingPreferenceConditionRow> conditions =
+                preferenceConditionRepository.findConditionRowsByMemberId(member.getId());
         List<MatchingPreferenceConditionRow> matchingRows =
                 preferenceConditionRepository.findAllPreferenceConditionByMemberIdIn(List.of(member.getId()));
 
         // Then
         assertThat(conditions).singleElement()
                 .satisfies(condition -> {
-                    assertThat(condition.getConditionId()).isNotNull();
-                    assertThat(condition.getName()).isEqualTo("흡연");
-                    assertThat(condition.getValue()).isEqualTo("비흡연");
-                    assertThat(condition.getDescription()).isEqualTo("비흡연 선호");
-                    assertThat(condition.getType()).isEqualTo(LifePatternType.BOOLEAN);
-                    assertThat(condition.getImageUrl()).isEqualTo("smoking.png");
+                    assertThat(condition.conditionId()).isNotNull();
+                    assertThat(condition.name()).isEqualTo("흡연");
+                    assertThat(condition.value()).isEqualTo("비흡연");
+                    assertThat(condition.description()).isEqualTo("비흡연 선호");
+                    assertThat(condition.type()).isEqualTo(LifePatternType.BOOLEAN);
+                    assertThat(condition.imageUrl()).isEqualTo("smoking.png");
                 });
         assertThat(matchingRows).singleElement()
                 .satisfies(row -> assertThat(row.imageUrl()).isEqualTo("smoking.png"));
@@ -815,7 +858,7 @@ class RoommateBoardRepositoryTest {
 
     @Test
     @DisplayName("중요 조건 조회는 회원이 선택한 중요 조건명을 반환한다")
-    void getConditionWeightDtoByMemberIdReturnsPreferenceConditionWeights() {
+    void findConditionWeightRowsByMemberIdReturnsPreferenceConditionWeights() {
         // Given
         Member member = persistMember("provider-detail-condition-weights");
         LifePattern sleepPattern = persistLifePattern("취침", LifePatternType.SCALE, 2);
@@ -828,21 +871,21 @@ class RoommateBoardRepositoryTest {
         entityManager.clear();
 
         // When
-        List<BoardDetailDto.Response.ConditionWeight> conditionWeights =
-                preferenceConditionWeightRepository.getConditionWeightDtoByMemberId(member.getId());
+        List<MatchingPreferenceConditionWeightRow> conditionWeights =
+                preferenceConditionWeightRepository.findConditionWeightRowsByMemberId(member.getId());
         List<MatchingPreferenceConditionWeightRow> matchingRows =
                 preferenceConditionWeightRepository.findAllPreferenceConditionWeightByMemberIdIn(
                         List.of(member.getId()));
 
         // Then
         assertThat(conditionWeights)
-                .extracting(BoardDetailDto.Response.ConditionWeight::getName)
+                .extracting(MatchingPreferenceConditionWeightRow::name)
                 .containsExactlyInAnyOrder("취침", "소음");
         assertThat(conditionWeights)
-                .extracting(BoardDetailDto.Response.ConditionWeight::getWeightConditionId)
+                .extracting(MatchingPreferenceConditionWeightRow::conditionWeightId)
                 .doesNotContainNull();
         assertThat(conditionWeights)
-                .extracting(BoardDetailDto.Response.ConditionWeight::getImageUrl)
+                .extracting(MatchingPreferenceConditionWeightRow::imageUrl)
                 .containsExactlyInAnyOrder("sleep.png", "noise.png");
         assertThat(matchingRows)
                 .extracting(MatchingPreferenceConditionWeightRow::name,
@@ -949,6 +992,144 @@ class RoommateBoardRepositoryTest {
         assertThat(foundBoard.getHits()).isZero();
     }
 
+    @Test
+    void regionFiltersAndKeywordsApplyBeforePaginationAndExcludeMissingRegions() {
+        LocalDateTime cutoff = LocalDateTime.of(2026, 6, 1, 12, 0);
+        Member writer = persistMember("region-filter-writer");
+        RoomType type = persistRoomType("원룸");
+        Region city = persistRegion("Seoul", 1, null);
+        Region district = persistRegion("Gangnam", 2, city);
+        Region town = persistRegion("Yeoksam", 3, district);
+        Region otherRegion = persistRegion("Busan", 1, null);
+        RoommateBoard first = persistBoard("first", writer, type, town, cutoff.plusDays(1));
+        RoommateBoard second = persistBoard("second", writer, type, town, cutoff.plusDays(1));
+        persistBoard("other", writer, type, otherRegion, cutoff.plusDays(1));
+        RoommateBoard missing = persistBoard("Seoul missing", writer, type, town, cutoff.plusDays(1));
+        missing.modifyRegion(-1L);
+        entityManager.flush();
+        entityManager.clear();
+
+        for (Long regionId : List.of(city.getId(), district.getId(), town.getId())) {
+            BoardListDto.Request request = defaultRequest();
+            request.setRegionIds(java.util.Arrays.asList(regionId, null, regionId));
+            request.setKeyword("  sEoUL  ");
+            var firstPage = roommateBoardRepository.search(request, PageRequest.of(0, 1), cutoff, null);
+            var secondPage = roommateBoardRepository.search(request, PageRequest.of(1, 1), cutoff, null);
+            assertThat(firstPage.getContent()).extracting(BoardBaseRow::boardId).containsExactly(second.getId());
+            assertThat(firstPage.hasNext()).isTrue();
+            assertThat(secondPage.getContent()).extracting(BoardBaseRow::boardId).containsExactly(first.getId());
+            assertThat(secondPage.hasNext()).isFalse();
+            assertThat(firstPage.getContent().getFirst().grandParentRegionName()).isEqualTo("Seoul");
+        }
+        assertThat(roommateBoardRepository.getBasicInfo(missing.getId())).isEmpty();
+        assertThat(roommateBoardRepository.getEditRow(missing.getId())).isEmpty();
+        var ownBoards = roommateBoardRepository.findMyBoardList(PageRequest.of(0, 1), writer.getId());
+        assertThat(ownBoards.getTotalElements()).isEqualTo(3);
+        assertThat(ownBoards.getContent()).extracting("boardId").doesNotContain(missing.getId());
+    }
+
+    @Test
+    void imageLimitIsAppliedAfterRemovingMissingAndDeletedFiles() {
+        Member writer = persistMember("filtered-files-writer");
+        RoomType type = persistRoomType("원룸");
+        Region region = persistRegion("서울", 1, null);
+        RoommateBoard board = persistBoard("images", writer, type, region, LocalDateTime.of(2027, 1, 1, 0, 0));
+        for (int i = 0; i < 12; i++) {
+            File file = persistFile("deleted-" + i + ".jpg");
+            file.softDelete();
+            persistBoardFile(board, file, true);
+        }
+        entityManager.persist(RoommateBoardFile.builder().roommateBoard(board).fileId(-1L).isThumbnail(true).build());
+        for (int i = 0; i < 11; i++) persistBoardFile(board, persistFile("active-" + i + ".jpg"), false);
+        persistBoardFile(board, persistFile("active-thumbnail.jpg"), true);
+        entityManager.flush();
+        entityManager.clear();
+
+        var images = roommateBoardFileRepository.getFileDetailDtoByBoardId(board.getId());
+        assertThat(images).hasSize(10);
+        assertThat(images.getFirst().getUrl()).isEqualTo("active-thumbnail.jpg");
+        assertThat(images).extracting(BoardDetailDto.Response.FileDetailDto::getUrl)
+                .containsExactly("active-thumbnail.jpg", "active-0.jpg", "active-1.jpg", "active-2.jpg",
+                        "active-3.jpg", "active-4.jpg", "active-5.jpg", "active-6.jpg", "active-7.jpg", "active-8.jpg");
+        assertThat(roommateBoardFileRepository.findThumbnailsByBoardIds(List.of(board.getId())))
+                .extracting(BoardThumbnailRow::imageUrl).containsExactly("active-thumbnail.jpg");
+    }
+
+    @Test
+    void deletedLatestMemberImageDoesNotFallBackToOlderImage() {
+        Member writer = persistMember("deleted-profile-image-writer");
+        RoomType type = persistRoomType("원룸");
+        Region region = persistRegion("서울", 1, null);
+        BasicInformation basic = persistBasicInformation(writer, "작성자", Gender.MALE, "writer@example.com");
+        persistBasicInformationFile(basic, persistFile("old-profile.jpg"));
+        File deleted = persistFile("deleted-profile.jpg");
+        deleted.softDelete();
+        persistBasicInformationFile(basic, deleted);
+        RoommateBoard board = persistBoard("profile image", writer, type, region, LocalDateTime.of(2027, 1, 1, 0, 0));
+        entityManager.flush();
+        entityManager.clear();
+
+        var list = roommateBoardRepository.search(defaultRequest(), PageRequest.of(0, 10), null, null);
+        assertThat(list.getContent()).singleElement().satisfies(row -> {
+            assertThat(row.memberName()).isEqualTo("작성자");
+            assertThat(row.memberProfileImageUrl()).isNull();
+        });
+        assertThat(roommateBoardRepository.getBasicInfo(board.getId()).orElseThrow().memberProfileImageUrl()).isNull();
+        assertThat(roommateBoardRepository.findMyBoardList(PageRequest.of(0, 10), writer.getId()).getContent())
+                .singleElement().satisfies(row -> assertThat(row.getMemberProfileImageUrl()).isNull());
+    }
+
+    @Test
+    void backOfficePreservesMissingRegionsDeletedThumbnailsAndCaseSensitiveSearch() {
+        Member writer = persistMember("back-office-meta-writer");
+        persistBasicInformation(writer, "작성자", Gender.MALE, "writer@example.com");
+        RoomType type = persistRoomType("원룸");
+        Region city = persistRegion("Seoul", 1, null);
+        Region district = persistRegion("Gangnam", 2, city);
+        Region town = persistRegion("Yeoksam", 3, district);
+        RoommateBoard board = persistBoard("matching", writer, type, town, LocalDateTime.of(2027, 1, 1, 0, 0));
+        RoommateBoard missing = persistBoard("orphan", writer, type, town, LocalDateTime.of(2027, 1, 1, 0, 0), null);
+        missing.modifyRegion(-1L);
+        File image = persistFile("deleted-thumbnail.jpg");
+        image.softDelete();
+        persistBoardFile(board, image, true);
+        entityManager.flush();
+        entityManager.clear();
+
+        var rows = roommateBoardRepository.findBackOfficeBoardList(PageRequest.of(0, 10), new BoBoardListDto.Request(null, null));
+        assertThat(rows).extracting(BoBoardListDto.Response.BoardInfo::getRegion)
+                .containsExactlyInAnyOrder("Seoul Gangnam Yeoksam", "  ");
+        assertThat(roommateBoardRepository.findBackOfficeBoardList(PageRequest.of(0, 10), new BoBoardListDto.Request("Seoul", null)))
+                .extracting(BoBoardListDto.Response.BoardInfo::getId).containsExactly(board.getId());
+        assertThat(roommateBoardRepository.findBackOfficeBoardList(PageRequest.of(0, 10), new BoBoardListDto.Request("seoul", null)))
+                .isEmpty();
+        var detail = roommateBoardRepository.findBackOffcieBoard(board.getId());
+        assertThat(detail.getThumbnailImage()).isEqualTo("deleted-thumbnail.jpg");
+        assertThat(detail.getRegion()).isEqualTo("Seoul Gangnam Yeoksam");
+        assertThat(detail.getDeposit()).isEqualTo(1000L);
+        assertThat(detail.getMonthlyRent()).isEqualTo(50L);
+        var missingDetail = roommateBoardRepository.findBackOffcieBoard(missing.getId());
+        assertThat(missingDetail.getRegion()).isEqualTo("  ");
+        assertThat(missingDetail.getThumbnailImage()).isNull();
+        assertThat(missingDetail.isComeableDateNegotiable()).isFalse();
+        assertThat(roommateBoardRepository.findBackOffcieBoard(-1L)).isNull();
+    }
+
+    @Test
+    void missingOrFailingRegionListenerDoesNotSilentlyBroadenSearch() {
+        RoommateBoardRepositoryImpl missing = new RoommateBoardRepositoryImpl(queryFactory, event -> {
+            if (!(event instanceof RegionIdsQueryEvent)) eventPublisher.publishEvent(event);
+        });
+        assertThatThrownBy(() -> missing.search(defaultRequest(), PageRequest.of(0, 10), null, null))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("RegionIdsQueryEvent");
+        IllegalStateException failure = new IllegalStateException("지역 조회 실패");
+        RoommateBoardRepositoryImpl failing = new RoommateBoardRepositoryImpl(queryFactory, event -> {
+            if (event instanceof RegionIdsQueryEvent) throw failure;
+            eventPublisher.publishEvent(event);
+        });
+        assertThatThrownBy(() -> failing.search(defaultRequest(), PageRequest.of(0, 10), null, null)).isSameAs(failure);
+    }
+
     private BoardListDto.Request defaultRequest() {
         return request(null, null, null, null, null, null, null);
     }
@@ -1052,14 +1233,14 @@ class RoommateBoardRepositoryTest {
             Boolean comeableDateNegotiable
     ) {
         RoommateBoard board = RoommateBoard.builder()
-                .member(member)
+                .memberId(member.getId())
                 .title(title)
                 .contents("테스트 게시글 내용")
                 .deposit(1_000)
                 .monthlyRent(50)
                 .managementCost(10)
-                .roomType(roomType)
-                .region(region)
+                .roomTypeId(roomType.getId())
+                .regionId(region.getId())
                 .comeableDateNegotiable(comeableDateNegotiable)
                 .comeableDate(comeableDate)
                 .build();
@@ -1081,7 +1262,7 @@ class RoommateBoardRepositoryTest {
     private RoomTypeFile persistRoomTypeFile(RoomType roomType, File file) {
         RoomTypeFile roomTypeFile = RoomTypeFile.builder()
                 .roomType(roomType)
-                .file(file)
+                .fileId(file.getId())
                 .build();
         entityManager.persist(roomTypeFile);
         return roomTypeFile;
@@ -1090,7 +1271,7 @@ class RoommateBoardRepositoryTest {
     private RoomExtraOptionFile persistRoomExtraOptionFile(RoomExtraOption roomExtraOption, File file) {
         RoomExtraOptionFile roomExtraOptionFile = RoomExtraOptionFile.builder()
                 .roomExtraOption(roomExtraOption)
-                .file(file)
+                .fileId(file.getId())
                 .build();
         entityManager.persist(roomExtraOptionFile);
         return roomExtraOptionFile;
@@ -1099,7 +1280,7 @@ class RoommateBoardRepositoryTest {
     private LifePatternFile persistLifePatternFile(LifePattern lifePattern, File file) {
         LifePatternFile lifePatternFile = LifePatternFile.builder()
                 .lifePattern(lifePattern)
-                .file(file)
+                .fileId(file.getId())
                 .build();
         entityManager.persist(lifePatternFile);
         return lifePatternFile;
@@ -1108,7 +1289,7 @@ class RoommateBoardRepositoryTest {
     private BasicInformationFile persistBasicInformationFile(BasicInformation basicInformation, File file) {
         BasicInformationFile basicInformationFile = newInstance(BasicInformationFile.class);
         ReflectionTestUtils.setField(basicInformationFile, "basicInformation", basicInformation);
-        ReflectionTestUtils.setField(basicInformationFile, "file", file);
+        ReflectionTestUtils.setField(basicInformationFile, "fileId", file.getId());
         entityManager.persist(basicInformationFile);
         return basicInformationFile;
     }
@@ -1116,7 +1297,7 @@ class RoommateBoardRepositoryTest {
     private RoommateBoardFile persistBoardFile(RoommateBoard board, File file, boolean isThumbnail) {
         RoommateBoardFile roommateBoardFile = RoommateBoardFile.builder()
                 .roommateBoard(board)
-                .file(file)
+                .fileId(file.getId())
                 .isThumbnail(isThumbnail)
                 .build();
         entityManager.persist(roommateBoardFile);
@@ -1134,7 +1315,7 @@ class RoommateBoardRepositoryTest {
     private RoommateBoardOption persistRoommateBoardOption(RoommateBoard board, RoomExtraOption option) {
         RoommateBoardOption roommateBoardOption = newInstance(RoommateBoardOption.class);
         ReflectionTestUtils.setField(roommateBoardOption, "roommateBoard", board);
-        ReflectionTestUtils.setField(roommateBoardOption, "roomExtraOption", option);
+        ReflectionTestUtils.setField(roommateBoardOption, "roomExtraOptionId", option.getId());
         entityManager.persist(roommateBoardOption);
         return roommateBoardOption;
     }
@@ -1166,7 +1347,7 @@ class RoommateBoardRepositoryTest {
 
     private MemberLifePattern persistMemberLifePattern(Member member, LifePatternInformation information) {
         MemberLifePattern memberLifePattern = MemberLifePattern.builder()
-                .member(member)
+                .memberId(member.getId())
                 .lifePatternInformation(information)
                 .build();
         entityManager.persist(memberLifePattern);
@@ -1175,7 +1356,7 @@ class RoommateBoardRepositoryTest {
 
     private PreferenceCondition persistPreferenceCondition(Member member, LifePatternInformation information) {
         PreferenceCondition preferenceCondition = newInstance(PreferenceCondition.class);
-        ReflectionTestUtils.setField(preferenceCondition, "member", member);
+        ReflectionTestUtils.setField(preferenceCondition, "memberId", member.getId());
         ReflectionTestUtils.setField(preferenceCondition, "lifePatternInformation", information);
         entityManager.persist(preferenceCondition);
         return preferenceCondition;
@@ -1183,7 +1364,7 @@ class RoommateBoardRepositoryTest {
 
     private PreferenceConditionWeight persistPreferenceConditionWeight(Member member, LifePattern pattern) {
         PreferenceConditionWeight preferenceConditionWeight = PreferenceConditionWeight.builder()
-                .member(member)
+                .memberId(member.getId())
                 .lifePattern(pattern)
                 .build();
         entityManager.persist(preferenceConditionWeight);
@@ -1192,7 +1373,7 @@ class RoommateBoardRepositoryTest {
 
     private Authentication persistAuthentication(Member member, AuthenticationType type) {
         Authentication authentication = newInstance(Authentication.class);
-        ReflectionTestUtils.setField(authentication, "member", member);
+        ReflectionTestUtils.setField(authentication, "memberId", member.getId());
         ReflectionTestUtils.setField(authentication, "type", type);
         ReflectionTestUtils.setField(authentication, "email", "auth@example.com");
         ReflectionTestUtils.setField(authentication, "code", "123456");

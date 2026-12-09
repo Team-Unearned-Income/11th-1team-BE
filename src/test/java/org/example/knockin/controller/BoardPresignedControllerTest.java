@@ -12,8 +12,6 @@ import org.example.knockin.board.dto.BoardPreSignedDto;
 import org.example.knockin.board.dto.BoardPreSignedModifyDto;
 import org.example.knockin.board.service.RoommateBoardService;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
-import org.example.knockin.mate.service.RoommateMatchingService;
-import org.example.knockin.member.entity.Member;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -39,8 +37,8 @@ class BoardPresignedControllerTest {
     @BeforeEach
     void setUp() {
         var details = mock(PrincipalDetails.class);
-        when(details.getMember()).thenReturn(Member.builder().id(42L).build());
-        mvc = MockMvcBuilders.standaloneSetup(new RoomMateController(service, mock(RoommateMatchingService.class)))
+        when(details.getMemberId()).thenReturn(42L);
+        mvc = MockMvcBuilders.standaloneSetup(new RoomMateController(service, mock(org.springframework.context.ApplicationEventPublisher.class)))
                 .setCustomArgumentResolvers(new HandlerMethodArgumentResolver() {
                     public boolean supportsParameter(MethodParameter p) { return p.getParameterType() == PrincipalDetails.class; }
                     public Object resolveArgument(MethodParameter p, ModelAndViewContainer c, NativeWebRequest r, WebDataBinderFactory f) {

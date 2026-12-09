@@ -1,5 +1,7 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.support.IsolatedExternalServices;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.reflect.Constructor;
@@ -38,7 +40,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest
+@IsolatedExternalServices
+@SpringBootTest(properties = "seed.load-test.records-per-entity=0")
 @ActiveProfiles("test")
 @Tag("performance")
 @DisplayName("룸메이트 게시글 좋아요 락 성능 관찰")
@@ -229,14 +232,14 @@ class RoommateBoardInterestLockPerformanceTest {
 
     private RoommateBoard createBoard(Member member, RoomType roomType, Region region, String title) {
         return RoommateBoard.builder()
-                .member(member)
+                .memberId(member.getId())
                 .title(title)
                 .contents("락 성능 관찰용 게시글")
                 .deposit(1_000)
                 .monthlyRent(50)
                 .managementCost(10)
-                .roomType(roomType)
-                .region(region)
+                .roomTypeId(roomType.getId())
+                .regionId(region.getId())
                 .comeableDate(LocalDateTime.of(2026, 7, 1, 9, 0))
                 .build();
     }

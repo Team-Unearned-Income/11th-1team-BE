@@ -1,11 +1,11 @@
 package org.example.knockin.service.impl;
  
-import org.example.knockin.agreement.service.impl.MemberAgreementServiceImpl;
 import org.example.knockin.board.dto.MyBoardListDto;
-import org.example.knockin.agreement.entity.AgreementLog;
-import org.example.knockin.agreement.entity.MemberAgreement;
-import org.example.knockin.mate.service.impl.MetaServiceImpl;
+import org.example.knockin.agreement.event.MemberAgreementEventListener;
+import org.example.knockin.agreement.service.impl.AgreementServiceImpl;
+import org.example.knockin.board.event.MemberBoardListQueryEventListener;
 import org.example.knockin.member.dto.ModifyProfileBasicDto;
+import org.example.knockin.member.dto.ModifyProfileAllDto;
 import org.example.knockin.member.dto.ProfileVisibilityDto;
 import org.example.knockin.member.dto.SaveProfileAllDto;
 import org.example.knockin.member.dto.SaveProfileBasicDto;
@@ -18,40 +18,55 @@ import org.example.knockin.member.service.impl.MemberPrivacyServiceImpl;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
 import org.example.knockin.meta.entity.Region;
 import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.AuthErrorCode;
+import org.example.knockin.global.exception.FileErrorCode;
+import org.example.knockin.global.exception.OnBoardErrorCode;
 import org.example.knockin.board.service.RoommateBoardService;
-import org.example.knockin.life.service.impl.LifeStyleServiceImpl;
 import org.example.knockin.life.service.impl.MemberLifePatternService;
 import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
 import org.example.knockin.life.dto.ModifyProfileLifeStyleDto;
 import org.example.knockin.life.dto.SavePreferencesConditionsDto;
 import org.example.knockin.life.dto.SaveProfileLifeStyleDto;
-import org.example.knockin.life.entity.LifePattern;
-import org.example.knockin.life.entity.LifePatternInformation;
-import org.example.knockin.life.entity.MemberLifePattern;
-import org.example.knockin.life.entity.PreferenceConditionWeight;
-import org.example.knockin.life.entity.PreferenceConditionWeightLog;
-import org.example.knockin.mate.service.impl.MyRoomMateServiceImpl;
+import org.example.knockin.life.event.MemberLifestyleEventListener;
+import org.example.knockin.life.event.MemberPreferencesEventListener;
+import org.example.knockin.mate.entity.MyRoommate;
+import org.example.knockin.mate.event.ChatRoommateEventListener;
+import org.example.knockin.mate.repository.MyRoommateRepository;
+import org.example.knockin.meta.entity.FileType;
+import org.example.knockin.meta.event.ProfileImageSaveEventListener;
+import org.example.knockin.meta.event.RegionQueryEventListener;
+import org.example.knockin.meta.service.FileService;
+import org.example.knockin.meta.service.impl.RegionServiceImpl;
 import org.example.knockin.room.dto.ModifyProfileRoomInfoDto;
 import org.example.knockin.room.dto.SaveProfileRoomInfoDto;
 import org.example.knockin.room.entity.RoomOfferProfile;
 import org.example.knockin.room.entity.RoomProfileType;
 import org.example.knockin.room.entity.RoomSeekerProfile;
 import org.example.knockin.room.entity.RoomType;
+import org.example.knockin.room.event.MemberRoomProfileEventListener;
+import org.example.knockin.room.service.impl.RoomProfileOnboardingService;
 import org.example.knockin.room.service.impl.RoomProfileServiceImpl;
 import org.example.knockin.room.service.impl.RoomSeekerProfileRegionServiceImpl;
 import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
-import org.example.knockin.util.service.impl.OnBoardingServiceImpl;
+import org.example.knockin.support.ChatEventTestPublisher;
+import org.example.knockin.member.service.impl.OnBoardingServiceImpl;
+import org.example.knockin.verification.dto.MyVerificationListDto;
+import org.example.knockin.verification.event.MemberVerificationListQueryEventListener;
+import org.example.knockin.verification.service.impl.AuthenticationServiceImpl;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.mock.web.MockMultipartFile;
 
+import java.io.IOException;
 import java.util.*;
  
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,19 +80,20 @@ class OnBoardingServiceImplTest {
  
     @Mock private BasicInformationServiceImpl basicInformationService;
     @Mock private MemberServiceImpl memberService;
-    @Mock private MemberAgreementServiceImpl memberAgreementService;
+    @Mock private AgreementServiceImpl agreementService;
     @Mock private MemberLifePatternService memberLifePatternService;
     @Mock private RoomProfileServiceImpl roomProfileService;
     @Mock private RoomTypeServiceImpl roomTypeService;
     @Mock private RoomSeekerProfileRegionServiceImpl roomSeekerProfileRegionService;
-    @Mock private MetaServiceImpl metaService;
+    @Mock private RegionServiceImpl regionService;
     @Mock private PreferenceConditionServiceImpl preferenceConditionService;
-    @Mock private LifeStyleServiceImpl lifeStyleService;
     @Mock private MemberPrivacyServiceImpl memberPrivacyService;
-    @Mock private MyRoomMateServiceImpl myRoomMateService;
+    @Mock private MyRoommateRepository myRoommateRepository;
     @Mock private RoommateBoardService roommateBoardService;
+    @Mock private AuthenticationServiceImpl authenticationService;
+    @Mock private FileService fileService;
  
-    @InjectMocks
+    private ChatEventTestPublisher events;
     private OnBoardingServiceImpl onBoardingService;
  
     private Member member;
@@ -85,10 +101,27 @@ class OnBoardingServiceImplTest {
  
     @BeforeEach
     void setUp() {
+        var roomOnboarding = new RoomProfileOnboardingService(roomProfileService, roomTypeService,
+                roomSeekerProfileRegionService, event -> events.publishEvent(event));
+        events = new ChatEventTestPublisher(
+                new MemberAgreementEventListener(agreementService),
+                new MemberLifestyleEventListener(memberLifePatternService),
+                new MemberPreferencesEventListener(preferenceConditionService),
+                new MemberRoomProfileEventListener(roomOnboarding, roomProfileService),
+                new RegionQueryEventListener(regionService),
+                new ChatRoommateEventListener(myRoommateRepository, null, null),
+                new MemberBoardListQueryEventListener(roommateBoardService),
+                new MemberVerificationListQueryEventListener(authenticationService),
+                new ProfileImageSaveEventListener(fileService));
+        onBoardingService = new OnBoardingServiceImpl(basicInformationService, memberService, memberPrivacyService, events);
         member = Member.builder().id(memberId).build();
         lenient().when(memberService.findById(memberId)).thenReturn(Optional.of(member));
-        lenient().when(memberService.isOnBoarding(any())).thenReturn(true);
         lenient().when(memberPrivacyService.findByMember(any())).thenReturn(Collections.emptyList());
+    }
+
+    @AfterEach
+    void closeEventPublisher() {
+        events.close();
     }
  
     @Test
@@ -100,14 +133,12 @@ class OnBoardingServiceImplTest {
                 .build();
  
         given(basicInformationService.save(any(BasicInformation.class))).willReturn(mock(BasicInformation.class));
-        given(metaService.findByAgreementLogIsCurrent(any())).willReturn(List.of(mock(AgreementLog.class)));
-        given(memberAgreementService.saveAll(any())).willReturn(List.of(mock(MemberAgreement.class)));
  
         SaveProfileBasicDto.Response response = onBoardingService.saveBasicInfoLogic(request, memberId);
  
         assertThat(response).isNotNull();
         verify(basicInformationService).save(any(BasicInformation.class));
-        verify(memberAgreementService).saveAll(any());
+        verify(agreementService).saveMemberAgreement(request.getTerms(), memberId);
         verify(memberPrivacyService).save(any());
     }
  
@@ -122,19 +153,41 @@ class OnBoardingServiceImplTest {
         BasicInformation existingBasic = mock(BasicInformation.class);
         given(basicInformationService.findByMember(any())).willReturn(List.of(existingBasic));
         
-        MemberAgreement memberAgreement = mock(MemberAgreement.class);
-        AgreementLog agreementLog = mock(AgreementLog.class);
-        given(memberAgreement.getAgreementLog()).willReturn(agreementLog);
-        given(agreementLog.getId()).willReturn(1L);
-        
-        given(memberAgreementService.findByMember(any())).willReturn(List.of(memberAgreement));
-        given(metaService.findByAgreementLogIsCurrent(any())).willReturn(List.of(agreementLog));
-
         SaveProfileBasicDto.Response response = onBoardingService.saveBasicInfoLogic(request, memberId);
 
         assertThat(response).isNotNull();
         verify(existingBasic).modifyBasicInformation(any());
         verify(basicInformationService, never()).save(any(BasicInformation.class));
+        verify(agreementService).saveMemberAgreement(request.getTerms(), memberId);
+    }
+
+    @Test
+    @DisplayName("약관 저장에 실패하면 프로필 공개 상태를 변경하지 않는다")
+    void saveBasicInfoLogic_FailsWhenAgreementSaveFails() {
+        SaveProfileBasicDto.Request request = SaveProfileBasicDto.Request.builder()
+                .name("홍길동").terms(List.of(10L, 20L)).build();
+        given(basicInformationService.save(any(BasicInformation.class))).willReturn(mock(BasicInformation.class));
+        given(agreementService.saveMemberAgreement(request.getTerms(), memberId)).willReturn(true);
+
+        assertThatThrownBy(() -> onBoardingService.saveBasicInfoLogic(request, memberId))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(OnBoardErrorCode.ONBOARD_TERM_SAVE_ERROR));
+
+        verifyNoInteractions(memberPrivacyService);
+    }
+
+    @Test
+    @DisplayName("회원이 없으면 기본 정보와 약관을 저장하지 않는다")
+    void saveBasicInfoLogic_FailsBeforeAgreementSaveWhenMemberMissing() {
+        SaveProfileBasicDto.Request request = SaveProfileBasicDto.Request.builder()
+                .terms(List.of(10L)).build();
+        given(memberService.findById(memberId)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> onBoardingService.saveBasicInfoLogic(request, memberId))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(AuthErrorCode.MEMBER_NOT_FOUND));
+
+        verifyNoInteractions(basicInformationService, agreementService);
     }
 
     @Test
@@ -144,13 +197,31 @@ class OnBoardingServiceImplTest {
                 .lifestyles(List.of(1L))
                 .build();
  
-        given(metaService.findByLifeStyle(any())).willReturn(List.of(mock(LifePatternInformation.class)));
-        given(memberLifePatternService.saveMemberLifePatternAll(any())).willReturn(List.of(mock(MemberLifePattern.class)));
+        given(memberLifePatternService.saveMemberLifePatterns(memberId, request.getLifestyles()))
+                .willReturn(List.of(10L));
+        given(roomProfileService.isExistRoomProfileByMemberId(memberId)).willReturn(true);
+        given(memberLifePatternService.isExistsLifeStyle(memberId)).willReturn(true);
+        given(basicInformationService.existsMemberId(memberId)).willReturn(true);
  
         SaveProfileLifeStyleDto.Response response = onBoardingService.saveLifeStyleLogic(request, memberId);
  
-        assertThat(response).isNotNull();
-        verify(memberLifePatternService).saveMemberLifePatternAll(any());
+        assertThat(response.getUpdatedAt()).isNotNull();
+        verify(memberLifePatternService).saveMemberLifePatterns(memberId, request.getLifestyles());
+        verify(memberPrivacyService).save(argThat(privacy ->
+                member.equals(privacy.getMember()) && privacy.getType() == MemberPrivacyType.PUBLIC));
+    }
+
+    @Test
+    @DisplayName("기본 정보가 없으면 방 정보와 라이프스타일이 있어도 프로필을 비공개로 저장한다")
+    void savesPrivateProfileWhenBasicInformationIsMissing() {
+        given(roomProfileService.isExistRoomProfileByMemberId(memberId)).willReturn(true);
+        given(memberLifePatternService.isExistsLifeStyle(memberId)).willReturn(true);
+        given(basicInformationService.existsMemberId(memberId)).willReturn(false);
+
+        onBoardingService.saveOrUpdateState(member);
+
+        verify(memberPrivacyService).save(argThat(privacy ->
+                member.equals(privacy.getMember()) && privacy.getType() == MemberPrivacyType.PRIVATE));
     }
  
     @Test
@@ -162,9 +233,9 @@ class OnBoardingServiceImplTest {
                 .roomProfile(List.of(1L))
                 .build();
  
-        given(metaService.findByRegionId(anyLong())).willReturn(Optional.of(mock(Region.class)));
+        given(regionService.findById(anyLong())).willReturn(Optional.of(Region.builder().id(1L).build()));
         given(roomProfileService.save(any(RoomOfferProfile.class))).willReturn(mock(RoomOfferProfile.class));
-        given(metaService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
+        given(roomTypeService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
  
         SaveProfileRoomInfoDto.Response response = onBoardingService.saveRoomInfoLogic(request, memberId);
  
@@ -183,8 +254,8 @@ class OnBoardingServiceImplTest {
                 .build();
  
         given(roomProfileService.save(any(RoomSeekerProfile.class))).willReturn(mock(RoomSeekerProfile.class));
-        given(metaService.findByRegions(any())).willReturn(List.of(mock(Region.class)));
-        given(metaService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
+        given(regionService.findByRegions(any())).willReturn(List.of(Region.builder().id(1L).build()));
+        given(roomTypeService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
  
         SaveProfileRoomInfoDto.Response response = onBoardingService.saveRoomInfoLogic(request, memberId);
  
@@ -205,20 +276,55 @@ class OnBoardingServiceImplTest {
         request.setRoomProfile(List.of(1L));
  
         given(basicInformationService.save(any(BasicInformation.class))).willReturn(mock(BasicInformation.class));
-        given(metaService.findByAgreementLogIsCurrent(any())).willReturn(List.of(mock(AgreementLog.class)));
-        given(memberAgreementService.saveAll(any())).willReturn(List.of(mock(MemberAgreement.class)));
-        given(metaService.findByLifeStyle(any())).willReturn(List.of(mock(LifePatternInformation.class)));
-        given(memberLifePatternService.saveMemberLifePatternAll(any())).willReturn(List.of(mock(MemberLifePattern.class)));
-        given(metaService.findByRegionId(anyLong())).willReturn(Optional.of(mock(Region.class)));
+        given(memberLifePatternService.saveMemberLifePatterns(memberId, request.getLifestyles()))
+                .willReturn(List.of(10L));
+        given(regionService.findById(anyLong())).willReturn(Optional.of(Region.builder().id(1L).build()));
         given(roomProfileService.save(any(RoomOfferProfile.class))).willReturn(mock(RoomOfferProfile.class));
-        given(metaService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
+        given(roomTypeService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
  
         SaveProfileAllDto.Response response = onBoardingService.saveAll(request, memberId);
  
         assertThat(response).isNotNull();
         verify(basicInformationService).save(any(BasicInformation.class));
-        verify(memberLifePatternService).saveMemberLifePatternAll(any());
+        verify(memberLifePatternService).saveMemberLifePatterns(memberId, request.getLifestyles());
         verify(roomProfileService).save(any(RoomOfferProfile.class));
+        verify(agreementService).saveMemberAgreement(request.getTerms(), memberId);
+    }
+
+    @Test
+    @DisplayName("전체 프로필 저장 중 약관 저장에 실패하면 나머지 프로필을 저장하지 않는다")
+    void saveAll_FailsBeforeLifeStyleAndRoomSaveWhenAgreementSaveFails() {
+        SaveProfileAllDto.Request request = new SaveProfileAllDto.Request();
+        request.setTerms(List.of(10L, 20L));
+        given(basicInformationService.save(any(BasicInformation.class))).willReturn(mock(BasicInformation.class));
+        given(agreementService.saveMemberAgreement(request.getTerms(), memberId)).willReturn(true);
+
+        assertThatThrownBy(() -> onBoardingService.saveAll(request, memberId))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(OnBoardErrorCode.ONBOARD_TERM_SAVE_ERROR));
+
+        verifyNoInteractions(memberLifePatternService, roomProfileService, memberPrivacyService);
+    }
+
+    @Test
+    @DisplayName("전체 프로필 수정은 약관 ID와 회원 ID를 agreement 서비스에 전달한다")
+    void modifyAll_DelegatesTermsToAgreementService() {
+        ModifyProfileAllDto.Request request = new ModifyProfileAllDto.Request();
+        request.setTerms(List.of(10L, 20L));
+        request.setLifestyles(List.of());
+        request.setType(RoomProfileType.SEEKER);
+        request.setRegion(List.of(100L));
+        request.setRoomProfile(List.of(200L));
+        BasicInformation basicInformation = mock(BasicInformation.class);
+        RoomSeekerProfile roomProfile = mock(RoomSeekerProfile.class);
+        given(basicInformationService.findByMember(member)).willReturn(List.of(basicInformation));
+        given(roomProfileService.findByMemberId(member.getId())).willReturn(List.of(roomProfile));
+        given(roomProfile.getType()).willReturn(RoomProfileType.SEEKER);
+
+        ModifyProfileAllDto.Response response = onBoardingService.modifyAll(request, memberId);
+
+        assertThat(response.getUpdatedAt()).isNotNull();
+        verify(agreementService).modifyMemberAgreement(request.getTerms(), memberId);
     }
  
     @Test
@@ -236,6 +342,7 @@ class OnBoardingServiceImplTest {
 
         assertThat(response).isNotNull();
         verify(basicInfo).modifyBasicInformation(request);
+        verify(agreementService).modifyMemberAgreement(request.getTerms(), memberId);
     }
  
     @Test
@@ -244,9 +351,9 @@ class OnBoardingServiceImplTest {
         ProfileVisibilityDto.Request request = new ProfileVisibilityDto.Request();
         request.setStatus(MemberPrivacyType.PUBLIC);
  
-        given(myRoomMateService.isExistRoomMate(member)).willReturn(false);
+        given(myRoommateRepository.findWithRequiredByMemberId(memberId)).willReturn(Optional.empty());
         MemberPrivacy privacy = mock(MemberPrivacy.class);
-        given(memberPrivacyService.findByMember(member)).willReturn(List.of(privacy));
+        given(memberPrivacyService.findByMemberId(memberId)).willReturn(List.of(privacy));
  
         ProfileVisibilityDto.Response response = onBoardingService.changeProfileStatus(request, memberId);
  
@@ -258,7 +365,7 @@ class OnBoardingServiceImplTest {
     @DisplayName("룸메이트가 있을 때 프로필 상태 변경 시 예외 발생")
     void changeProfileStatus_Fail_WhenRoomMateExists() {
         ProfileVisibilityDto.Request request = new ProfileVisibilityDto.Request();
-        given(myRoomMateService.isExistRoomMate(member)).willReturn(true);
+        given(myRoommateRepository.findWithRequiredByMemberId(memberId)).willReturn(Optional.of(mock(MyRoommate.class)));
  
         assertThatThrownBy(() -> onBoardingService.changeProfileStatus(request, memberId))
                 .isInstanceOf(BusinessException.class);
@@ -274,27 +381,12 @@ class OnBoardingServiceImplTest {
                 .lifestyles(List.of(info))
                 .build();
  
-        LifePattern lifePattern = mock(LifePattern.class);
-        given(lifePattern.getId()).willReturn(100L);
- 
-        LifePatternInformation oldInfo = mock(LifePatternInformation.class);
-        given(oldInfo.getLifePattern()).willReturn(lifePattern);
- 
-        MemberLifePattern memberLifePattern = mock(MemberLifePattern.class);
-        given(memberLifePattern.getId()).willReturn(1L);
-        given(memberLifePattern.getLifePatternInformation()).willReturn(oldInfo);
- 
-        LifePatternInformation newInfo = mock(LifePatternInformation.class);
-        given(newInfo.getLifePattern()).willReturn(lifePattern);
-        given(newInfo.getId()).willReturn(10L);
- 
-        given(lifeStyleService.findLifePatternInformationAllById(any())).willReturn(List.of(newInfo));
-        given(memberLifePatternService.findByMember(member)).willReturn(List.of(memberLifePattern));
- 
         ModifyProfileLifeStyleDto.Response response = onBoardingService.modifyLifeStyleLogic(request, memberId);
  
-        assertThat(response).isNotNull();
-        verify(memberLifePattern).modifyLifePatternInformation(newInfo);
+        assertThat(response.getUpdatedAt()).isNotNull();
+        InOrder lifePatternCalls = inOrder(memberLifePatternService);
+        lifePatternCalls.verify(memberLifePatternService).modifyLifeStyle(request, memberId);
+        lifePatternCalls.verify(memberLifePatternService).modifyLifeStyleLog(memberId);
     }
  
     @Test
@@ -308,10 +400,10 @@ class OnBoardingServiceImplTest {
  
         RoomOfferProfile oldProfile = mock(RoomOfferProfile.class);
         given(oldProfile.getType()).willReturn(RoomProfileType.OFFER);
-        given(roomProfileService.findByMember(member)).willReturn(List.of(oldProfile));
+        given(roomProfileService.findByMemberId(member.getId())).willReturn(List.of(oldProfile));
         given(roomProfileService.save(any(RoomSeekerProfile.class))).willReturn(mock(RoomSeekerProfile.class));
-        given(metaService.findByRegions(any())).willReturn(List.of(mock(Region.class)));
-        given(metaService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
+        given(regionService.findByRegions(any())).willReturn(List.of(Region.builder().id(1L).build()));
+        given(roomTypeService.findByRoomTypes(any())).willReturn(List.of(mock(RoomType.class)));
  
         ModifyProfileRoomInfoDto.Response response = onBoardingService.modifyRoomInfoLogic(request, memberId);
  
@@ -326,16 +418,18 @@ class OnBoardingServiceImplTest {
     void savePreferenceConditionLogic_Success() {
         SavePreferencesConditionsDto.Request request = new SavePreferencesConditionsDto.Request(List.of(1L));
  
-        given(metaService.findLifePatternByLifeStyle(any())).willReturn(List.of(mock(LifePattern.class)));
-        given(preferenceConditionService.preferenceConditionWeightSaveAll(any())).willReturn(List.of(mock(
-                PreferenceConditionWeight.class)));
-        given(preferenceConditionService.preferenceConditionWeightLogSaveAll(any())).willReturn(List.of(mock(
-                PreferenceConditionWeightLog.class)));
+        given(preferenceConditionService.savePreferenceConditionWeights(memberId, request.getConditions()))
+                .willReturn(List.of(10L));
+        given(preferenceConditionService.findNextWeightLogDegreeNumber(memberId)).willReturn(2L);
+        given(preferenceConditionService.savePreferenceConditionWeightLogDegree(2L)).willReturn(20L);
+        given(preferenceConditionService.savePreferenceConditionWeightLogs(memberId, request.getConditions(), 20L))
+                .willReturn(List.of(30L));
  
         SavePreferencesConditionsDto.Response response = onBoardingService.savePreferenceConditionLogic(request, memberId);
  
-        assertThat(response).isNotNull();
-        verify(preferenceConditionService).preferenceConditionWeightSaveAll(any());
+        assertThat(response.getUpdatedAt()).isNotNull();
+        verify(preferenceConditionService).savePreferenceConditionWeights(memberId, request.getConditions());
+        verify(preferenceConditionService).savePreferenceConditionWeightLogs(memberId, request.getConditions(), 20L);
     }
  
     @Test
@@ -343,7 +437,7 @@ class OnBoardingServiceImplTest {
     void findMyBoardList_Success() {
         PageRequest pageable = PageRequest.of(0, 10);
         Page<MyBoardListDto.Response.BoardItem> page = new PageImpl<>(List.of(mock(MyBoardListDto.Response.BoardItem.class)));
-        given(roommateBoardService.getMyBoardList(any(), any())).willReturn(page);
+        given(roommateBoardService.getMyBoardList(pageable, memberId)).willReturn(page);
  
         MyBoardListDto.Response response = onBoardingService.findMyBoardList(pageable, memberId);
  
@@ -351,18 +445,44 @@ class OnBoardingServiceImplTest {
     }
 
     @Test
+    void findsVerificationListThroughEvent() {
+        var pageable = PageRequest.of(0, 10);
+        var expected = mock(MyVerificationListDto.Response.class);
+        given(authenticationService.findVerificationList(pageable, memberId)).willReturn(expected);
+
+        assertThat(onBoardingService.findVerificationList(pageable, memberId)).isSameAs(expected);
+    }
+
+    @Test
+    void profileImageFailureKeepsFileUploadErrorAndStopsAgreementUpdate() throws IOException {
+        var request = ModifyProfileBasicDto.Request.builder().terms(List.of(1L)).build();
+        var file = new MockMultipartFile("profile", new byte[]{1});
+        given(basicInformationService.findByMember(member)).willReturn(List.of(mock(BasicInformation.class)));
+        given(fileService.save(file, FileType.USER_PROFILE_IMAGE)).willThrow(new IOException());
+
+        assertThatThrownBy(() -> onBoardingService.modifyBasicInfoLogic(request, memberId, file))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(FileErrorCode.FILE_UPLOAD_FAILED));
+        verifyNoInteractions(agreementService);
+    }
+
+    @Test
     @DisplayName("선호 조건 저장 성공 테스트 (이미 존재할 시 삭제 후 재삽입)")
     void savePreferenceConditionLogic_Upsert_Success() {
         SavePreferencesConditionsDto.Request request = new SavePreferencesConditionsDto.Request(List.of(1L));
 
-        given(metaService.findLifePatternByLifeStyle(any())).willReturn(List.of(mock(LifePattern.class)));
-        given(preferenceConditionService.preferenceConditionWeightSaveAll(any())).willReturn(List.of(mock(PreferenceConditionWeight.class)));
-        given(preferenceConditionService.preferenceConditionWeightLogSaveAll(any())).willReturn(List.of(mock(PreferenceConditionWeightLog.class)));
+        given(preferenceConditionService.savePreferenceConditionWeights(memberId, request.getConditions()))
+                .willReturn(List.of(10L));
+        given(preferenceConditionService.findNextWeightLogDegreeNumber(memberId)).willReturn(2L);
+        given(preferenceConditionService.savePreferenceConditionWeightLogDegree(2L)).willReturn(20L);
+        given(preferenceConditionService.savePreferenceConditionWeightLogs(memberId, request.getConditions(), 20L))
+                .willReturn(List.of(30L));
 
         SavePreferencesConditionsDto.Response response = onBoardingService.savePreferenceConditionLogic(request, memberId);
 
-        assertThat(response).isNotNull();
-        verify(preferenceConditionService).deletePreferenceConditionWeightByMember(any());
-        verify(preferenceConditionService).preferenceConditionWeightSaveAll(any());
+        assertThat(response.getUpdatedAt()).isNotNull();
+        InOrder preferenceCalls = inOrder(preferenceConditionService);
+        preferenceCalls.verify(preferenceConditionService).deletePreferenceConditionWeightByMemberId(memberId);
+        preferenceCalls.verify(preferenceConditionService).savePreferenceConditionWeights(memberId, request.getConditions());
     }
 }

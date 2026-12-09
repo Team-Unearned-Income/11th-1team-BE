@@ -14,46 +14,51 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.example.knockin.meta.service.impl.AlarmServiceImpl;
-import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
-import org.example.knockin.chat.dto.ChatRequestDetailDto;
-import org.example.knockin.chat.dto.ChatRequestListDto;
-import org.example.knockin.chat.dto.ChatRequestDto;
-import org.example.knockin.meta.entity.AlarmType;
+import org.example.knockin.alarm.entity.AlarmType;
+import org.example.knockin.alarm.entity.ChattingRequiredAlarm;
+import org.example.knockin.alarm.event.ChatAlarmEventListener;
+import org.example.knockin.alarm.repository.ChattingRequiredAlarmRepository;
+import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
+import org.example.knockin.alarm.service.impl.ChattingRequiredAlarmServiceImpl;
 import org.example.knockin.board.entity.RoommateBoard;
+import org.example.knockin.board.event.BoardChatQueryEventListener;
+import org.example.knockin.board.repository.RoommateBoardRepository;
+import org.example.knockin.chat.dto.ChatRequestDetailDto;
+import org.example.knockin.chat.dto.ChatRequestDto;
+import org.example.knockin.chat.dto.ChatRequestListDto;
 import org.example.knockin.chat.entity.ChattingRequired;
-import org.example.knockin.chat.entity.ChattingRequiredAlarm;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
 import org.example.knockin.chat.entity.ChattingRoom;
+import org.example.knockin.chat.repository.ChatRoomMemberRepository;
+import org.example.knockin.chat.repository.ChattingRequiredRepository;
+import org.example.knockin.chat.repository.ChattingRoomRepository;
+import org.example.knockin.chat.repository.row.ChatRequestListRow;
 import org.example.knockin.chat.service.impl.ChatRequestServiceImpl;
-import org.example.knockin.chat.service.impl.ChattingRequiredAlarmServiceImpl;
 import org.example.knockin.chat.service.impl.ChattingRequiredServiceImpl;
-import org.example.knockin.life.service.impl.MemberLifePatternService;
-import org.example.knockin.life.entity.LifePatternType;
-import org.example.knockin.member.entity.BasicInformation;
-import org.example.knockin.member.entity.Gender;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.CommonErrorCode;
 import org.example.knockin.global.exception.MemberErrorCode;
 import org.example.knockin.global.exception.RequiredErrorCode;
 import org.example.knockin.global.exception.RoommateBoardErrorCode;
 import org.example.knockin.global.util.DateUtils;
-import org.example.knockin.board.repository.RoommateBoardRepository;
-import org.example.knockin.chat.repository.ChatRoomMemberRepository;
-import org.example.knockin.chat.repository.ChattingRequiredAlarmRepository;
-import org.example.knockin.chat.repository.ChattingRequiredRepository;
-import org.example.knockin.chat.repository.ChattingRoomRepository;
-import org.example.knockin.chat.repository.row.ChatRequestListRow;
+import org.example.knockin.life.entity.LifePatternType;
+import org.example.knockin.life.event.LifeChatQueryEventListener;
 import org.example.knockin.life.repository.MemberLifePatternRepository;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
+import org.example.knockin.life.service.impl.MemberLifePatternService;
+import org.example.knockin.member.entity.BasicInformation;
+import org.example.knockin.member.entity.Gender;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.event.MemberChatQueryEventListener;
 import org.example.knockin.member.repository.BasicInformationFileRepository;
 import org.example.knockin.member.repository.BasicInformationRepository;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
-import org.example.knockin.member.service.impl.MemberServiceImpl;
+import org.example.knockin.support.ChatEventTestPublisher;
+import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import org.example.knockin.util.service.RoommateScoreService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -101,52 +106,33 @@ class ChatRequestServiceImplTest {
     @InjectMocks
     private ChatRequestServiceImpl chatRequestService;
 
+    private ChatEventTestPublisher events;
+
+    @AfterEach
+    void closeEvents() {
+        events.close();
+    }
+
     @BeforeEach
     void setUp() {
-        MemberServiceImpl memberService = new MemberServiceImpl(
-                memberRepository,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null
-        );
         BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, org.mockito.Mockito.mock(
                 BasicInformationFileRepository.class));
-        MemberLifePatternService memberLifePatternService = new MemberLifePatternService(memberLifePatternRepository, null, null);
-        RoommateBoardServiceImpl roommateBoardService = new RoommateBoardServiceImpl(
-                roommateBoardRepository,
-                memberService,
-                null,
-                roommateScoreService,
-                null,
-                null,
-                memberLifePatternService,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null
-        );
+        MemberLifePatternService memberLifePatternService = new MemberLifePatternService(memberLifePatternRepository, null, null, null);
         ChattingRequiredAlarmServiceImpl chattingRequiredAlarmService =
-                new ChattingRequiredAlarmServiceImpl(basicInformationService, alarmService);
+                new ChattingRequiredAlarmServiceImpl(
+                        basicInformationService,
+                        alarmService);
         ReflectionTestUtils.setField(chattingRequiredAlarmService, "requestAlarmExpireDays", 7);
 
+        events = new ChatEventTestPublisher(
+                new MemberChatQueryEventListener(memberRepository, null, null, basicInformationService),
+                new BoardChatQueryEventListener(roommateBoardRepository, null),
+                new ChatAlarmEventListener(memberRepository, basicInformationService, chattingRequiredAlarmService, null),
+                new RoommateScoreQueryEventListener(roommateScoreService),
+                new LifeChatQueryEventListener(memberLifePatternService, null, null, null, null, null, null));
         chatRequestService = new ChatRequestServiceImpl(
-                memberService,
-                new ChattingRequiredServiceImpl(chattingRequiredRepository),
-                roommateBoardService,
-                chattingRequiredAlarmService,
-                basicInformationService,
-                memberLifePatternService,
-                roommateScoreService
-        );
+                new ChattingRequiredServiceImpl(chattingRequiredRepository), events);
+
     }
 
     @Test
@@ -168,7 +154,7 @@ class ChatRequestServiceImplTest {
         );
 
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(requestee));
-        when(chattingRequiredRepository.findAllPendingByRequestee(requestee)).thenReturn(List.of(row));
+        when(chattingRequiredRepository.findAllPendingByRequesteeId(requestee.getId())).thenReturn(List.of(row));
         when(roommateScoreService.calculateSimpleScores(memberId, List.of(row.memberId()))).thenReturn(Map.of(row.memberId(), 100));
 
         // When
@@ -185,7 +171,7 @@ class ChatRequestServiceImplTest {
         assertThat(response.getGender()).isEqualTo(Gender.FEMALE);
         assertThat(response.getScore()).isEqualTo(100);
         assertThat(response.getCreatedAt()).isEqualTo(createdAt);
-        verify(chattingRequiredRepository).findAllPendingByRequestee(requestee);
+        verify(chattingRequiredRepository).findAllPendingByRequesteeId(requestee.getId());
         verifyNoInteractions(roommateBoardRepository, chattingRoomRepository, chatRoomMemberRepository,
                 basicInformationRepository, chattingRequiredAlarmRepository, alarmService);
     }
@@ -197,14 +183,14 @@ class ChatRequestServiceImplTest {
         Long memberId = 1L;
         Member requestee = Member.builder().id(memberId).isDelete(false).build();
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(requestee));
-        when(chattingRequiredRepository.findAllPendingByRequestee(requestee)).thenReturn(List.of());
+        when(chattingRequiredRepository.findAllPendingByRequesteeId(requestee.getId())).thenReturn(List.of());
 
         // When
         List<ChatRequestListDto.Response> responses = chatRequestService.getPendingChatRequestList(memberId);
 
         // Then
         assertThat(responses).isEmpty();
-        verify(chattingRequiredRepository).findAllPendingByRequestee(requestee);
+        verify(chattingRequiredRepository).findAllPendingByRequesteeId(requestee.getId());
         verifyNoInteractions(roommateBoardRepository, chattingRoomRepository, chatRoomMemberRepository,
                 basicInformationRepository, chattingRequiredAlarmRepository, alarmService);
     }
@@ -380,11 +366,11 @@ class ChatRequestServiceImplTest {
 
         when(memberRepository.findById(requesterId)).thenReturn(Optional.of(requester));
         when(memberRepository.findById(requesteeId)).thenReturn(Optional.of(requestee));
-        when(chattingRequiredRepository.findLatest(requester, requestee)).thenReturn(Optional.empty());
+        when(chattingRequiredRepository.findLatest(requester.getId(), requestee.getId())).thenReturn(Optional.empty());
         when(roommateBoardRepository.findById(boardId)).thenReturn(Optional.of(roommateBoard));
         when(chattingRequiredRepository.save(any(ChattingRequired.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(basicInformationRepository.findLatestBasicInformation(requester))
+        when(basicInformationRepository.findLatestBasicInformation(requester.getId()))
                 .thenReturn(Optional.of(basicInformation(requester, "김중민")));
 
         // When
@@ -394,9 +380,9 @@ class ChatRequestServiceImplTest {
         ArgumentCaptor<ChattingRequired> requiredCaptor = ArgumentCaptor.forClass(ChattingRequired.class);
         verify(chattingRequiredRepository).save(requiredCaptor.capture());
         ChattingRequired chattingRequired = requiredCaptor.getValue();
-        assertThat(chattingRequired.getRequester()).isSameAs(requester);
-        assertThat(chattingRequired.getRequestee()).isSameAs(requestee);
-        assertThat(chattingRequired.getRoommateBoard()).isSameAs(roommateBoard);
+        assertThat(chattingRequired.getRequesterId()).isEqualTo(requester.getId());
+        assertThat(chattingRequired.getRequesteeId()).isEqualTo(requestee.getId());
+        assertThat(chattingRequired.getRoommateBoardId()).isEqualTo(roommateBoard.getId());
         assertThat(chattingRequired.getStatus()).isEqualTo(ChattingRequiredStatus.PENDING);
         assertChattingRequiredAlarm(requestee, "김중민님이 매칭을 요청했어요", chattingRequired);
         verify(alarmService).sendToClient(eq(requesteeId), eq(AlarmType.CHATTING_REQUIRED.name()), any(ChattingRequiredAlarm.class));
@@ -417,10 +403,10 @@ class ChatRequestServiceImplTest {
 
         when(memberRepository.findById(requesterId)).thenReturn(Optional.of(requester));
         when(memberRepository.findById(requesteeId)).thenReturn(Optional.of(requestee));
-        when(chattingRequiredRepository.findLatest(requester, requestee)).thenReturn(Optional.empty());
+        when(chattingRequiredRepository.findLatest(requester.getId(), requestee.getId())).thenReturn(Optional.empty());
         when(chattingRequiredRepository.save(any(ChattingRequired.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(basicInformationRepository.findLatestBasicInformation(requester))
+        when(basicInformationRepository.findLatestBasicInformation(requester.getId()))
                 .thenReturn(Optional.of(basicInformation(requester, "김중민")));
 
         // When
@@ -430,9 +416,9 @@ class ChatRequestServiceImplTest {
         ArgumentCaptor<ChattingRequired> requiredCaptor = ArgumentCaptor.forClass(ChattingRequired.class);
         verify(chattingRequiredRepository).save(requiredCaptor.capture());
         ChattingRequired chattingRequired = requiredCaptor.getValue();
-        assertThat(chattingRequired.getRequester()).isSameAs(requester);
-        assertThat(chattingRequired.getRequestee()).isSameAs(requestee);
-        assertThat(chattingRequired.getRoommateBoard()).isNull();
+        assertThat(chattingRequired.getRequesterId()).isEqualTo(requester.getId());
+        assertThat(chattingRequired.getRequesteeId()).isEqualTo(requestee.getId());
+        assertThat(chattingRequired.getRoommateBoardId()).isNull();
         assertThat(chattingRequired.getStatus()).isEqualTo(ChattingRequiredStatus.PENDING);
         assertChattingRequiredAlarm(requestee, "김중민님이 매칭을 요청했어요", chattingRequired);
         verify(alarmService).sendToClient(eq(requesteeId), eq(AlarmType.CHATTING_REQUIRED.name()), any(ChattingRequiredAlarm.class));
@@ -543,13 +529,13 @@ class ChatRequestServiceImplTest {
         Member requestee = Member.builder().id(requesteeId).isDelete(false).build();
         ChatRequestDto.Request request = chatRequest(requesteeId, 10L);
         ChattingRequired pendingRequest = ChattingRequired.builder()
-                .requester(requestee)
-                .requestee(requester)
+                .requesterId(requestee.getId())
+                .requesteeId(requester.getId())
                 .status(ChattingRequiredStatus.PENDING)
                 .build();
         when(memberRepository.findById(requesterId)).thenReturn(Optional.of(requester));
         when(memberRepository.findById(requesteeId)).thenReturn(Optional.of(requestee));
-        when(chattingRequiredRepository.findLatest(requester, requestee)).thenReturn(Optional.of(pendingRequest));
+        when(chattingRequiredRepository.findLatest(requester.getId(), requestee.getId())).thenReturn(Optional.of(pendingRequest));
 
         // When & Then
         assertThatThrownBy(() -> chatRequestService.saveChatRequest(requesterId, request))
@@ -573,7 +559,7 @@ class ChatRequestServiceImplTest {
         ChatRequestDto.Request request = chatRequest(requesteeId, boardId);
         when(memberRepository.findById(requesterId)).thenReturn(Optional.of(requester));
         when(memberRepository.findById(requesteeId)).thenReturn(Optional.of(requestee));
-        when(chattingRequiredRepository.findLatest(requester, requestee)).thenReturn(Optional.empty());
+        when(chattingRequiredRepository.findLatest(requester.getId(), requestee.getId())).thenReturn(Optional.empty());
         when(roommateBoardRepository.findById(boardId)).thenReturn(Optional.empty());
 
         // When & Then
@@ -597,8 +583,11 @@ class ChatRequestServiceImplTest {
         ChattingRequired chattingRequired = chatRequest(requester, requestee, ChattingRequiredStatus.PENDING);
 
         when(chattingRequiredRepository.findById(requestId)).thenReturn(Optional.of(chattingRequired));
-        when(basicInformationRepository.findLatestBasicInformation(requestee))
+        when(basicInformationRepository.findLatestBasicInformation(requestee.getId()))
                 .thenReturn(Optional.of(basicInformation(requestee, "이수현")));
+
+        when(memberRepository.findById(requesterId)).thenReturn(Optional.of(requester));
+        when(memberRepository.findById(requesteeId)).thenReturn(Optional.of(requestee));
 
         // When
         ChatRequestDto.Response response = chatRequestService.acceptRequired(requesteeId, requestId);
@@ -622,8 +611,11 @@ class ChatRequestServiceImplTest {
         ChattingRequired chattingRequired = chatRequest(requester, requestee, ChattingRequiredStatus.PENDING);
 
         when(chattingRequiredRepository.findById(requestId)).thenReturn(Optional.of(chattingRequired));
-        when(basicInformationRepository.findLatestBasicInformation(requestee))
+        when(basicInformationRepository.findLatestBasicInformation(requestee.getId()))
                 .thenReturn(Optional.of(basicInformation(requestee, "이수현")));
+
+        when(memberRepository.findById(requesterId)).thenReturn(Optional.of(requester));
+        when(memberRepository.findById(requesteeId)).thenReturn(Optional.of(requestee));
 
         // When
         ChatRequestDto.Response response = chatRequestService.rejectRequired(requesteeId, requestId);
@@ -647,8 +639,11 @@ class ChatRequestServiceImplTest {
         ChattingRequired chattingRequired = chatRequest(requester, requestee, ChattingRequiredStatus.PENDING);
 
         when(chattingRequiredRepository.findById(requestId)).thenReturn(Optional.of(chattingRequired));
-        when(basicInformationRepository.findLatestBasicInformation(requester))
+        when(basicInformationRepository.findLatestBasicInformation(requester.getId()))
                 .thenReturn(Optional.of(basicInformation(requester, "김중민")));
+
+        when(memberRepository.findById(requesterId)).thenReturn(Optional.of(requester));
+        when(memberRepository.findById(requesteeId)).thenReturn(Optional.of(requestee));
 
         // When
         ChatRequestDto.Response response = chatRequestService.cancelRequired(requesterId, requestId);
@@ -727,8 +722,8 @@ class ChatRequestServiceImplTest {
 
     private ChattingRequired chatRequest(Member requester, Member requestee, ChattingRequiredStatus status) {
         return ChattingRequired.builder()
-                .requester(requester)
-                .requestee(requestee)
+                .requesterId(requester.getId())
+                .requesteeId(requestee.getId())
                 .status(status)
                 .build();
     }
@@ -781,10 +776,10 @@ class ChatRequestServiceImplTest {
     private void assertChattingRequiredAlarm(Member receiver, String message, ChattingRequired chattingRequired) {
         ArgumentCaptor<ChattingRequiredAlarm> alarmCaptor = ArgumentCaptor.forClass(ChattingRequiredAlarm.class);
         verify(alarmService).sendToClient(eq(receiver.getId()), eq(AlarmType.CHATTING_REQUIRED.name()), alarmCaptor.capture());
-        assertThat(alarmCaptor.getValue().getMember()).isSameAs(receiver);
+        assertThat(alarmCaptor.getValue().getMemberId()).isEqualTo(receiver.getId());
         assertThat(alarmCaptor.getValue().getTitle()).isEqualTo(message);
         assertThat(alarmCaptor.getValue().getContents()).isEqualTo(message);
         assertThat(alarmCaptor.getValue().getType()).isEqualTo(AlarmType.CHATTING_REQUIRED);
-        assertThat(alarmCaptor.getValue().getChattingRequired()).isSameAs(chattingRequired);
+        assertThat(alarmCaptor.getValue().getChattingRequiredId()).isEqualTo(chattingRequired.getId());
     }
 }

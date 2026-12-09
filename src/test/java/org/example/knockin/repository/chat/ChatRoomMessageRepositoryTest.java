@@ -4,18 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.persistence.EntityManager;
 import java.util.List;
-import org.example.knockin.chat.repository.ChatRoomMessageRepository;
-import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.chat.dto.MessageType;
-import org.example.knockin.verification.entity.LoginProviderType;
 import org.example.knockin.chat.entity.ChatRoomMember;
 import org.example.knockin.chat.entity.ChatRoomMessage;
 import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
 import org.example.knockin.chat.entity.ChattingRoom;
+import org.example.knockin.chat.repository.ChatRoomMessageRepository;
+import org.example.knockin.chat.repository.row.ChatRoomUnreadCountRow;
+import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
-import org.example.knockin.chat.repository.row.ChatRoomUnreadCountRow;
+import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,7 +25,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import(QueryDslConfig.class)
+@Import({QueryDslConfig.class, org.example.knockin.support.ChatRepositoryEventConfiguration.class})
 @DisplayName("채팅 메시지 Repository")
 class ChatRoomMessageRepositoryTest {
 
@@ -34,6 +34,32 @@ class ChatRoomMessageRepositoryTest {
 
     @Autowired
     private EntityManager entityManager;
+
+    @Test
+    @DisplayName("이미지 파일 이름은 이벤트로 조회하고 파일 없는 메시지도 순서대로 유지한다")
+    void findChatMessagesResolvesFilesAndPreservesMessagesWithoutFiles() {
+        Member viewer = persistMember("file-viewer");
+        Member opponent = persistMember("file-opponent");
+        ChattingRoom room = persistChattingRoom(viewer, opponent);
+        ChatRoomMessage text = persistChatRoomMessage(room, viewer, "text", false);
+        ChatRoomMessage image = persistChatRoomMessage(room, opponent, "image", false);
+        ChatRoomMessage missing = persistChatRoomMessage(room, opponent, "missing", false);
+        var file = org.example.knockin.meta.entity.File.builder().savedFileName("chat-image.jpg").originalFileName("image.jpg").fileExt("jpg")
+                .type(org.example.knockin.meta.entity.FileType.CHAT_ROOM_IMAGE).build();
+        entityManager.persist(file);
+        entityManager.persist(org.example.knockin.chat.entity.ChatRoomFile.builder()
+                .chatRoomMessage(image).fileId(file.getId()).build());
+        entityManager.persist(org.example.knockin.chat.entity.ChatRoomFile.builder()
+                .chatRoomMessage(missing).fileId(-1L).build());
+        entityManager.flush();
+        entityManager.clear();
+
+        var messages = chatRoomMessageRepository.findChatMessageDto(room.getId());
+        assertThat(messages).extracting(org.example.knockin.chat.dto.ChatRoomDetailDto.ChatMessage::getId)
+                .containsExactly(text.getId(), image.getId(), missing.getId());
+        assertThat(messages).extracting(org.example.knockin.chat.dto.ChatRoomDetailDto.ChatMessage::getImageUrl)
+                .containsExactly(null, "chat-image.jpg", null);
+    }
 
     @Test
     @DisplayName("안 읽은 메시지 수는 상대방 및 시스템 메시지만 집계한다")
@@ -125,8 +151,8 @@ class ChatRoomMessageRepositoryTest {
 
     private ChattingRoom persistChattingRoom(Member requester, Member requestee) {
         ChattingRequired chattingRequired = ChattingRequired.builder()
-                .requester(requester)
-                .requestee(requestee)
+                .requesterId(requester.getId())
+                .requesteeId(requestee.getId())
                 .status(ChattingRequiredStatus.ACCEPTED)
                 .build();
         entityManager.persist(chattingRequired);
@@ -141,7 +167,7 @@ class ChatRoomMessageRepositoryTest {
     private void persistChatRoomMember(ChattingRoom chattingRoom, Member member) {
         entityManager.persist(ChatRoomMember.builder()
                 .chattingRoom(chattingRoom)
-                .member(member)
+                .memberId(member == null ? null : member.getId())
                 .isLeft(false)
                 .build());
     }
@@ -154,7 +180,7 @@ class ChatRoomMessageRepositoryTest {
     ) {
         ChatRoomMessage message = ChatRoomMessage.builder()
                 .chattingRoom(chattingRoom)
-                .member(member)
+                .memberId(member == null ? null : member.getId())
                 .type(MessageType.TEXT)
                 .contents(contents)
                 .isRead(isRead)

@@ -1,0 +1,35 @@
+package org.example.knockin.member.repository;
+
+import java.util.List;
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+import org.example.knockin.life.dto.MyPreferencesAllDto;
+import org.example.knockin.life.dto.MyProfileAllDto;
+import org.example.knockin.verification.entity.LoginProviderType;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.room.entity.RoomProfile;
+import org.example.knockin.room.entity.RoomSeekerProfile;
+import org.example.knockin.meta.dto.AuthResponse;
+import org.example.knockin.member.repository.row.MatchingBasicInfoRow;
+import org.example.knockin.member.repository.row.MemberWithNameRow;
+import org.jspecify.annotations.Nullable;
+
+public interface MemberRepositoryCustom {
+    Optional<Member> findMemberByProvider(String providerId, LoginProviderType providerType);
+    Optional<AuthResponse> findMemberInfo(Long memberId);
+    Optional<Member> findByProviderId(String providerId);
+    List<Long> findDeletionTargetIdsForUpdate(List<Long> memberIds, LocalDateTime thresholdDate);
+    long deleteMembersByIds(List<Long> memberIds);
+    MyProfileAllDto.Response.UserInfo findByProfile(Member memberEntity);
+    List<MyProfileAllDto.Response.Lifestyle> findByLifePattern(Member memberEntity);
+    Optional<RoomProfile> findByRoomProfile(Member memberEntity);
+    List<MyProfileAllDto.Response.RoomProfile> findRoomTypes(RoomProfile profile);
+    List<MyProfileAllDto.Response.Region> findRegionBySeeker(RoomSeekerProfile seeker);
+    List<MyPreferencesAllDto.Response.Lifestyle> findPreferenceLifeStyle(Member member);
+    List<MyPreferencesAllDto.Response.Condition> findPreferenceCondition(Member member);
+    List<MatchingBasicInfoRow> findMatchingBasicRow(List<Long> excludeMemberIds, Integer size, @Nullable Long likedByMemberId, @Nullable Long requesterId);
+    Optional<MatchingBasicInfoRow> findMatchingBasicRowById(Long memberId);
+
+    List<MemberWithNameRow> findAllWithNameRowById(List<Long> ids);
+}

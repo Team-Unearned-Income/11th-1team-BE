@@ -10,26 +10,26 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import org.example.knockin.chat.repository.ChattingRoomRepository;
-import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.chat.dto.MessageType;
-import org.example.knockin.verification.entity.LoginProviderType;
 import org.example.knockin.chat.entity.ChatRoomMember;
 import org.example.knockin.chat.entity.ChatRoomMessage;
 import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
 import org.example.knockin.chat.entity.ChattingRoom;
-import org.example.knockin.member.entity.BasicInformationFile;
-import org.example.knockin.meta.entity.File;
-import org.example.knockin.meta.entity.FileType;
-import org.example.knockin.member.entity.BasicInformation;
-import org.example.knockin.member.entity.Gender;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.chat.repository.ChattingRoomRepository;
+import org.example.knockin.chat.repository.row.ChatRoomListRow;
+import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.mate.entity.MyRoommate;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.entity.RoommateRequiredStatus;
-import org.example.knockin.chat.repository.row.ChatRoomListRow;
+import org.example.knockin.member.entity.BasicInformation;
+import org.example.knockin.member.entity.BasicInformationFile;
+import org.example.knockin.member.entity.Gender;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.meta.entity.File;
+import org.example.knockin.meta.entity.FileType;
+import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,7 +40,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import(QueryDslConfig.class)
+@Import({QueryDslConfig.class, org.example.knockin.support.ChatRepositoryEventConfiguration.class})
 @DisplayName("채팅방 Repository")
 class ChattingRoomRepositoryTest {
 
@@ -51,6 +51,31 @@ class ChattingRoomRepositoryTest {
 
     @Autowired
     private EntityManager entityManager;
+
+    @Test
+    @DisplayName("최신 프로필을 일괄 조회하며 기본 정보가 없는 회원의 채팅방도 유지한다")
+    void findRoomsUsesLatestProfileAndPreservesMissingBasicInformation() {
+        Member viewer = persistMember("batch-viewer");
+        Member opponent = persistMember("batch-opponent");
+        Member noProfile = persistMember("batch-no-profile");
+        persistBasicInformationWithProfile(opponent, "old", "old.jpg");
+        persistBasicInformationWithProfile(opponent, "latest", "latest.jpg");
+        ChattingRoom first = persistChattingRoom(viewer, opponent, ChattingRequiredStatus.ACCEPTED);
+        persistChatRoomMember(first, viewer, false);
+        persistChatRoomMember(first, opponent, false);
+        ChattingRoom second = persistChattingRoom(viewer, noProfile, ChattingRequiredStatus.ACCEPTED);
+        persistChatRoomMember(second, viewer, false);
+        persistChatRoomMember(second, noProfile, false);
+        entityManager.flush();
+        entityManager.clear();
+
+        var rows = chattingRoomRepository.findListRowsByMemberId(viewer.getId());
+        assertThat(rows).hasSize(2);
+        assertThat(findResponseByChatRoomId(rows, first.getId()).memberName()).isEqualTo("latest");
+        assertThat(findResponseByChatRoomId(rows, first.getId()).memberProfileImageUrl()).isEqualTo("latest.jpg");
+        assertThat(findResponseByChatRoomId(rows, second.getId()).memberName()).isNull();
+        assertThat(findResponseByChatRoomId(rows, second.getId()).memberProfileImageUrl()).isNull();
+    }
 
     @Test
     @DisplayName("회원이 참여 중인 채팅방 목록은 상대 회원 정보와 채팅방 상태를 반환하고 나간 방은 제외한다")
@@ -149,9 +174,9 @@ class ChattingRoomRepositoryTest {
         ChatRoomMember viewerRoomMember = persistChatRoomMember(room, viewer, false);
         ChatRoomMember opponentRoomMember = persistChatRoomMember(room, opponent, false);
         ChatRoomMessage previousMessage =
-                persistChatRoomMessage(room, viewerRoomMember.getMember(), "이전 메시지");
+                persistChatRoomMessage(room, viewer, "이전 메시지");
         ChatRoomMessage latestMessage =
-                persistChatRoomMessage(room, opponentRoomMember.getMember(), "최근 메시지");
+                persistChatRoomMessage(room, opponent, "최근 메시지");
 
         entityManager.flush();
         updateMessageCreatedAt(previousMessage, LocalDateTime.of(2026, 6, 18, 12, 10));
@@ -388,7 +413,7 @@ class ChattingRoomRepositoryTest {
             constructor.setAccessible(true);
             BasicInformationFile basicInformationFile = constructor.newInstance();
             ReflectionTestUtils.setField(basicInformationFile, "basicInformation", basicInformation);
-            ReflectionTestUtils.setField(basicInformationFile, "file", file);
+            ReflectionTestUtils.setField(basicInformationFile, "fileId", file.getId());
             return basicInformationFile;
         } catch (NoSuchMethodException | InstantiationException | IllegalAccessException | InvocationTargetException e) {
             throw new IllegalStateException("기본 정보 파일 테스트 엔티티 생성에 실패했습니다.", e);
@@ -404,8 +429,8 @@ class ChattingRoomRepositoryTest {
 
     private ChattingRoom persistChattingRoom(Member requester, Member requestee, ChattingRequiredStatus status) {
         ChattingRequired chattingRequired = ChattingRequired.builder()
-                .requester(requester)
-                .requestee(requestee)
+                .requesterId(requester.getId())
+                .requesteeId(requestee.getId())
                 .status(status)
                 .build();
         entityManager.persist(chattingRequired);
@@ -425,7 +450,7 @@ class ChattingRoomRepositoryTest {
     private ChatRoomMember persistChatRoomMember(ChattingRoom chattingRoom, Member member, Boolean isLeft) {
         ChatRoomMember chatRoomMember = ChatRoomMember.builder()
                 .chattingRoom(chattingRoom)
-                .member(member)
+                .memberId(member == null ? null : member.getId())
                 .isLeft(isLeft)
                 .build();
         entityManager.persist(chatRoomMember);
@@ -444,7 +469,7 @@ class ChattingRoomRepositoryTest {
     ) {
         ChatRoomMessage chatRoomMessage = ChatRoomMessage.builder()
                 .chattingRoom(chattingRoom)
-                .member(member)
+                .memberId(member == null ? null : member.getId())
                 .type(MessageType.TEXT)
                 .contents(contents)
                 .isRead(isRead)
@@ -460,7 +485,7 @@ class ChattingRoomRepositoryTest {
             RoommateRequiredStatus status
     ) {
         RoommateMatchingRequired required = RoommateMatchingRequired.builder()
-                .chattingRoom(chattingRoom)
+                .chattingRoomId(chattingRoom.getId())
                 .requester(requester)
                 .requestee(requestee)
                 .status(status)

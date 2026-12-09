@@ -8,33 +8,34 @@ import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.example.knockin.board.config.RoommateBoardPolicy;
+import org.example.knockin.board.dto.BoardModifyDto.Request.ExistingFileDto;
 import org.example.knockin.board.dto.BoardPreSignedDto;
 import org.example.knockin.board.dto.BoardPreSignedModifyDto;
-import org.example.knockin.board.dto.BoardModifyDto.Request.ExistingFileDto;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.entity.RoommateBoardFile;
-import org.example.knockin.meta.entity.File;
-import org.example.knockin.meta.entity.FileType;
-import org.example.knockin.board.repository.RoommateBoardRepository;
 import org.example.knockin.board.repository.RoommateBoardFileRepository;
-import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
+import org.example.knockin.board.repository.RoommateBoardRepository;
 import org.example.knockin.board.service.impl.RoommateBoardFileServiceImpl;
-import org.example.knockin.board.service.impl.RoommateBoardOptionServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardInterestServiceImpl;
+import org.example.knockin.board.service.impl.RoommateBoardOptionServiceImpl;
+import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
 import org.example.knockin.global.config.JpaConfig;
 import org.example.knockin.global.config.QueryDslConfig;
-import org.example.knockin.global.config.RoommateBoardPolicy;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.FileErrorCode;
-import org.example.knockin.mate.service.impl.MetaServiceImpl;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
-import org.example.knockin.member.service.impl.MemberServiceImpl;
+import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.meta.entity.File;
+import org.example.knockin.meta.entity.FileType;
 import org.example.knockin.meta.entity.Region;
 import org.example.knockin.meta.repository.FileRepository;
 import org.example.knockin.meta.service.FileUploadService;
 import org.example.knockin.meta.service.impl.FileServiceImpl;
+import org.example.knockin.meta.service.impl.RegionServiceImpl;
 import org.example.knockin.room.entity.RoomType;
+import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
 import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,26 +52,44 @@ import org.springframework.test.context.transaction.TestTransaction;
 @DataJpaTest(properties = "spring.jpa.show-sql=false")
 @ActiveProfiles("test")
 @Import({JpaConfig.class, QueryDslConfig.class, RoommateBoardPolicy.class, RoommateBoardServiceImpl.class,
-        RoommateBoardFileServiceImpl.class, FileServiceImpl.class})
+        RoommateBoardFileServiceImpl.class, FileServiceImpl.class,
+        org.example.knockin.meta.event.BoardFileEventListener.class,
+        org.example.knockin.meta.event.ChatFileEventListener.class,
+        org.example.knockin.meta.event.RegionQueryEventListener.class,
+        BoardPresignedIntegrationTest.ValidationEvents.class})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class BoardPresignedIntegrationTest {
+    @org.springframework.boot.test.context.TestConfiguration
+    static class ValidationEvents {
+        @org.springframework.context.annotation.Bean
+        org.example.knockin.member.event.MemberChatQueryEventListener memberValidation(MemberRepository members) {
+            return new org.example.knockin.member.event.MemberChatQueryEventListener(members, null, null, null);
+        }
+
+        @org.springframework.context.annotation.Bean
+        org.example.knockin.room.event.BoardRoomValidationEventListener roomValidation(RoomTypeServiceImpl roomTypes) {
+            return new org.example.knockin.room.event.BoardRoomValidationEventListener(roomTypes, null);
+        }
+    }
+
     @Autowired RoommateBoardServiceImpl service;
     @Autowired RoommateBoardRepository boards;
     @Autowired RoommateBoardFileRepository boardFiles;
     @Autowired FileRepository files;
     @Autowired EntityManager em;
     @Autowired RoommateBoardPolicy policy;
-    @MockitoBean MemberServiceImpl members;
-    @MockitoBean MetaServiceImpl meta;
+    @MockitoBean MemberRepository members;
+    @MockitoBean RoomTypeServiceImpl roomTypeService;
+    @MockitoBean RegionServiceImpl regionService;
     @MockitoBean FileUploadService storage;
     @MockitoBean RoommateBoardOptionServiceImpl options;
     @MockitoBean RoommateBoardInterestServiceImpl interests;
     @MockitoBean org.example.knockin.util.service.RoommateScoreService scores;
     @MockitoBean org.example.knockin.life.service.impl.PreferenceConditionServiceImpl preferences;
     @MockitoBean org.example.knockin.life.service.impl.MemberLifePatternService patterns;
-    @MockitoBean org.example.knockin.verification.service.impl.AuthenticationServiceImpl authentication;
-    @MockitoBean org.example.knockin.meta.service.impl.AlarmServiceImpl alarms;
-    @MockitoBean org.example.knockin.meta.service.impl.PushNotificationServiceImpl notifications;
+    @MockitoBean org.example.knockin.verification.repository.AuthenticationRepository authentication;
+    @MockitoBean org.example.knockin.alarm.service.impl.AlarmServiceImpl alarms;
+    @MockitoBean org.example.knockin.alarm.service.impl.PushNotificationServiceImpl notifications;
     @MockitoBean org.example.knockin.declaration.service.impl.DeclarationServiceImpl declarations;
     private Member member;
     private RoomType roomType;
@@ -86,8 +105,8 @@ class BoardPresignedIntegrationTest {
         region = Region.builder().name("서초동").scope(3).build();
         em.persist(member); em.persist(roomType); em.persist(region);
         when(members.findById(member.getId())).thenReturn(Optional.of(member));
-        when(meta.findByRoomTypeId(roomType.getId())).thenReturn(roomType);
-        when(meta.findByRegionId(region.getId())).thenReturn(Optional.of(region));
+        when(roomTypeService.findRoomType(roomType.getId())).thenReturn(roomType);
+        when(regionService.findById(region.getId())).thenReturn(Optional.of(region));
     }
 
     @Test
@@ -142,7 +161,7 @@ class BoardPresignedIntegrationTest {
         var board = seedBoardWithImages();
         var initial = boardFiles.findByRoommateBoard(board);
         Long retainedId = initial.getFirst().getId();
-        Long removedFileId = initial.getLast().getFile().getId();
+        Long removedFileId = initial.getLast().getFileId();
         var request = modifyRequest();
         request.setExistingImages(List.of(new ExistingFileDto(retainedId, false)));
         request.setNewImages(List.of(new BoardPreSignedModifyDto.Request.FileDto("new.jpg", "new.jpeg", true)));
@@ -286,12 +305,12 @@ class BoardPresignedIntegrationTest {
     }
 
     private RoommateBoard seedBoardWithImages() {
-        RoommateBoard board = boards.save(RoommateBoard.builder().member(member).roomType(roomType).region(region)
+        RoommateBoard board = boards.save(RoommateBoard.builder().memberId(member.getId()).roomTypeId(roomType.getId()).regionId(region.getId())
                 .title("원래 제목").contents("원래 내용").deposit(1000).monthlyRent(50).managementCost(5).build());
         for (int i = 0; i < 2; i++) {
             File file = files.save(File.builder().type(FileType.ROOMMATE_BOARD_IMAGE).originalFileName("old-" + i + ".jpg")
                     .savedFileName("https://images.example.com/uploads/old-" + i + ".jpg").fileExt("jpg").build());
-            boardFiles.save(RoommateBoardFile.builder().roommateBoard(board).file(file).isThumbnail(i == 0).build());
+            boardFiles.save(RoommateBoardFile.builder().roommateBoard(board).fileId(file.getId()).isThumbnail(i == 0).build());
         }
         TestTransaction.flagForCommit(); TestTransaction.end(); TestTransaction.start();
         return board;

@@ -1,5 +1,7 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.support.IsolatedExternalServices;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -37,7 +39,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest
+@IsolatedExternalServices
+@SpringBootTest(properties = "seed.load-test.records-per-entity=0")
 @ActiveProfiles("test")
 @Tag("concurrency")
 @DisplayName("룸메이트 게시글 좋아요 동시성")
@@ -76,14 +79,14 @@ class RoommateBoardInterestConcurrencyTest {
             RoomType roomType = roomTypeRepository.save(createRoomType("원룸"));
             Region region = regionRepository.save(createRegion("역삼동", 3, null));
             RoommateBoard board = roommateBoardRepository.save(RoommateBoard.builder()
-                    .member(member)
+                    .memberId(member.getId())
                     .title("동시성 테스트 게시글")
                     .contents("동시에 좋아요를 누르는 상황")
                     .deposit(1_000)
                     .monthlyRent(50)
                     .managementCost(10)
-                    .roomType(roomType)
-                    .region(region)
+                    .roomTypeId(roomType.getId())
+                    .regionId(region.getId())
                     .comeableDate(LocalDateTime.of(2026, 7, 1, 9, 0))
                     .build());
             return new TestData(board.getId(), member.getId());

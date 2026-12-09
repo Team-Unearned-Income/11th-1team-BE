@@ -40,6 +40,24 @@ class BasicInformationRepositoryTest {
     private EntityManager entityManager;
 
     @Test
+    @DisplayName("회원 ID로 해당 회원의 가장 최근 기본 정보를 반환한다")
+    void findLatestBasicInformationReturnsLatestRecordForMemberId() {
+        Member member = persistMember("latest-basic-info-member");
+        Member unrelated = persistMember("latest-basic-info-unrelated");
+        LocalDate birth = LocalDate.of(2000, 1, 1);
+        persistBasicInformation(member, "이전이름", birth, Gender.MALE);
+        BasicInformation latest = persistBasicInformation(member, "최신이름", birth, Gender.MALE);
+        persistBasicInformation(unrelated, "다른회원", birth, Gender.FEMALE);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(basicInformationRepository.findLatestBasicInformation(member.getId()))
+                .map(BasicInformation::getId)
+                .contains(latest.getId());
+    }
+
+    @Test
     @DisplayName("채팅 요청 상세 기본 정보 목록은 회원별 최신 기본 정보와 최신 프로필 이미지를 반환한다")
     void findChattingRoomBasicInfoRowsReturnsLatestBasicInformationAndProfileByMember() {
         // Given
@@ -167,7 +185,7 @@ class BasicInformationRepositoryTest {
             constructor.setAccessible(true);
             BasicInformationFile basicInformationFile = constructor.newInstance();
             ReflectionTestUtils.setField(basicInformationFile, "basicInformation", basicInformation);
-            ReflectionTestUtils.setField(basicInformationFile, "file", file);
+            ReflectionTestUtils.setField(basicInformationFile, "fileId", file.getId());
             return basicInformationFile;
         } catch (NoSuchMethodException | InstantiationException | IllegalAccessException | InvocationTargetException e) {
             throw new IllegalStateException("기본 정보 파일 테스트 엔티티 생성에 실패했습니다.", e);

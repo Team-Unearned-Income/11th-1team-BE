@@ -1,6 +1,5 @@
 package org.example.knockin.service.impl;
 
-import org.example.knockin.member.service.impl.MemberServiceImpl;
 import org.example.knockin.meta.dto.FaqAllListDto;
 import org.example.knockin.meta.dto.FaqDeleteDto;
 import org.example.knockin.meta.dto.FaqDto;
@@ -8,8 +7,6 @@ import org.example.knockin.meta.dto.FaqListDto;
 import org.example.knockin.meta.dto.FaqModifyDto;
 import org.example.knockin.meta.dto.FaqSaveDto;
 import org.example.knockin.meta.entity.Faq;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.FaqErrorCode;
 import org.example.knockin.meta.service.impl.FaqServiceImpl;
@@ -17,6 +14,7 @@ import org.example.knockin.meta.repository.FaqRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -33,7 +31,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("자주 찾는 질문(FAQ) 서비스 테스트")
@@ -41,9 +41,6 @@ class FaqServiceImplTest {
 
     @Mock
     private FaqRepository faqRepository;
-
-    @Mock
-    private MemberServiceImpl memberService;
 
     @InjectMocks
     private FaqServiceImpl faqService;
@@ -58,8 +55,6 @@ class FaqServiceImplTest {
         request.setContents("FAQ Contents");
         request.setSort(1);
 
-        Member member = mock(Member.class);
-        given(memberService.findById(memberId)).willReturn(Optional.of(member));
         given(faqRepository.findBySort(1)).willReturn(Collections.emptyList());
 
         // when
@@ -68,23 +63,9 @@ class FaqServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(faqRepository).save(any(Faq.class));
-    }
-
-    @Test
-    @DisplayName("FAQ 등록 시 회원이 없으면 BusinessException 발생")
-    void saveFaqMemberNotFoundTest() {
-        // given
-        Long memberId = 1L;
-        FaqSaveDto.Request request = new FaqSaveDto.Request();
-        given(memberService.findById(memberId)).willReturn(Optional.empty());
-
-        // when & then
-        assertThatThrownBy(() -> faqService.saveFaq(request, memberId))
-                .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.MEMBER_NOT_FOUND);
-
-        verifyNoInteractions(faqRepository);
+        ArgumentCaptor<Faq> faqCaptor = ArgumentCaptor.forClass(Faq.class);
+        verify(faqRepository).save(faqCaptor.capture());
+        assertThat(faqCaptor.getValue().getMemberId()).isEqualTo(memberId);
     }
 
     @Test
@@ -95,10 +76,8 @@ class FaqServiceImplTest {
         FaqSaveDto.Request request = new FaqSaveDto.Request();
         request.setSort(1);
 
-        Member member = mock(Member.class);
         Faq existingFaq = mock(Faq.class);
 
-        given(memberService.findById(memberId)).willReturn(Optional.of(member));
         given(faqRepository.findBySort(1)).willReturn(List.of(existingFaq));
 
         // when & then
@@ -120,10 +99,8 @@ class FaqServiceImplTest {
         request.setContents("Modified Contents");
         request.setSort(2);
 
-        Member member = mock(Member.class);
-        Faq faq = spy(Faq.builder().id(100L).title("Old Title").contents("Old Contents").sort(1).build());
+        Faq faq = Faq.builder().id(100L).memberId(2L).title("Old Title").contents("Old Contents").sort(1).build();
 
-        given(memberService.findById(memberId)).willReturn(Optional.of(member));
         given(faqRepository.findById(100L)).willReturn(Optional.of(faq));
 
         // when
@@ -132,7 +109,10 @@ class FaqServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(faq).modifyFaq(request, member);
+        assertThat(faq.getMemberId()).isEqualTo(memberId);
+        assertThat(faq.getTitle()).isEqualTo(request.getTitle());
+        assertThat(faq.getContents()).isEqualTo(request.getContents());
+        assertThat(faq.getSort()).isEqualTo(request.getSort());
     }
 
     @Test
@@ -143,8 +123,6 @@ class FaqServiceImplTest {
         FaqModifyDto.Request request = new FaqModifyDto.Request();
         request.setId(100L);
 
-        Member member = mock(Member.class);
-        given(memberService.findById(memberId)).willReturn(Optional.of(member));
         given(faqRepository.findById(100L)).willReturn(Optional.empty());
 
         // when & then
@@ -160,10 +138,8 @@ class FaqServiceImplTest {
         Long memberId = 1L;
         Long faqId = 100L;
 
-        Member member = mock(Member.class);
-        Faq faq = spy(Faq.builder().id(faqId).isDeleted(false).build());
+        Faq faq = Faq.builder().id(faqId).memberId(2L).isDeleted(false).build();
 
-        given(memberService.findById(memberId)).willReturn(Optional.of(member));
         given(faqRepository.findById(faqId)).willReturn(Optional.of(faq));
 
         // when
@@ -172,7 +148,8 @@ class FaqServiceImplTest {
         // then
         assertThat(response).isNotNull();
         assertThat(response.getUpdatedAt()).isNotNull();
-        verify(faq).deleteFaq(member);
+        assertThat(faq.getMemberId()).isEqualTo(memberId);
+        assertThat(faq.getIsDeleted()).isTrue();
     }
 
     @Test
