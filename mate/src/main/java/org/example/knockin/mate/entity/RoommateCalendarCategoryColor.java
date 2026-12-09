@@ -1,14 +1,20 @@
 package org.example.knockin.mate.entity;
 
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.NoArgsConstructor;
 
 @Entity
+@Builder
 @Table(name = "roommate_calendar_category_color",  uniqueConstraints = {
         @UniqueConstraint(name = "uk_calendar_color_category_roommate", columnNames = {
-                "roommateCalendarColor",
-                "roommateCalendarCategory",
-                "myRoommate"})
+                "roommate_calendar_color_id",
+                "roommate_calendar_category_id",
+                "my_roommate_id"})
 })
+@NoArgsConstructor
+@AllArgsConstructor
 public class RoommateCalendarCategoryColor {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
