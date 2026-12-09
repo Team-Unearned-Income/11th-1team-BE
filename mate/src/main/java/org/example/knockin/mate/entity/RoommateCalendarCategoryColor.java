@@ -15,14 +15,14 @@ public class RoommateCalendarCategoryColor {
     private Long id;
 
     @ManyToOne
-    @JoinColumn(name = "roommateCalendarColor", nullable = false)
+    @JoinColumn(name = "roommate_calendar_color_id", nullable = false)
     private RoommateCalendarColor roommateCalendarColor;
 
     @ManyToOne
-    @JoinColumn(name = "roommateCalendarCategory", nullable = false)
+    @JoinColumn(name = "roommate_calendar_category_id", nullable = false)
     private RoommateCalendarCategory roommateCalendarCategory;
 
     @ManyToOne
-    @JoinColumn(name = "myRoommate", nullable = false)
+    @JoinColumn(name = "my_roommate_id", nullable = false)
     private MyRoommate myRoommate;
 }
