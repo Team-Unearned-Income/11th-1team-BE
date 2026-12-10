@@ -213,7 +213,7 @@ class ChatServiceImplTest {
                 new MemberChatQueryEventListener(new org.example.knockin.member.service.impl.MemberChatQueryService(memberRepository, stateRepository, blockRepository, basicInformationService)),
                 new ChatRoommateEventListener(new org.example.knockin.mate.service.impl.ChatRoommateQueryService(myRoommateRepository,
                         new RoommateMatchingRequiredServiceImpl(roommateMatchingRequiredRepository), null)),
-                new ChatFileEventListener(fileService, fileRepository),
+                new ChatFileEventListener(new org.example.knockin.meta.service.impl.ChatFileService(fileService, fileRepository)),
                 new ChatAlarmEventListener(memberRepository, basicInformationService, null, pushNotificationService),
                 new MemberAuthenticationsQueryEventListener(authenticationRepository),
                 new RoommateScoreQueryEventListener(roommateScoreService),

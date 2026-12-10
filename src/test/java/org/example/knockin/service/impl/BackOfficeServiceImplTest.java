@@ -180,7 +180,7 @@ class BackOfficeServiceImplTest {
                 MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class,
                 BackOfficeMemberVerificationQueryEventListener.class, MemberReportCountQueryEventListener.class,
                 DeclarationBackOfficeEventListener.class, BoardBackOfficeEventListener.class,
-                ChatFileEventListener.class, FileUploadEventListener.class, BackOfficeServiceImpl.class);
+                ChatFileEventListener.class, org.example.knockin.meta.service.impl.ChatFileService.class, FileUploadEventListener.class, BackOfficeServiceImpl.class);
         eventContext.refresh();
         backOfficeService = eventContext.getBean(BackOfficeServiceImpl.class);
     }

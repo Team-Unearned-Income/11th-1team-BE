@@ -50,7 +50,7 @@ import org.springframework.test.context.ContextConfiguration;
 
 @DataJpaTest
 @ContextConfiguration(classes = RoomProfileRepositoryTest.JpaTestConfiguration.class)
-@Import({RoomMetadataQueryEventListener.class, BoardRoomMetadataQueryEventListener.class})
+@Import({RoomMetadataQueryEventListener.class, org.example.knockin.meta.service.impl.RoomMetadataQueryService.class, org.example.knockin.meta.repository.RoomMetadataQueryRepository.class, BoardRoomMetadataQueryEventListener.class, org.example.knockin.meta.service.impl.RoomMetadataQueryService.class, org.example.knockin.meta.repository.RoomMetadataQueryRepository.class})
 class RoomProfileRepositoryTest {
     @Autowired private EntityManager entityManager;
     @Autowired private JPAQueryFactory queryFactory;

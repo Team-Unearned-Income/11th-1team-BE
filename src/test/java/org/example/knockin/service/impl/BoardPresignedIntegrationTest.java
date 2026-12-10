@@ -54,8 +54,8 @@ import org.springframework.test.context.transaction.TestTransaction;
 @ActiveProfiles("test")
 @Import({JpaConfig.class, QueryDslConfig.class, RoommateBoardPolicy.class, RoommateBoardServiceImpl.class, RoommateBoardQueryService.class,
         RoommateBoardFileServiceImpl.class, FileServiceImpl.class,
-        org.example.knockin.meta.event.BoardFileEventListener.class,
-        org.example.knockin.meta.event.ChatFileEventListener.class,
+        org.example.knockin.meta.event.BoardFileEventListener.class, org.example.knockin.meta.service.impl.BoardFileService.class,
+        org.example.knockin.meta.event.ChatFileEventListener.class, org.example.knockin.meta.service.impl.ChatFileService.class,
         org.example.knockin.meta.event.RegionQueryEventListener.class,
         BoardPresignedIntegrationTest.ValidationEvents.class})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)

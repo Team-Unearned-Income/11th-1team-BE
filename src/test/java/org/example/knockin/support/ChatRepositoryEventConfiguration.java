@@ -36,7 +36,7 @@ public class ChatRepositoryEventConfiguration {
 
     @Bean
     ChatFileEventListener chatFileEvents(FileRepository files) {
-        return new ChatFileEventListener(null, files);
+        return new ChatFileEventListener(new org.example.knockin.meta.service.impl.ChatFileService(null, files));
     }
 
     @Bean

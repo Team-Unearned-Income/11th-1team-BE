@@ -49,7 +49,7 @@ class RoommateBoardFileServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        events = new ChatEventTestPublisher(new BoardFileEventListener(fileService, fileRepository), new ChatFileEventListener(fileService, fileRepository));
+        events = new ChatEventTestPublisher(new BoardFileEventListener(new org.example.knockin.meta.service.impl.BoardFileService(fileService, fileRepository)), new ChatFileEventListener(new org.example.knockin.meta.service.impl.ChatFileService(fileService, fileRepository)));
         roommateBoardFileService = new RoommateBoardFileServiceImpl(roommateBoardFileRepository, events);
     }
 
