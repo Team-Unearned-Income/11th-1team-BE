@@ -185,6 +185,11 @@ public class MyRoomMateServiceImpl {
         return calendarService.findMyMonthlyList(myRoommate, year, month);
     }
 
+    @Transactional
+    public MyRoommateCalendarDetailDto.Response findCalendarDetail(Long requesterId, Long calendarId) {
+        return calendarService.findCalendarDetail(requesterId, calendarId);
+    }
+
     public List<String> findCategoryNames() {
         return calendarService.findCategoryNames();
     }

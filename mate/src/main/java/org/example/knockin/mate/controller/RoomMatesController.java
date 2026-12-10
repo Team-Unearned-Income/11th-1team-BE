@@ -114,8 +114,12 @@ public class RoomMatesController {
 
     @GetMapping("/me/calendar/{id}")
     @Operation(summary = "내 룸메이트 캘린더 상세 조회")
-    public CommonResponse<MyRoommateCalendarDetailDto.Response> findMyRoomMateCalendar(@PathVariable Long id) {
-        return CommonResponse.status(HttpStatus.OK).body(new MyRoommateCalendarDetailDto.Response());
+    public CommonResponse<MyRoommateCalendarDetailDto.Response> findMyRoomMateCalendar(
+            @PathVariable Long id,
+            @AuthenticationPrincipal PrincipalDetails details
+    ) {
+        MyRoommateCalendarDetailDto.Response response = myRoomMateService.findCalendarDetail(details.getMemberId(), id);
+        return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
     @GetMapping("/me/calendar/categories")

@@ -3,6 +3,8 @@ package org.example.knockin.mate.repository.impl;
 import static org.example.knockin.mate.entity.QRepeatRoommateCalendar.repeatRoommateCalendar;
 import static org.example.knockin.mate.entity.QRoommateCalendar.roommateCalendar;
 import static org.example.knockin.mate.entity.QRoommateCalendarCategory.roommateCalendarCategory;
+import static org.example.knockin.mate.entity.QRoommateCalendarCategoryColor.roommateCalendarCategoryColor;
+import static org.example.knockin.mate.entity.QRoommateCalendarColor.roommateCalendarColor;
 
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.BooleanExpression;
@@ -12,7 +14,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.mate.entity.QRepeatRoommateCalendar;
+import org.example.knockin.mate.entity.QRoommateCalendarCategoryColor;
 import org.example.knockin.mate.repository.RoommateCalendarRepositoryCustom;
+import org.example.knockin.mate.repository.row.CalendarDetailRow;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
 import org.springframework.stereotype.Repository;
@@ -101,4 +105,44 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
         return basicCalendarRange.or(repeatCalendarRange);
     }
 
+
+    @Override
+    public CalendarDetailRow findDetail(Long calendarId) {
+        QRoommateCalendarCategoryColor latestCategoryColor = new QRoommateCalendarCategoryColor("latestCategoryColor");
+        QRepeatRoommateCalendar latestRepeat = new QRepeatRoommateCalendar("latestRepeat");
+
+        return jpaQueryFactory
+                .select(Projections.constructor(
+                        CalendarDetailRow.class,
+                        roommateCalendar.id,
+                        roommateCalendar.title,
+                        roommateCalendar.contents,
+                        roommateCalendar.startDate,
+                        roommateCalendar.endDate,
+                        roommateCalendar.memberId,
+                        repeatRoommateCalendar.repeatType,
+                        roommateCalendarCategory.id,
+                        roommateCalendarCategory.name,
+                        roommateCalendarColor.color
+                ))
+                .from(roommateCalendar)
+                .join(roommateCalendar.roommateCalendarCategory, roommateCalendarCategory)
+                .leftJoin(roommateCalendarCategoryColor)
+                .on(roommateCalendarCategoryColor.id.eq(
+                        JPAExpressions
+                                .select(latestCategoryColor.id.max())
+                                .from(latestCategoryColor)
+                                .where(latestCategoryColor.roommateCalendarCategory.eq(roommateCalendarCategory))
+                ))
+                .join(roommateCalendarCategoryColor.roommateCalendarColor, roommateCalendarColor)
+                .leftJoin(repeatRoommateCalendar)
+                .on(repeatRoommateCalendar.id.eq(
+                        JPAExpressions
+                                .select(latestRepeat.id.max())
+                                .from(latestRepeat)
+                                .where(latestRepeat.roommateCalendar.eq(roommateCalendar))
+                ))
+                .where(roommateCalendar.id.eq(calendarId))
+                .fetch();
+    }
 }

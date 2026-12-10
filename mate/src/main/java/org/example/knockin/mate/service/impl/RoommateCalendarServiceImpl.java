@@ -10,6 +10,7 @@ import org.example.knockin.mate.entity.RoommateCalendarCategory;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.MyRoommateErrorCode;
 import org.example.knockin.mate.repository.RoommateCalendarRepository;
+import org.example.knockin.mate.repository.row.CalendarDetailRow;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,10 @@ public class RoommateCalendarServiceImpl {
     public RoommateCalendar findByIdOrThrow(Long calendarId) {
         return roommateCalendarRepository.findById(calendarId)
                 .orElseThrow(() -> new BusinessException(MyRoommateErrorCode.CALENDER_NOT_FOUND));
+    }
+
+    public CalendarDetailRow findDetail(Long calendarId) {
+        return roommateCalendarRepository.findDetail(calendarId);
     }
 
     public List<DailyCalendarRow> findDailyCalendarList(Long myRoommateId, LocalDateTime from, LocalDateTime to) {

@@ -6,10 +6,14 @@ import org.example.knockin.global.exception.MyRoommateErrorCode;
 import org.example.knockin.mate.dto.*;
 import org.example.knockin.mate.dto.CalendarDto.CalendarInfoDto;
 import org.example.knockin.mate.dto.CalendarEditDto.MemberInfo;
+import org.example.knockin.mate.dto.MyRoommateCalendarDetailDto.CalendarCategory;
+import org.example.knockin.mate.dto.MyRoommateCalendarDetailDto.CalendarMember;
+import org.example.knockin.mate.dto.MyRoommateCalendarDetailDto.Response;
 import org.example.knockin.mate.dto.MyRoommateDailyCalendarListDto.CalendarBasicInfo;
 import org.example.knockin.mate.dto.RepeatCalendarDto.RepeatCalendarInfo;
 import org.example.knockin.mate.dto.RepeatCalendarModifyDto.OriginalCalendar;
 import org.example.knockin.mate.entity.*;
+import org.example.knockin.mate.repository.row.CalendarDetailRow;
 import org.example.knockin.mate.repository.row.DailyCalendarMemberRow;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
@@ -299,6 +303,58 @@ public class CalendarServiceImpl {
         LocalDateTime dayStart = targetDate.atStartOfDay();
         LocalDateTime dayEnd = targetDate.plusDays(1).atStartOfDay();
         return endDate.isAfter(dayStart) && startDate.isBefore(dayEnd);
+    }
+
+    @Transactional
+    public MyRoommateCalendarDetailDto.Response findCalendarDetail(Long requesterMemberId, Long calendarId) {
+        CalendarDetailRow calendarDetailRow = roommateCalendarService.findDetail(calendarId);
+
+        List<RoommateCalendarMember> roommateCalendarMembers = roommateCalendarMemberService.findByRoommateCalendarId(calendarId);
+        List<MemberWithNameRow> memberInfoRow = findMemberInfo(roommateCalendarMembers);
+
+        MyRoommateCalendarDetailDto.CalendarBasicInfo calendarBasicInfo = MyRoommateCalendarDetailDto.CalendarBasicInfo.builder()
+                .calendarId(calendarDetailRow.calendarId())
+                .title(calendarDetailRow.title())
+                .contents(calendarDetailRow.contents())
+                .isAllDay(calendarDetailRow.startDate().equals(calendarDetailRow.endDate()))
+                .startDate(calendarDetailRow.startDate())
+                .endDate(calendarDetailRow.endDate())
+                .repeatType(calendarDetailRow.repeatType())
+                .build();
+
+        List<CalendarMember> calendarMembers = memberInfoRow.stream()
+                .map(this::mapToDetailDto)
+                .toList();
+
+        CalendarCategory calendarCategory = CalendarCategory.builder()
+                .categoryId(calendarDetailRow.categoryId())
+                .name(calendarDetailRow.categoryName())
+                .color(calendarDetailRow.categoryColor())
+                .build();
+
+        boolean permissions = requesterMemberId.equals(calendarDetailRow.memberId());
+
+        return MyRoommateCalendarDetailDto.Response.builder()
+                .calendarBasicInfo(calendarBasicInfo)
+                .calendarMembers(calendarMembers)
+                .calendarCategory(calendarCategory)
+                .permission(permissions)
+                .build();
+    }
+
+    private List<MemberWithNameRow> findMemberInfo(List<RoommateCalendarMember> roommateCalendarMembers) {
+        List<Long> ids = roommateCalendarMembers.stream()
+                .map(RoommateCalendarMember::getMemberId)
+                .toList();
+
+        return new MemberNamesQueryEvent(ids).publish(eventPublisher);
+    }
+
+    private MyRoommateCalendarDetailDto.CalendarMember mapToDetailDto(MemberWithNameRow row) {
+        return CalendarMember.builder()
+                .memberId(row.id())
+                .name(row.name())
+                .build();
     }
 
     //TODO: 반복 일정 설정값 전달, 권한 체크, 응답에 기존값 포함
