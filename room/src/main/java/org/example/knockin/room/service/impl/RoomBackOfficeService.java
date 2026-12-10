@@ -24,6 +24,7 @@ import org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl;
 import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
@@ -33,6 +34,7 @@ public class RoomBackOfficeService {
     private final RoomExtraOptionServiceImpl roomExtraOptionService;
     private final ApplicationEventPublisher publisher;
 
+    @Transactional
     public BoRoomTypeDto.Response saveRoomType(BoRoomTypeDto.Request request, MultipartFile file) {
         RoomType roomType = roomTypeService.saveRoomType(RoomType.builder().name(request.getName()).build());
         if (file != null && !file.isEmpty()) {
@@ -50,6 +52,7 @@ public class RoomBackOfficeService {
         return BoRoomTypeListDto.Response.builder().roomType(roomTypeItemList).build();
     }
 
+    @Transactional
     public BoRoomTypeDto.Response modifyRoomType(BoRoomTypeDto.Request request, Long roomTypeId, MultipartFile file) {
         RoomType roomType = roomTypeService.findRoomType(roomTypeId);
         roomTypeService.modifyRoomType(RoomType.builder().name(request.getName()).build(), roomTypeId);
@@ -82,6 +85,7 @@ public class RoomBackOfficeService {
         return BoRoomTypeDetailDto.Response.builder().id(roomType.getId()).name(roomType.getName()).image(image).build();
     }
 
+    @Transactional
     public BoRoomAddOptionDto.Response saveRoomAddOptions(BoRoomAddOptionDto.Request request, MultipartFile file) {
         RoomExtraOption roomExtraOption = roomExtraOptionService.saveRoomExtraOption(
                 RoomExtraOption.builder().name(request.getName()).build());
@@ -102,6 +106,7 @@ public class RoomBackOfficeService {
         return BoRoomAddOptionListDto.Response.builder().roomAddOptionItem(roomAddOptionItemList).build();
     }
 
+    @Transactional
     public BoRoomAddOptionDto.Response modifyRoomAddOptions(BoRoomAddOptionDto.Request request, Long id, MultipartFile file) {
         RoomExtraOption roomExtraOption = roomExtraOptionService.findRoomAddOptions(id);
         roomExtraOptionService.modifyRoomExtraOption(RoomExtraOption.builder().name(request.getName()).build(), id);
