@@ -1,5 +1,7 @@
 package org.example.knockin.room.service.impl;
 
+import org.example.knockin.meta.event.FileDetailsQueryEvent;
+import org.example.knockin.room.repository.row.RoomMetadataRow;
 
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.room.dto.MetaRoomTypesDto;
@@ -68,13 +70,13 @@ public class RoomTypeServiceImpl {
     }
 
     public List<MetaRoomTypesDto.Response.RoomTypeItem> findAllByIsDeleted(boolean isDeleted) {
-        var rows = roomTypeRepository.findMetadataRowsByIsDeleted(isDeleted);
-        List<Long> ids = rows.stream().map(org.example.knockin.room.repository.row.RoomMetadataRow::fileId)
+        List<RoomMetadataRow> rows = roomTypeRepository.findMetadataRowsByIsDeleted(isDeleted);
+        List<Long> ids = rows.stream().map(RoomMetadataRow::fileId)
                 .filter(java.util.Objects::nonNull).distinct().toList();
-        java.util.Map<Long, org.example.knockin.meta.event.FileDetailsQueryEvent.Info> files = ids.isEmpty() ? java.util.Map.of()
-                : new org.example.knockin.meta.event.FileDetailsQueryEvent(ids).publish(eventPublisher);
+        java.util.Map<Long, FileDetailsQueryEvent.Info> files = ids.isEmpty() ? java.util.Map.of()
+                : new FileDetailsQueryEvent(ids).publish(eventPublisher);
         return rows.stream().map(row -> {
-            var file = row.fileId() == null ? null : files.get(row.fileId());
+            FileDetailsQueryEvent.Info file = row.fileId() == null ? null : files.get(row.fileId());
             return new MetaRoomTypesDto.Response.RoomTypeItem(row.id(), row.name(), file == null ? null : file.savedFileName());
         }).toList();
     }

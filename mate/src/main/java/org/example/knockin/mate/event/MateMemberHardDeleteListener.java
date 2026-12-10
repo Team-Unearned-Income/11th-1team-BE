@@ -17,7 +17,7 @@ public class MateMemberHardDeleteListener {
     @EventListener
     @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
     public void handle(RoommateDeletionIdsQueryEvent event) {
-        var ids = roommateMatchingRequiredService.findDeletionIdsForMembers(event.getMemberIds(), event.getChatRoomIds());
+        RoommateMatchingRequiredServiceImpl.DeletionIds ids = roommateMatchingRequiredService.findDeletionIdsForMembers(event.getMemberIds(), event.getChatRoomIds());
         event.complete(ids.matchingRequestIds(), ids.calendarIds());
     }
 

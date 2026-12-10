@@ -59,7 +59,7 @@ public class RoommateBoardOptionServiceImpl {
         Map<Long, RoomExtraOptionsQueryEvent.Info> options = activeOptions(links);
         return links.stream().filter(link -> options.containsKey(link.getRoomExtraOptionId()))
                 .map(link -> {
-                    var option = options.get(link.getRoomExtraOptionId());
+                    RoomExtraOptionsQueryEvent.Info option = options.get(link.getRoomExtraOptionId());
                     return new RoomExtraOptionInfo(option.id(), option.name(), option.imageUrl());
                 }).toList();
     }

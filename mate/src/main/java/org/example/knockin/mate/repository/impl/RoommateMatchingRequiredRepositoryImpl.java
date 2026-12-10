@@ -8,11 +8,13 @@ import static org.example.knockin.mate.entity.QRoommateMatchingRequired.roommate
 import static org.example.knockin.mate.entity.QRoommateScore.roommateScore;
 
 import com.querydsl.core.types.Projections;
+import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredInfo;
+import org.example.knockin.mate.entity.QRoommateMatchingRequired;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.repository.RoommateMatchingRequiredRepositoryCustom;
 import org.springframework.data.domain.Page;
@@ -24,6 +26,24 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class RoommateMatchingRequiredRepositoryImpl implements RoommateMatchingRequiredRepositoryCustom {
     private final JPAQueryFactory jpaQueryFactory;
+
+    @Override
+    public List<RoommateMatchingRequired> findLatestByChatRoomIds(List<Long> chatRoomIds) {
+        QRoommateMatchingRequired latest = new QRoommateMatchingRequired("latest");
+
+        return jpaQueryFactory
+                .selectFrom(roommateMatchingRequired)
+                .where(
+                        roommateMatchingRequired.chattingRoomId.in(chatRoomIds),
+                        roommateMatchingRequired.id.eq(
+                                JPAExpressions
+                                        .select(latest.id.max())
+                                        .from(latest)
+                                        .where(latest.chattingRoomId.eq(roommateMatchingRequired.chattingRoomId))
+                        )
+                )
+                .fetch();
+    }
 
     @Override
     public List<Long> findMatchingRequestIdsForMembers(List<Long> memberIds, List<Long> chatRoomIds) {

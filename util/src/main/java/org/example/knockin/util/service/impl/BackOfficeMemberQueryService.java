@@ -1,5 +1,8 @@
 package org.example.knockin.util.service.impl;
 
+import org.example.knockin.member.dto.BoMemberDetailDto;
+import java.util.Optional;
+import java.util.List;
 
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.declaration.event.DeclarationBackOfficeEvents;
@@ -17,16 +20,16 @@ public class BackOfficeMemberQueryService {
     private final ApplicationEventPublisher publisher;
 
     public BoMemberListDto.Response findMembers(org.springframework.data.domain.Pageable pageable, BoMemberListDto.Request request) {
-        var members = new VerificationBackOfficeEvents.FindMemberRows(pageable, request)
+        List<BoMemberListDto.Response.MemberInfo> members = new VerificationBackOfficeEvents.FindMemberRows(pageable, request)
                 .publish(publisher);
         return BoMemberListDto.Response.builder()
                 .memberInfoList(members)
                 .build();
     }
 
-    public java.util.Optional<org.example.knockin.member.dto.BoMemberDetailDto.Response> findMember(Long id) {
+    public Optional<BoMemberDetailDto.Response> findMember(Long id) {
         new MemberBackOfficeEvents.RequireMember(id).publish(publisher);
-        var member = new VerificationBackOfficeEvents.FindMemberDetail(id).publish(publisher);
+        Optional<BoMemberDetailDto.Response> member = new VerificationBackOfficeEvents.FindMemberDetail(id).publish(publisher);
         member.ifPresent(detail -> detail.setReportCount(new DeclarationBackOfficeEvents.CountMemberReports(id)
                 .publish(publisher)));
         return member;

@@ -22,8 +22,8 @@ public class BoardRoomMetadataQueryService {
     private final ApplicationEventPublisher eventPublisher;
 
     public Map<Long, RoomTypeCatalogQueryEvent.Info> findTypeCatalog() {
-        var rows = repository.findTypeCatalog();
-        var files = findFiles(rows.stream().map(RoomMetadataRow::fileId).toList());
+        List<RoomMetadataRow> rows = repository.findTypeCatalog();
+        Map<Long, FileDetailsQueryEvent.Info> files = findFiles(rows.stream().map(RoomMetadataRow::fileId).toList());
         return rows.stream().map(row -> new RoomTypeCatalogQueryEvent.Info(
                         row.id(), row.name(), activeFileName(files, row.fileId())))
                 .collect(Collectors.toUnmodifiableMap(RoomTypeCatalogQueryEvent.Info::id, row -> row));
@@ -31,8 +31,8 @@ public class BoardRoomMetadataQueryService {
 
     public List<RoomExtraOptionsQueryEvent.Info> findOptions(List<Long> optionIds) {
         if (optionIds.isEmpty()) return List.of();
-        var rows = repository.findOptions(optionIds);
-        var files = findFiles(rows.stream().map(RoomMetadataRow::fileId).toList());
+        List<RoomMetadataRow> rows = repository.findOptions(optionIds);
+        Map<Long, FileDetailsQueryEvent.Info> files = findFiles(rows.stream().map(RoomMetadataRow::fileId).toList());
         return rows.stream().map(row -> new RoomExtraOptionsQueryEvent.Info(
                 row.id(), row.name(), activeFileName(files, row.fileId()), row.deleted())).toList();
     }

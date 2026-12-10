@@ -170,7 +170,7 @@ public class MetaSeedDataService {
                 .build();
         fileRepository.saveAll(List.of(profilePic, boardPic, roomTypePic, extraOptionPic, lifePatternPic, chatRoomPic));
 
-        var files = new SeedDataEvents.Files(profilePic.getId(), boardPic.getId(), roomTypePic.getId(),
+        SeedDataEvents.Files files = new SeedDataEvents.Files(profilePic.getId(), boardPic.getId(), roomTypePic.getId(),
                 extraOptionPic.getId(), lifePatternPic.getId(), chatRoomPic.getId());
 
         return new SeedDataEvents.Metadata(seoul.getId(), level3Towns.stream().map(Region::getId).toList(), files);

@@ -1,6 +1,7 @@
 package org.example.knockin.mate.repository.impl;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.member.entity.Member;
@@ -16,6 +17,19 @@ import static org.example.knockin.mate.entity.QRoommateMatchingRequired.roommate
 @RequiredArgsConstructor
 public class MyRoommateRepositoryImpl implements MyRoommateRepositoryCustom {
     private final JPAQueryFactory jpaQueryFactory;
+
+    @Override
+    public List<Long> findActiveChatRoomIds(List<Long> chatRoomIds) {
+        return jpaQueryFactory
+                .select(roommateMatchingRequired.chattingRoomId)
+                .from(myRoommate)
+                .join(myRoommate.roommateMatchingRequired, roommateMatchingRequired)
+                .where(
+                        myRoommate.isDeleted.isFalse(),
+                        roommateMatchingRequired.chattingRoomId.in(chatRoomIds)
+                )
+                .fetch();
+    }
 
     @Override
     public boolean isExistRoomMate(Member member) {

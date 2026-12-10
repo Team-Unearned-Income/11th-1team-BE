@@ -1,5 +1,7 @@
 package org.example.knockin.room.service.impl;
 
+import org.example.knockin.meta.event.FileDetailsQueryEvent;
+import org.example.knockin.room.repository.row.RoomMetadataRow;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.room.dto.MetaRoomAddOptionsDto;
 import org.example.knockin.room.entity.RoomExtraOption;
@@ -14,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -30,13 +33,13 @@ public class RoomExtraOptionServiceImpl {
     }
 
     public List<MetaRoomAddOptionsDto.Response.RoomAddOptionItem> findAllByIsDeleted(boolean isDeleted) {
-        var rows = roomExtraOptionRepository.findMetadataRowsByIsDeleted(isDeleted);
-        List<Long> ids = rows.stream().map(org.example.knockin.room.repository.row.RoomMetadataRow::fileId)
+        List<RoomMetadataRow> rows = roomExtraOptionRepository.findMetadataRowsByIsDeleted(isDeleted);
+        List<Long> ids = rows.stream().map(RoomMetadataRow::fileId)
                 .filter(java.util.Objects::nonNull).distinct().toList();
-        java.util.Map<Long, org.example.knockin.meta.event.FileDetailsQueryEvent.Info> files = ids.isEmpty() ? java.util.Map.of()
-                : new org.example.knockin.meta.event.FileDetailsQueryEvent(ids).publish(eventPublisher);
+        Map<Long, FileDetailsQueryEvent.Info> files = ids.isEmpty() ? java.util.Map.of()
+                : new FileDetailsQueryEvent(ids).publish(eventPublisher);
         return rows.stream().map(row -> {
-            var file = row.fileId() == null ? null : files.get(row.fileId());
+            FileDetailsQueryEvent.Info file = row.fileId() == null ? null : files.get(row.fileId());
             return new MetaRoomAddOptionsDto.Response.RoomAddOptionItem(row.id(), row.name(), file == null ? null : file.savedFileName());
         }).toList();
     }
