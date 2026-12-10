@@ -12,6 +12,7 @@ import org.example.knockin.meta.entity.FileType;
 import org.example.knockin.meta.event.FileUploadEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
@@ -20,6 +21,7 @@ public class LifeBackOfficeService {
     private final LifeStyleServiceImpl lifeStyleService;
     private final ApplicationEventPublisher publisher;
 
+    @Transactional
     public BoLifeStylePatternDto.Response saveLifeStylePattern(BoLifeStylePatternDto.Request request, MultipartFile file) {
         Long lifePatternId = lifeStyleService.saveLifePatternLogic(request);
 
@@ -39,6 +41,7 @@ public class LifeBackOfficeService {
         return Optional.ofNullable(lifeStyleService.findLifeStylePattern(patternId));
     }
 
+    @Transactional
     public BoLifeStylePatternDto.Response modifyLifeStylePattern(BoLifeStylePatternDto.Request request, Long patternId, MultipartFile file) {
         lifeStyleService.modifyLifePattern(request, patternId);
 
