@@ -1,9 +1,15 @@
 package org.example.knockin.mate.entity;
 
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "roommate_calendar_color")
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class RoommateCalendarColor {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
