@@ -13,6 +13,7 @@ import org.example.knockin.member.event.MemberBackOfficeEvents;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -40,6 +41,7 @@ public class DeclarationBackOfficeService {
         return BoReportNoActionDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 
+    @Transactional
     public BoReportSuspendedDto.Response reportSuspended(BoReportSuspendedDto.Request request) {
         declarationService.reportSuspended(request.getId(), request.getType(), request.getReason());
         if (request.getType() == ReportType.MEMBER) {
