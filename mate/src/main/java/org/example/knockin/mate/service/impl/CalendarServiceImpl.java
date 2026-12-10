@@ -43,7 +43,7 @@ public class CalendarServiceImpl {
     @Transactional
     public CalendarDto.Response saveBasic(Long memberId, MyRoommate myRoommate, CalendarDto.Request request) {
         RoommateMatchingRequired roommateMatchingRequired = myRoommate.getRoommateMatchingRequired();
-        RoommateCalendarCategory roommateCalendarCategory = saveCalendarCategory(request.getCategoryName());
+        RoommateCalendarCategory roommateCalendarCategory = roommateCalendarCategoryService.findByIdOrThrowElse(request.getCategoryId());
         RoommateCalendar roommateCalendar = roommateCalendarService.save(myRoommate, memberId, roommateCalendarCategory, request.getCalendar());
         saveCalendarMembers(roommateCalendar, roommateMatchingRequired, request.getMemberIds());
         return CalendarDto.Response.builder().updatedAt(LocalDateTime.now()).build();
@@ -69,7 +69,7 @@ public class CalendarServiceImpl {
     @Transactional
     public RepeatCalendarDto.Response saveRepeat(Long memberId, MyRoommate myRoommate, RepeatCalendarDto.Request request) {
         RoommateMatchingRequired roommateMatchingRequired = myRoommate.getRoommateMatchingRequired();
-        RoommateCalendarCategory roommateCalendarCategory = saveCalendarCategory(request.getCategoryName());
+        RoommateCalendarCategory roommateCalendarCategory = roommateCalendarCategoryService.findByIdOrThrowElse(request.getCategoryId());
         RoommateCalendar roommateCalendar = roommateCalendarService.save(myRoommate, memberId, roommateCalendarCategory, request.getCalendar());
         saveCalendarMembers(roommateCalendar, roommateMatchingRequired, request.getMemberIds());
         saveRepeatRoommateCalendar(roommateCalendar, request.getRepeatInfo());

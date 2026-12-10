@@ -21,6 +21,10 @@ public class CalendarDto {
         @Schema(description = "캘린더 정보")
         private CalendarInfoDto calendar;
 
+        @NotNull
+        @Schema(description = "카테고리 고유 식별 ID")
+        private Long categoryId;
+
         @NotBlank
         @Size(min = 1, max = 50)
         @Schema(description = "카테고리명")

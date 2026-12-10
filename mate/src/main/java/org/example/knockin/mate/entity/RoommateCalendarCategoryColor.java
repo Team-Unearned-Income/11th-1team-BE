@@ -3,6 +3,7 @@ package org.example.knockin.mate.entity;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
@@ -13,6 +14,7 @@ import lombok.NoArgsConstructor;
                 "roommate_calendar_category_id",
                 "my_roommate_id"})
 })
+@Getter
 @NoArgsConstructor
 @AllArgsConstructor
 public class RoommateCalendarCategoryColor {
