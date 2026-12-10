@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.verification.service.impl.VerificationBackOfficeService;
 import org.example.knockin.board.service.impl.BoardBackOfficeService;
 import org.example.knockin.agreement.service.impl.AgreementBackOfficeService;
 import static org.mockito.Mockito.doCallRealMethod;
@@ -185,7 +186,7 @@ class BackOfficeServiceImplTest {
         eventContext.registerBean(FileRepository.class, () -> fileRepository);
         eventContext.registerBean(FileService.class, () -> fileService);
         eventContext.register(AgreementBackOfficeEventListener.class, AgreementBackOfficeService.class, RoomBackOfficeEventListener.class, RoomBackOfficeService.class,
-                LifeBackOfficeEventListener.class, LifeBackOfficeService.class, VerificationBackOfficeEventListener.class,
+                LifeBackOfficeEventListener.class, LifeBackOfficeService.class, VerificationBackOfficeEventListener.class, VerificationBackOfficeService.class,
                 NoticeBackOfficeEventListener.class, InquiryBackOfficeEventListener.class, InquiryBackOfficeService.class,
                 MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class, BackOfficeMemberQueryService.class,
                 BackOfficeMemberVerificationQueryEventListener.class, BackOfficeMemberVerificationQueryService.class, MemberReportCountQueryEventListener.class,
