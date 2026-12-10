@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.alarm.service.impl.BoardModerationNotificationService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -230,7 +231,7 @@ class RoommateBoardServiceImplTest {
                 new MemberBoardLifestyleQueryEventListener(memberLifePatternService, preferenceConditionService),
                 new RoommateScoreQueryEventListener(roommateScoreService),
                 new MemberAuthenticationsQueryEventListener(new MemberAuthenticationsQueryService(authenticationRepository)),
-                new BoardModerationAlarmEventListener(memberRepository, alarmService, pushNotificationService),
+                new BoardModerationAlarmEventListener(new BoardModerationNotificationService(memberRepository, alarmService, pushNotificationService)),
                 new BoardReportEventListener(declarationService));
         Mockito.lenient().doAnswer(invocation -> {
             events.publishEvent(invocation.getArgument(0, Object.class));

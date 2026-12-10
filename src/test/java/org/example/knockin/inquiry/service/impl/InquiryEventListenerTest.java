@@ -1,5 +1,7 @@
 package org.example.knockin.inquiry.service.impl;
 
+import org.example.knockin.alarm.service.impl.AccountNotificationService;
+import org.junit.jupiter.api.BeforeEach;
 import java.time.LocalDateTime;
 import org.example.knockin.alarm.entity.Alarm;
 import org.example.knockin.alarm.entity.AlarmSettingType;
@@ -31,8 +33,12 @@ class InquiryEventListenerTest {
     @Mock
     private PushNotificationServiceImpl pushNotificationService;
 
-    @InjectMocks
     private InquiryEventListener inquiryEventListener;
+
+    @BeforeEach
+    void setUp() {
+        inquiryEventListener = new InquiryEventListener(new AccountNotificationService(alarmService, pushNotificationService));
+    }
 
     @Test
     @DisplayName("문의 작성자에게 하루 동안 유효한 답변 알림과 푸시 알림을 전송한다")

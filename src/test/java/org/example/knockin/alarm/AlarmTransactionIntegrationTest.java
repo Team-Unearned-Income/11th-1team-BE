@@ -9,10 +9,14 @@ import org.example.knockin.agreement.event.VerificationDeleteEvent;
 import org.example.knockin.agreement.event.VerificationSaveEvent;
 import org.example.knockin.alarm.entity.Alarm;
 import org.example.knockin.alarm.entity.AlarmType;
+import org.example.knockin.alarm.entity.Notification;
 import org.example.knockin.alarm.event.InquiryReplyEvent;
 import org.example.knockin.alarm.repository.AlarmRepository;
+import org.example.knockin.alarm.repository.NotificationRepository;
 import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
 import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
+import org.example.knockin.alarm.service.impl.NotificationServiceImpl;
+import org.example.knockin.meta.dto.BoNoticeDto;
 import org.example.knockin.member.service.MemberStateActiveEvent;
 import org.example.knockin.support.IsolatedExternalServices;
 import org.junit.jupiter.api.Test;
@@ -35,6 +39,8 @@ class AlarmTransactionIntegrationTest {
     @Autowired private AlarmRepository alarms;
     @Autowired private ApplicationEventPublisher publisher;
     @Autowired private PlatformTransactionManager transactionManager;
+    @Autowired private NotificationServiceImpl notificationService;
+    @Autowired private NotificationRepository notifications;
     @MockitoBean private PushNotificationServiceImpl pushNotificationService;
 
     @ParameterizedTest
@@ -85,6 +91,41 @@ class AlarmTransactionIntegrationTest {
         service.sendToClient(999999L, "synchronous", alarm);
 
         assertThat(alarms.existsById(alarm.getId())).isTrue();
+    }
+
+    @Test
+    void noticeChangesPersistFromDirectServiceCalls() {
+        Notification notification = notifications.save(Notification.builder()
+                .memberId(1L).title("original").contents("original").build());
+
+        notificationService.modifyNotice(notification.getId(), new BoNoticeDto.Request("changed", "contents"), 2L);
+
+        Notification modified = notifications.findById(notification.getId()).orElseThrow();
+        assertThat(modified.getTitle()).isEqualTo("changed");
+        assertThat(modified.getMemberId()).isEqualTo(2L);
+
+        notificationService.deleteNotice(notification.getId(), 3L);
+
+        Notification deleted = notifications.findById(notification.getId()).orElseThrow();
+        assertThat(deleted.getIsDeleted()).isTrue();
+        assertThat(deleted.getMemberId()).isEqualTo(3L);
+    }
+
+    @Test
+    void noticeChangesRollBackWithCaller() {
+        Notification notification = notifications.save(Notification.builder()
+                .memberId(1L).title("original").contents("original").build());
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            notificationService.modifyNotice(notification.getId(), new BoNoticeDto.Request("changed", "contents"), 2L);
+            notificationService.deleteNotice(notification.getId(), 2L);
+            status.setRollbackOnly();
+        });
+
+        Notification original = notifications.findById(notification.getId()).orElseThrow();
+        assertThat(original.getTitle()).isEqualTo("original");
+        assertThat(original.getIsDeleted()).isFalse();
+        assertThat(original.getMemberId()).isEqualTo(1L);
     }
 
     private static Stream<Object> afterCommitEvents() {

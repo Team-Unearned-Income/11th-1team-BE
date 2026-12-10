@@ -1,5 +1,6 @@
 package org.example.knockin.verification.service.impl;
 
+import org.example.knockin.alarm.service.impl.AccountNotificationService;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.example.knockin.alarm.entity.Alarm;
@@ -152,7 +153,7 @@ class VerificationEventIntegrationTest {
 
     @Configuration
     @EnableTransactionManagement
-    @Import({AuthenticationServiceImpl.class, AuthenticationEventListener.class})
+    @Import({AuthenticationServiceImpl.class, AuthenticationEventListener.class, AccountNotificationService.class})
     static class TestConfig {
 
         @Bean

@@ -1,5 +1,6 @@
 package org.example.knockin.inquiry.service.impl;
 
+import org.example.knockin.alarm.service.impl.AccountNotificationService;
 import javax.sql.DataSource;
 import org.example.knockin.alarm.entity.Alarm;
 import org.example.knockin.alarm.entity.AlarmSettingType;
@@ -107,7 +108,7 @@ class InquiryReplyEventIntegrationTest {
 
     @Configuration
     @EnableTransactionManagement
-    @Import({InquiryServiceImpl.class, InquiryEventListener.class})
+    @Import({InquiryServiceImpl.class, InquiryEventListener.class, AccountNotificationService.class})
     static class TestConfig {
 
         @Bean
