@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.meta.service.impl.RegionQueryService;
 import org.example.knockin.alarm.event.NotificationSettingSaveEvent;
 import org.example.knockin.chat.event.ChatDeletionIdsQueryEvent;
 import java.time.LocalDateTime;
@@ -81,7 +82,7 @@ class MemberServiceImplTest {
         RegionServiceImpl regionService = mock(RegionServiceImpl.class);
         given(regionService.findById(11L)).willReturn(regionExists ? Optional.of(district) : Optional.empty());
 
-        try (var events = new ChatEventTestPublisher(new RegionQueryEventListener(regionService))) {
+        try (var events = new ChatEventTestPublisher(new RegionQueryEventListener(new RegionQueryService(regionService)))) {
             var service = new MemberServiceImpl(memberRepository, oauth2DeleteFactory, stateRepository, events);
             MyProfileAllDto.Response response = service.findProfileAll(member);
 

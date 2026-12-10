@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.meta.service.impl.RegionQueryService;
 import org.example.knockin.room.service.impl.BoardRoomValidationService;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -76,7 +77,7 @@ import org.springframework.test.context.transaction.TestTransaction;
         RoommateBoardFileServiceImpl.class, FileServiceImpl.class,
         BoardFileEventListener.class, BoardFileService.class,
         ChatFileEventListener.class, ChatFileService.class,
-        RegionQueryEventListener.class,
+        RegionQueryEventListener.class, RegionQueryService.class,
         BoardPresignedIntegrationTest.ValidationEvents.class})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class BoardPresignedIntegrationTest {

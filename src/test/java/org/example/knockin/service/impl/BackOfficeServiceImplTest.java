@@ -1,5 +1,7 @@
 package org.example.knockin.service.impl;
 
+import static org.mockito.Mockito.doCallRealMethod;
+import org.example.knockin.meta.service.impl.FileUploadApplicationService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -186,7 +188,7 @@ class BackOfficeServiceImplTest {
                 MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class, BackOfficeMemberQueryService.class,
                 BackOfficeMemberVerificationQueryEventListener.class, BackOfficeMemberVerificationQueryService.class, MemberReportCountQueryEventListener.class,
                 DeclarationBackOfficeEventListener.class, DeclarationBackOfficeService.class, BoardBackOfficeEventListener.class,
-                ChatFileEventListener.class, ChatFileService.class, FileUploadEventListener.class, BackOfficeServiceImpl.class);
+                ChatFileEventListener.class, ChatFileService.class, FileUploadEventListener.class, FileUploadApplicationService.class, BackOfficeServiceImpl.class);
         eventContext.refresh();
         backOfficeService = eventContext.getBean(BackOfficeServiceImpl.class);
     }
@@ -607,6 +609,7 @@ class BackOfficeServiceImplTest {
     @Test
     @DisplayName("공지사항 등록 성공 테스트 (saveNotice)")
     void saveNoticeSuccessTest() {
+        doCallRealMethod().when(notificationService).saveNotice(any(), any());
         // given
         Long memberId = 1L;
         BoNoticeDto.Request request = new BoNoticeDto.Request("공지 제목", "공지 내용");
@@ -628,6 +631,7 @@ class BackOfficeServiceImplTest {
     @Test
     @DisplayName("공지사항 목록 조회 성공 테스트 (findNoticeList)")
     void findNoticeListSuccessTest() {
+        doCallRealMethod().when(notificationService).findNoticeListForBackOffice(any());
         // given
         Pageable pageable = PageRequest.of(0, 10);
         BoNoticeListDto.Response.NoticeItem item = BoNoticeListDto.Response.NoticeItem.builder()
@@ -671,6 +675,7 @@ class BackOfficeServiceImplTest {
     @Test
     @DisplayName("공지사항 수정 성공 테스트 (modifyNotice)")
     void modifyNoticeSuccessTest() {
+        doCallRealMethod().when(notificationService).modifyNotice(any(), any(), any());
         // given
         Long id = 1L;
         Long memberId = 2L;
@@ -698,6 +703,7 @@ class BackOfficeServiceImplTest {
     @Test
     @DisplayName("공지사항 삭제 성공 테스트 (deleteNotice)")
     void deleteNoticeSuccessTest() {
+        doCallRealMethod().when(notificationService).deleteNotice(any(), any());
         // given
         Long id = 1L;
         Long memberId = 2L;

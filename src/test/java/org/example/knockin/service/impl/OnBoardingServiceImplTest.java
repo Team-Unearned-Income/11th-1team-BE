@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
 
+import org.example.knockin.meta.service.impl.FileUploadApplicationService;
+import org.example.knockin.meta.service.impl.RegionQueryService;
 import org.example.knockin.life.service.impl.LifestyleUpdateService;
 import org.example.knockin.life.service.impl.PreferenceUpdateService;
 import java.io.IOException;
@@ -110,11 +112,11 @@ class OnBoardingServiceImplTest {
                 new MemberLifestyleEventListener(new LifestyleUpdateService(memberLifePatternService)),
                 new MemberPreferencesEventListener(new PreferenceUpdateService(preferenceConditionService)),
                 new MemberRoomProfileEventListener(roomOnboarding, roomProfileService),
-                new RegionQueryEventListener(regionService),
+                new RegionQueryEventListener(new RegionQueryService(regionService)),
                 new ChatRoommateEventListener(new ChatRoommateQueryService(myRoommateRepository, null, null)),
                 new MemberBoardListQueryEventListener(roommateBoardService),
                 new MemberVerificationListQueryEventListener(authenticationService),
-                new ProfileImageSaveEventListener(fileService));
+                new ProfileImageSaveEventListener(new FileUploadApplicationService(fileService)));
         onBoardingService = new OnBoardingServiceImpl(basicInformationService, memberService, memberPrivacyService, events);
         member = Member.builder().id(memberId).build();
         lenient().when(memberService.findById(memberId)).thenReturn(Optional.of(member));
