@@ -38,7 +38,7 @@ class BoardPresignedControllerTest {
     void setUp() {
         var details = mock(PrincipalDetails.class);
         when(details.getMemberId()).thenReturn(42L);
-        mvc = MockMvcBuilders.standaloneSetup(new RoomMateController(service, mock(org.springframework.context.ApplicationEventPublisher.class)))
+        mvc = MockMvcBuilders.standaloneSetup(new RoomMateController(service))
                 .setCustomArgumentResolvers(new HandlerMethodArgumentResolver() {
                     public boolean supportsParameter(MethodParameter p) { return p.getParameterType() == PrincipalDetails.class; }
                     public Object resolveArgument(MethodParameter p, ModelAndViewContainer c, NativeWebRequest r, WebDataBinderFactory f) {

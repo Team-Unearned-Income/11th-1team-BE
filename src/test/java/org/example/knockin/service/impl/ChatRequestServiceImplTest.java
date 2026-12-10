@@ -22,6 +22,7 @@ import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
 import org.example.knockin.alarm.service.impl.ChattingRequiredAlarmServiceImpl;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.event.BoardChatQueryEventListener;
+import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
 import org.example.knockin.board.repository.RoommateBoardRepository;
 import org.example.knockin.chat.dto.ChatRequestDetailDto;
 import org.example.knockin.chat.dto.ChatRequestDto;
@@ -107,6 +108,7 @@ class ChatRequestServiceImplTest {
     private ChatRequestServiceImpl chatRequestService;
 
     private ChatEventTestPublisher events;
+    private ChattingRequiredServiceImpl chattingRequiredService;
 
     @AfterEach
     void closeEvents() {
@@ -126,12 +128,13 @@ class ChatRequestServiceImplTest {
 
         events = new ChatEventTestPublisher(
                 new MemberChatQueryEventListener(memberRepository, null, null, basicInformationService),
-                new BoardChatQueryEventListener(roommateBoardRepository, null),
+                new BoardChatQueryEventListener(new RoommateBoardServiceImpl(
+                        roommateBoardRepository, null, null, null, null, null, null)),
                 new ChatAlarmEventListener(memberRepository, basicInformationService, chattingRequiredAlarmService, null),
                 new RoommateScoreQueryEventListener(roommateScoreService),
                 new LifeChatQueryEventListener(memberLifePatternService, null, null, null, null, null, null));
-        chatRequestService = new ChatRequestServiceImpl(
-                new ChattingRequiredServiceImpl(chattingRequiredRepository), events);
+        chattingRequiredService = org.mockito.Mockito.spy(new ChattingRequiredServiceImpl(chattingRequiredRepository, events));
+        chatRequestService = new ChatRequestServiceImpl(chattingRequiredService, events);
 
     }
 
@@ -154,7 +157,7 @@ class ChatRequestServiceImplTest {
         );
 
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(requestee));
-        when(chattingRequiredRepository.findAllPendingByRequesteeId(requestee.getId())).thenReturn(List.of(row));
+        org.mockito.Mockito.doReturn(List.of(row)).when(chattingRequiredService).findAllPendingByRequesteeId(requestee.getId());
         when(roommateScoreService.calculateSimpleScores(memberId, List.of(row.memberId()))).thenReturn(Map.of(row.memberId(), 100));
 
         // When
@@ -171,7 +174,7 @@ class ChatRequestServiceImplTest {
         assertThat(response.getGender()).isEqualTo(Gender.FEMALE);
         assertThat(response.getScore()).isEqualTo(100);
         assertThat(response.getCreatedAt()).isEqualTo(createdAt);
-        verify(chattingRequiredRepository).findAllPendingByRequesteeId(requestee.getId());
+        verify(chattingRequiredService).findAllPendingByRequesteeId(requestee.getId());
         verifyNoInteractions(roommateBoardRepository, chattingRoomRepository, chatRoomMemberRepository,
                 basicInformationRepository, chattingRequiredAlarmRepository, alarmService);
     }
@@ -183,14 +186,14 @@ class ChatRequestServiceImplTest {
         Long memberId = 1L;
         Member requestee = Member.builder().id(memberId).isDelete(false).build();
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(requestee));
-        when(chattingRequiredRepository.findAllPendingByRequesteeId(requestee.getId())).thenReturn(List.of());
+        org.mockito.Mockito.doReturn(List.of()).when(chattingRequiredService).findAllPendingByRequesteeId(requestee.getId());
 
         // When
         List<ChatRequestListDto.Response> responses = chatRequestService.getPendingChatRequestList(memberId);
 
         // Then
         assertThat(responses).isEmpty();
-        verify(chattingRequiredRepository).findAllPendingByRequesteeId(requestee.getId());
+        verify(chattingRequiredService).findAllPendingByRequesteeId(requestee.getId());
         verifyNoInteractions(roommateBoardRepository, chattingRoomRepository, chatRoomMemberRepository,
                 basicInformationRepository, chattingRequiredAlarmRepository, alarmService);
     }

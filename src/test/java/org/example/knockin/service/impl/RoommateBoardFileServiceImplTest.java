@@ -3,6 +3,7 @@ package org.example.knockin.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -107,17 +108,18 @@ class RoommateBoardFileServiceImplTest {
     }
 
     @Test
-    @DisplayName("게시글 파일 상세 조회는 게시글 ID로 Repository에 위임한다")
-    void findFileDetailDtoByBoardIdDelegatesToRepository() {
+    @DisplayName("게시글 파일이 없으면 빈 목록을 반환하고 파일 정보를 조회하지 않는다")
+    void findFileDetailDtoByBoardIdSkipsMetadataLookupWhenEmpty() {
         // Given
         Long boardId = 1L;
-        when(roommateBoardFileRepository.getFileDetailDtoByBoardId(boardId)).thenReturn(List.of());
+        when(roommateBoardFileRepository.findFileRowsByBoardId(boardId)).thenReturn(List.of());
 
         // When
-        roommateBoardFileService.findFileDetailDtoByBoardId(boardId);
+        assertThat(roommateBoardFileService.findFileDetailDtoByBoardId(boardId)).isEmpty();
 
         // Then
-        verify(roommateBoardFileRepository).getFileDetailDtoByBoardId(boardId);
+        verify(roommateBoardFileRepository).findFileRowsByBoardId(boardId);
+        verifyNoInteractions(fileRepository, fileService);
     }
 
     @Test

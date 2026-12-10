@@ -10,19 +10,15 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.chat.entity.ChattingScore;
 import org.example.knockin.chat.repository.ChattingScoreRepositoryCustom;
-import org.example.knockin.life.event.MemberLifeLogDegreeIdsQueryEvent;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
 public class ChattingScoreRepositoryImpl implements ChattingScoreRepositoryCustom {
     private final JPAQueryFactory jpaQueryFactory;
-    private final ApplicationEventPublisher publisher;
 
     @Override
-    public Optional<ChattingScore> findByChattingRoomIdAndMemberId(Long chattingRoomId, Long memberId) {
-        List<Long> degreeIds = new MemberLifeLogDegreeIdsQueryEvent(memberId).publish(publisher);
+    public Optional<ChattingScore> findByChattingRoomIdAndDegreeIds(Long chattingRoomId, List<Long> degreeIds) {
         if (degreeIds.isEmpty()) return Optional.empty();
         return Optional.ofNullable(jpaQueryFactory.selectFrom(chattingScore)
                 .where(chattingScore.chattingRequired.id.in(
@@ -43,8 +39,7 @@ public class ChattingScoreRepositoryImpl implements ChattingScoreRepositoryCusto
     }
 
     @Override
-    public Optional<ChattingScore> findOneByChattingRequiredIdAndMemberId(Long chattingRequiredId, Long memberId) {
-        List<Long> degreeIds = new MemberLifeLogDegreeIdsQueryEvent(memberId).publish(publisher);
+    public Optional<ChattingScore> findOneByChattingRequiredIdAndDegreeIds(Long chattingRequiredId, List<Long> degreeIds) {
         if (degreeIds.isEmpty()) return Optional.empty();
         return Optional.ofNullable(
                 jpaQueryFactory

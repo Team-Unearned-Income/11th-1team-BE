@@ -48,8 +48,10 @@ import org.example.knockin.board.repository.row.BoardThumbnailRow;
 import org.example.knockin.board.repository.row.EditFormRow;
 import org.example.knockin.board.repository.row.MyRoommateBoardRow;
 import org.example.knockin.board.service.RoommateBoardService;
+import org.example.knockin.declaration.dto.MemberReportDto;
 import org.example.knockin.declaration.dto.ReportDto;
 import org.example.knockin.declaration.event.BoardReportRequestedEvent;
+import org.example.knockin.declaration.event.BoardReportsDeleteEvent;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.CommonErrorCode;
 import org.example.knockin.global.exception.FileErrorCode;
@@ -60,10 +62,17 @@ import org.example.knockin.life.event.MemberBoardLifestyleQueryEvent;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeightRow;
+import org.example.knockin.mate.event.RoommateMatchingDetailQueryEvent;
+import org.example.knockin.mate.event.RoommateMatchingLikeEvent;
+import org.example.knockin.mate.event.RoommateMatchingListQueryEvent;
+import org.example.knockin.mate.event.RoommateMatchingReportEvent;
 import org.example.knockin.member.event.MemberExistsQueryEvent;
 import org.example.knockin.meta.event.RegionExistsQueryEvent;
 import org.example.knockin.room.event.RoomTypeExistsQueryEvent;
 import org.example.knockin.util.dto.Compatibility;
+import org.example.knockin.util.dto.MatchDetailDto;
+import org.example.knockin.util.dto.MatchDto;
+import org.example.knockin.util.dto.MatchListDto;
 import org.example.knockin.util.event.RoommateCompatibilityQueryEvent;
 import org.example.knockin.verification.entity.AuthenticationType;
 import org.example.knockin.verification.event.MemberAuthenticationTypesQueryEvent;
@@ -85,6 +94,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Transactional(readOnly = true)
 public class RoommateBoardServiceImpl implements RoommateBoardService {
     private final RoommateBoardRepository roommateBoardRepository;
+    private final RoommateBoardQueryService roommateBoardQueryService;
     private final RoommateBoardFileServiceImpl roommateBoardFileService;
     private final RoommateBoardOptionServiceImpl roommateBoardOptionService;
     private final RoommateBoardInterestServiceImpl roommateBoardInterestService;
@@ -92,9 +102,44 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Override
+    public Slice<MatchListDto.Response> findMatchingList(@Nullable Long memberId, MatchListDto.Request request) {
+        return new RoommateMatchingListQueryEvent(memberId, request).publish(eventPublisher);
+    }
+
+    @Override
+    public MatchDetailDto.Response findMatchingDetail(Long targetMemberId, @Nullable Long requesterId) {
+        return new RoommateMatchingDetailQueryEvent(targetMemberId, requesterId).publish(eventPublisher);
+    }
+
+    @Override
+    @Transactional
+    public MatchDto.Response likeMatching(Long senderId, Long receiverId) {
+        return new RoommateMatchingLikeEvent(senderId, receiverId).publish(eventPublisher);
+    }
+
+    @Override
+    @Transactional
+    public MemberReportDto.Response reportMatching(Long reporterId, Long reportedId, MemberReportDto.Request request) {
+        return new RoommateMatchingReportEvent(reporterId, reportedId, request).publish(eventPublisher);
+    }
+
+    @Override
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void deleteForMembers(List<Long> memberIds) {
+        if (memberIds.isEmpty()) return;
+        List<Long> boardIds = roommateBoardRepository.findIdsByMemberIds(memberIds);
+        new BoardReportsDeleteEvent(boardIds).publish(eventPublisher);
         roommateBoardRepository.deleteForMembers(memberIds);
+    }
+
+    @Override
+    public Long findExistingBoardId(Long boardId) {
+        return findById(boardId).getId();
+    }
+
+    @Override
+    public List<Long> findBoardIdsByMemberIds(List<Long> memberIds) {
+        return roommateBoardRepository.findIdsByMemberIds(memberIds);
     }
 
     public RoommateBoard findById(Long id) {
@@ -207,7 +252,7 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
 
         LocalDateTime endDate = LocalDateTime.now()
                 .minusDays(roommateBoardPolicy.getComeableDateVisibleGraceDays());
-        Slice<BoardBaseRow> baseRows = roommateBoardRepository.search(request, pageable, endDate, requesterId);
+        Slice<BoardBaseRow> baseRows = roommateBoardQueryService.search(request, pageable, endDate, requesterId);
 
         if (baseRows.isEmpty()) {
             return new SliceImpl<>(List.of(), pageable, baseRows.hasNext());
@@ -317,7 +362,7 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
     public BoardDetailDto.Response getBoardDetail(Long boardId, Long memberId) {
         increaseHits(boardId);
 
-        BasicInfoRow basicInfoRow = roommateBoardRepository.getBasicInfo(boardId)
+        BasicInfoRow basicInfoRow = roommateBoardQueryService.getBasicInfo(boardId)
                 .orElseThrow(() -> new BusinessException(RoommateBoardErrorCode.ROOMMATE_BOARD_NOT_FOUND));
 
         Long ownerId = basicInfoRow.memberId();
@@ -458,7 +503,7 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
 
     @Override
     public BoardEditDto.Response getEditForm(Long memberId, Long boardId) {
-        EditFormRow row = roommateBoardRepository.getEditRow(boardId)
+        EditFormRow row = roommateBoardQueryService.getEditRow(boardId)
                 .orElseThrow(() -> new BusinessException(RoommateBoardErrorCode.ROOMMATE_BOARD_NOT_FOUND));
 
         List<FileDetailDto> images = roommateBoardFileService.findFileDetailDtoByBoardId(boardId);
@@ -685,7 +730,7 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
 
     @Override
     public Page<MyBoardListDto.Response.BoardItem> getMyBoardList(Pageable pageable, Long memberId) {
-        Page<MyRoommateBoardRow> rawPage = roommateBoardRepository.findMyBoardList(pageable, memberId);
+        Page<MyRoommateBoardRow> rawPage = roommateBoardQueryService.findMyBoardList(pageable, memberId);
 
         List<Long> boardIds = rawPage.stream().map(MyRoommateBoardRow::getBoardId).toList();
         List<Long> memberIds = rawPage.stream().map(MyRoommateBoardRow::getMemberId).distinct().toList();
@@ -788,12 +833,12 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
 
     @Override
     public List<BoBoardListDto.Response.BoardInfo> findBackOfficeBoardList(Pageable pageable, BoBoardListDto.Request request) {
-        return roommateBoardRepository.findBackOfficeBoardList(pageable, request);
+        return roommateBoardQueryService.findBackOfficeBoardList(pageable, request);
     }
 
     @Override
     public BoBoardDetailDto.Response findBackOffcieBoard(Long id) {
-        return roommateBoardRepository.findBackOffcieBoard(id);
+        return roommateBoardQueryService.findBackOffcieBoard(id);
     }
 
     @Transactional

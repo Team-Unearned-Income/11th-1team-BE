@@ -72,7 +72,7 @@ class SeparatedRepositoryServiceImplTest {
     @DisplayName("채팅 요청 저장 서비스는 대기 상태 요청을 저장한다")
     void chattingRequiredServiceSavesPendingRequest() {
         // Given
-        ChattingRequiredServiceImpl service = new ChattingRequiredServiceImpl(chattingRequiredRepository);
+        ChattingRequiredServiceImpl service = new ChattingRequiredServiceImpl(chattingRequiredRepository, org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class));
         Member requester = Member.builder().id(1L).build();
         Member requestee = Member.builder().id(2L).build();
         RoommateBoard board = RoommateBoard.builder().id(10L).build();

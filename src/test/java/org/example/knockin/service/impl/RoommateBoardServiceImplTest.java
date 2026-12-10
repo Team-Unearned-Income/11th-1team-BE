@@ -11,6 +11,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -56,6 +57,7 @@ import org.example.knockin.board.service.impl.RoommateBoardFileServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardInterestServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardOptionServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
+import org.example.knockin.board.service.impl.RoommateBoardQueryService;
 import org.example.knockin.declaration.dto.ReportDto;
 import org.example.knockin.declaration.entity.RoommateBoardDeclaration;
 import org.example.knockin.declaration.event.BoardReportEventListener;
@@ -128,6 +130,9 @@ class RoommateBoardServiceImplTest {
 
     @Mock
     private RoommateBoardRepository roommateBoardRepository;
+
+    @Mock
+    private RoommateBoardQueryService roommateBoardQueryService;
 
     @Mock
     private RoommateBoardFileRepository roommateBoardFileRepository;
@@ -226,7 +231,7 @@ class RoommateBoardServiceImplTest {
             return null;
         }).when(eventPublisher).publishEvent(any(Object.class));
         roommateBoardService = new RoommateBoardServiceImpl(
-                roommateBoardRepository, roommateBoardFileService, roommateBoardOptionService,
+                roommateBoardRepository, roommateBoardQueryService, roommateBoardFileService, roommateBoardOptionService,
                 roommateBoardInterestService, roommateBoardPolicy, eventPublisher);
 
     }
@@ -853,14 +858,14 @@ class RoommateBoardServiceImplTest {
         Pageable pageable = PageRequest.of(0, 20);
         LocalDateTime beforeEndDate = LocalDateTime.now()
                 .minusDays(roommateBoardPolicy.getComeableDateVisibleGraceDays());
-        when(roommateBoardRepository.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(null)))
+        when(roommateBoardQueryService.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(null)))
                 .thenReturn(new SliceImpl<>(List.of(), pageable, false));
 
         Slice<BoardListDto.Response> result = roommateBoardService.getBoardList(request, pageable, null);
 
         LocalDateTime afterEndDate = LocalDateTime.now()
                 .minusDays(roommateBoardPolicy.getComeableDateVisibleGraceDays());
-        verify(roommateBoardRepository).search(eq(request), eq(pageable), endDateCaptor.capture(), eq(null));
+        verify(roommateBoardQueryService).search(eq(request), eq(pageable), endDateCaptor.capture(), eq(null));
         assertThat(endDateCaptor.getValue()).isBetween(beforeEndDate, afterEndDate);
         assertThat(result.getContent()).isEmpty();
         assertThat(result.hasNext()).isFalse();
@@ -876,7 +881,7 @@ class RoommateBoardServiceImplTest {
         BoardListDto.Request request = new BoardListDto.Request();
         request.setKeyword("  원룸  ");
         Pageable pageable = PageRequest.of(0, 20);
-        when(roommateBoardRepository.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(requesterId)))
+        when(roommateBoardQueryService.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(requesterId)))
                 .thenReturn(new SliceImpl<>(List.of(), pageable, false));
 
         // When
@@ -894,7 +899,7 @@ class RoommateBoardServiceImplTest {
         BoardListDto.Request request = new BoardListDto.Request();
         request.setKeyword("원룸");
         Pageable pageable = PageRequest.of(0, 20);
-        when(roommateBoardRepository.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(null)))
+        when(roommateBoardQueryService.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(null)))
                 .thenReturn(new SliceImpl<>(List.of(), pageable, false));
 
         // When
@@ -911,7 +916,7 @@ class RoommateBoardServiceImplTest {
         Long requesterId = 42L;
         BoardListDto.Request request = new BoardListDto.Request();
         Pageable pageable = PageRequest.of(0, 20);
-        when(roommateBoardRepository.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(requesterId)))
+        when(roommateBoardQueryService.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(requesterId)))
                 .thenReturn(new SliceImpl<>(List.of(), pageable, false));
 
         // When
@@ -953,7 +958,7 @@ class RoommateBoardServiceImplTest {
                 Gender.FEMALE,
                 createdAt
         );
-        when(roommateBoardRepository.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(null)))
+        when(roommateBoardQueryService.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(null)))
                 .thenReturn(new SliceImpl<>(List.of(baseRow), pageable, hasNext));
         when(roommateBoardFileService.findThumbnailsByBoardIds(List.of(1L)))
                 .thenReturn(List.of(new BoardThumbnailRow(1L, "thumbnail.jpg")));
@@ -1012,7 +1017,7 @@ class RoommateBoardServiceImplTest {
                 "원룸", "서초동", "서초구", "서울", 12L, "두 번째 작성자",
                 null, LocalDate.of(1997, 2, 2), Gender.MALE, createdAt.minusHours(1)
         );
-        when(roommateBoardRepository.search(
+        when(roommateBoardQueryService.search(
                 eq(request), eq(pageable), any(LocalDateTime.class), eq(requesterId)))
                 .thenReturn(new SliceImpl<>(List.of(firstRow, secondRow), pageable, false));
         when(roommateBoardFileService.findThumbnailsByBoardIds(List.of(1L, 2L)))
@@ -1057,7 +1062,7 @@ class RoommateBoardServiceImplTest {
                 "원룸", "역삼동", "강남구", "서울", 11L, "작성자",
                 null, null, Gender.FEMALE, createdAt
         );
-        when(roommateBoardRepository.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(null)))
+        when(roommateBoardQueryService.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(null)))
                 .thenReturn(new SliceImpl<>(List.of(baseRow), pageable, false));
         when(roommateBoardInterestService.findActiveInterestCountsByBoardIds(List.of(1L)))
                 .thenReturn(List.of(new BoardInterestCountRow(1L, 10L)));
@@ -1122,9 +1127,9 @@ class RoommateBoardServiceImplTest {
         List<AuthenticationType> authenticationTypes = List.of(AuthenticationType.STUDENT);
 
         when(roommateBoardRepository.increaseHitsById(boardId)).thenReturn(1);
-        when(roommateBoardRepository.getBasicInfo(boardId)).thenReturn(Optional.of(basicInfoRow));
-        when(roommateBoardFileRepository.getFileDetailDtoByBoardId(boardId)).thenReturn(images);
-        when(roommateBoardOptionRepository.getExtraOptionsByBoardId(boardId)).thenReturn(roomExtraOptions);
+        when(roommateBoardQueryService.getBasicInfo(boardId)).thenReturn(Optional.of(basicInfoRow));
+        doReturn(images).when(roommateBoardFileService).findFileDetailDtoByBoardId(boardId);
+        doReturn(roomExtraOptions).when(roommateBoardOptionService).findExtraOptionsByBoardId(boardId);
         when(memberLifePatternService.findMatchingRowByMemberIdsIn(List.of(ownerId))).thenReturn(List.of(visitor, sleep));
         when(preferenceConditionService.findRowByMemberIdsIn(List.of(ownerId))).thenReturn(List.of(condition));
         when(preferenceConditionService.findWeightRowByMemberIdsIn(List.of(ownerId))).thenReturn(List.of(conditionWeight));
@@ -1175,11 +1180,11 @@ class RoommateBoardServiceImplTest {
         assertThat(response.isInterested()).isTrue();
         assertThat(response.isMine()).isFalse();
         assertThat(response.getBadges()).containsExactly(RoommateBoardBadgeType.HOT);
-        InOrder inOrder = inOrder(roommateBoardRepository);
+        InOrder inOrder = inOrder(roommateBoardRepository, roommateBoardQueryService);
         inOrder.verify(roommateBoardRepository).increaseHitsById(boardId);
-        inOrder.verify(roommateBoardRepository).getBasicInfo(boardId);
-        verify(roommateBoardFileRepository).getFileDetailDtoByBoardId(boardId);
-        verify(roommateBoardOptionRepository).getExtraOptionsByBoardId(boardId);
+        inOrder.verify(roommateBoardQueryService).getBasicInfo(boardId);
+        verify(roommateBoardFileService).findFileDetailDtoByBoardId(boardId);
+        verify(roommateBoardOptionService).findExtraOptionsByBoardId(boardId);
         verify(memberLifePatternService).findMatchingRowByMemberIdsIn(List.of(ownerId));
         verify(preferenceConditionService).findRowByMemberIdsIn(List.of(ownerId));
         verify(preferenceConditionService).findWeightRowByMemberIdsIn(List.of(ownerId));
@@ -1197,9 +1202,9 @@ class RoommateBoardServiceImplTest {
         Long viewerId = 42L;
         BasicInfoRow basicInfoRow = createBasicInfoRow(boardId, ownerId, LocalDate.of(1998, 1, 1));
         when(roommateBoardRepository.increaseHitsById(boardId)).thenReturn(1);
-        when(roommateBoardRepository.getBasicInfo(boardId)).thenReturn(Optional.of(basicInfoRow));
-        when(roommateBoardFileRepository.getFileDetailDtoByBoardId(boardId)).thenReturn(List.of());
-        when(roommateBoardOptionRepository.getExtraOptionsByBoardId(boardId)).thenReturn(List.of());
+        when(roommateBoardQueryService.getBasicInfo(boardId)).thenReturn(Optional.of(basicInfoRow));
+        doReturn(List.of()).when(roommateBoardFileService).findFileDetailDtoByBoardId(boardId);
+        doReturn(List.of()).when(roommateBoardOptionService).findExtraOptionsByBoardId(boardId);
         when(memberLifePatternService.findMatchingRowByMemberIdsIn(List.of(ownerId))).thenReturn(List.of());
         when(preferenceConditionService.findRowByMemberIdsIn(List.of(ownerId))).thenReturn(List.of());
         when(preferenceConditionService.findWeightRowByMemberIdsIn(List.of(ownerId))).thenReturn(List.of());
@@ -1230,9 +1235,9 @@ class RoommateBoardServiceImplTest {
         Long viewerId = 42L;
         BasicInfoRow basicInfoRow = createBasicInfoRow(boardId, ownerId, LocalDate.of(1998, 1, 1));
         when(roommateBoardRepository.increaseHitsById(boardId)).thenReturn(1);
-        when(roommateBoardRepository.getBasicInfo(boardId)).thenReturn(Optional.of(basicInfoRow));
-        when(roommateBoardFileRepository.getFileDetailDtoByBoardId(boardId)).thenReturn(List.of());
-        when(roommateBoardOptionRepository.getExtraOptionsByBoardId(boardId)).thenReturn(List.of());
+        when(roommateBoardQueryService.getBasicInfo(boardId)).thenReturn(Optional.of(basicInfoRow));
+        doReturn(List.of()).when(roommateBoardFileService).findFileDetailDtoByBoardId(boardId);
+        doReturn(List.of()).when(roommateBoardOptionService).findExtraOptionsByBoardId(boardId);
         when(memberLifePatternService.findMatchingRowByMemberIdsIn(List.of(ownerId))).thenReturn(List.of());
         when(preferenceConditionService.findRowByMemberIdsIn(List.of(ownerId))).thenReturn(List.of());
         when(preferenceConditionService.findWeightRowByMemberIdsIn(List.of(ownerId))).thenReturn(List.of());
@@ -1256,9 +1261,9 @@ class RoommateBoardServiceImplTest {
         Long ownerId = 7L;
         BasicInfoRow basicInfoRow = createBasicInfoRow(boardId, ownerId, LocalDate.of(1998, 1, 1));
         when(roommateBoardRepository.increaseHitsById(boardId)).thenReturn(1);
-        when(roommateBoardRepository.getBasicInfo(boardId)).thenReturn(Optional.of(basicInfoRow));
-        when(roommateBoardFileRepository.getFileDetailDtoByBoardId(boardId)).thenReturn(List.of());
-        when(roommateBoardOptionRepository.getExtraOptionsByBoardId(boardId)).thenReturn(List.of());
+        when(roommateBoardQueryService.getBasicInfo(boardId)).thenReturn(Optional.of(basicInfoRow));
+        doReturn(List.of()).when(roommateBoardFileService).findFileDetailDtoByBoardId(boardId);
+        doReturn(List.of()).when(roommateBoardOptionService).findExtraOptionsByBoardId(boardId);
         when(memberLifePatternService.findMatchingRowByMemberIdsIn(List.of(ownerId))).thenReturn(List.of());
         when(preferenceConditionService.findRowByMemberIdsIn(List.of(ownerId))).thenReturn(List.of());
         when(preferenceConditionService.findWeightRowByMemberIdsIn(List.of(ownerId))).thenReturn(List.of());
@@ -1288,7 +1293,7 @@ class RoommateBoardServiceImplTest {
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(RoommateBoardErrorCode.ROOMMATE_BOARD_NOT_FOUND));
         verify(roommateBoardRepository).increaseHitsById(boardId);
-        verify(roommateBoardRepository, never()).getBasicInfo(any());
+        verify(roommateBoardQueryService, never()).getBasicInfo(any());
         verifyNoInteractions(roommateBoardFileRepository, roommateBoardOptionRepository,
                 memberLifePatternService, preferenceConditionService,
                 authenticationRepository);
@@ -1301,14 +1306,14 @@ class RoommateBoardServiceImplTest {
         Long boardId = 999L;
         Long viewerId = 42L;
         when(roommateBoardRepository.increaseHitsById(boardId)).thenReturn(1);
-        when(roommateBoardRepository.getBasicInfo(boardId)).thenReturn(Optional.empty());
+        when(roommateBoardQueryService.getBasicInfo(boardId)).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> roommateBoardService.getBoardDetail(boardId, viewerId))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(RoommateBoardErrorCode.ROOMMATE_BOARD_NOT_FOUND));
         verify(roommateBoardRepository).increaseHitsById(boardId);
-        verify(roommateBoardRepository).getBasicInfo(boardId);
+        verify(roommateBoardQueryService).getBasicInfo(boardId);
         verifyNoInteractions(roommateBoardFileRepository, roommateBoardOptionRepository,
                 memberLifePatternService, preferenceConditionService,
                 authenticationRepository);
@@ -1336,9 +1341,9 @@ class RoommateBoardServiceImplTest {
         BoardDetailDto.Response.ConditionWeight conditionWeight = new BoardDetailDto.Response.ConditionWeight(
                 3L, "청결", "cleaning.png");
 
-        when(roommateBoardRepository.getEditRow(boardId)).thenReturn(Optional.of(editFormRow));
-        when(roommateBoardFileRepository.getFileDetailDtoByBoardId(boardId)).thenReturn(images);
-        when(roommateBoardOptionRepository.getExtraOptionsByBoardId(boardId)).thenReturn(roomExtraOptions);
+        when(roommateBoardQueryService.getEditRow(boardId)).thenReturn(Optional.of(editFormRow));
+        doReturn(images).when(roommateBoardFileService).findFileDetailDtoByBoardId(boardId);
+        doReturn(roomExtraOptions).when(roommateBoardOptionService).findExtraOptionsByBoardId(boardId);
         when(memberLifePatternService.findLifestyleRowsByMemberId(memberId)).thenReturn(List.of(new MatchingLifestyleRow(memberId, 1L, 101L, 1001L, "취침", "23:00", "일찍 자요", LifePatternType.SCALE, "sleep.png")));
         when(preferenceConditionService.findConditionRowsByMemberId(memberId)).thenReturn(List.of(new MatchingPreferenceConditionRow(memberId, 2L, 102L, 1002L, "흡연", "비흡연", "비흡연 선호", LifePatternType.BOOLEAN, "smoking.png")));
         when(preferenceConditionService.findConditionWeightRowsByMemberId(memberId))
@@ -1376,13 +1381,13 @@ class RoommateBoardServiceImplTest {
         // Given
         Long boardId = 999L;
         Long memberId = 7L;
-        when(roommateBoardRepository.getEditRow(boardId)).thenReturn(Optional.empty());
+        when(roommateBoardQueryService.getEditRow(boardId)).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> roommateBoardService.getEditForm(memberId, boardId))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(RoommateBoardErrorCode.ROOMMATE_BOARD_NOT_FOUND));
-        verify(roommateBoardRepository).getEditRow(boardId);
+        verify(roommateBoardQueryService).getEditRow(boardId);
         verifyNoInteractions(roommateBoardFileRepository, roommateBoardOptionRepository,
                 memberLifePatternService, preferenceConditionService);
     }
@@ -1445,8 +1450,8 @@ class RoommateBoardServiceImplTest {
         when(roommateBoardRepository.findById(boardId)).thenReturn(Optional.of(roommateBoard));
         when(roomTypeService.findRoomType(11L)).thenReturn(newRoomType);
         when(regionService.findById(22L)).thenReturn(Optional.of(newRegion));
-        when(roommateBoardOptionRepository.findWithRoomExtraOptionByBoardId(boardId))
-                .thenReturn(List.of(deleteBoardOption, keepBoardOption));
+        doReturn(List.of(deleteBoardOption, keepBoardOption))
+                .when(roommateBoardOptionService).findWithRoomExtraOptionByBoardId(boardId);
         when(roomExtraOptionService.findAllById(List.of(20L, 21L)))
                 .thenReturn(List.of(newExtraOption, anotherNewExtraOption));
         when(roommateBoardFileRepository.findByRoommateBoard(roommateBoard))
@@ -1955,7 +1960,7 @@ class RoommateBoardServiceImplTest {
         boardInfo.setTitle("백오피스 게시글");
         BoBoardListDto.Request request = new BoBoardListDto.Request();
 
-        when(roommateBoardRepository.findBackOfficeBoardList(pageable, request)).thenReturn(List.of(boardInfo));
+        when(roommateBoardQueryService.findBackOfficeBoardList(pageable, request)).thenReturn(List.of(boardInfo));
 
         // when
         List<BoBoardListDto.Response.BoardInfo> result = roommateBoardService.findBackOfficeBoardList(pageable, request);
@@ -1964,7 +1969,7 @@ class RoommateBoardServiceImplTest {
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getId()).isEqualTo(100L);
         assertThat(result.get(0).getTitle()).isEqualTo("백오피스 게시글");
-        verify(roommateBoardRepository).findBackOfficeBoardList(pageable, request);
+        verify(roommateBoardQueryService).findBackOfficeBoardList(pageable, request);
     }
 
     @Test
@@ -1975,7 +1980,7 @@ class RoommateBoardServiceImplTest {
         BoBoardDetailDto.Response detail = new BoBoardDetailDto.Response();
         detail.setTitle("상세 제목");
 
-        when(roommateBoardRepository.findBackOffcieBoard(boardId)).thenReturn(detail);
+        when(roommateBoardQueryService.findBackOffcieBoard(boardId)).thenReturn(detail);
 
         // when
         BoBoardDetailDto.Response result = roommateBoardService.findBackOffcieBoard(boardId);
@@ -1983,7 +1988,7 @@ class RoommateBoardServiceImplTest {
         // then
         assertThat(result).isNotNull();
         assertThat(result.getTitle()).isEqualTo("상세 제목");
-        verify(roommateBoardRepository).findBackOffcieBoard(boardId);
+        verify(roommateBoardQueryService).findBackOffcieBoard(boardId);
     }
 
     @Test

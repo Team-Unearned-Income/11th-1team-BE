@@ -20,6 +20,7 @@ import org.example.knockin.board.service.impl.RoommateBoardFileServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardInterestServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardOptionServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
+import org.example.knockin.board.service.impl.RoommateBoardQueryService;
 import org.example.knockin.global.config.JpaConfig;
 import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.global.exception.BusinessException;
@@ -51,7 +52,7 @@ import org.springframework.test.context.transaction.TestTransaction;
 
 @DataJpaTest(properties = "spring.jpa.show-sql=false")
 @ActiveProfiles("test")
-@Import({JpaConfig.class, QueryDslConfig.class, RoommateBoardPolicy.class, RoommateBoardServiceImpl.class,
+@Import({JpaConfig.class, QueryDslConfig.class, RoommateBoardPolicy.class, RoommateBoardServiceImpl.class, RoommateBoardQueryService.class,
         RoommateBoardFileServiceImpl.class, FileServiceImpl.class,
         org.example.knockin.meta.event.BoardFileEventListener.class,
         org.example.knockin.meta.event.ChatFileEventListener.class,

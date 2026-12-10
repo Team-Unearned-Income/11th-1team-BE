@@ -3,6 +3,7 @@ package org.example.knockin.repository.chat;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.persistence.EntityManager;
+import org.example.knockin.chat.service.impl.ChatRoomMessageServiceImpl;
 import java.util.List;
 import org.example.knockin.chat.dto.MessageType;
 import org.example.knockin.chat.entity.ChatRoomMember;
@@ -30,6 +31,9 @@ import org.springframework.test.context.ActiveProfiles;
 class ChatRoomMessageRepositoryTest {
 
     @Autowired
+    private ChatRoomMessageServiceImpl queryService;
+
+    @Autowired
     private ChatRoomMessageRepository chatRoomMessageRepository;
 
     @Autowired
@@ -54,7 +58,7 @@ class ChatRoomMessageRepositoryTest {
         entityManager.flush();
         entityManager.clear();
 
-        var messages = chatRoomMessageRepository.findChatMessageDto(room.getId());
+        var messages = queryService.findChatMessageDto(room.getId());
         assertThat(messages).extracting(org.example.knockin.chat.dto.ChatRoomDetailDto.ChatMessage::getId)
                 .containsExactly(text.getId(), image.getId(), missing.getId());
         assertThat(messages).extracting(org.example.knockin.chat.dto.ChatRoomDetailDto.ChatMessage::getImageUrl)

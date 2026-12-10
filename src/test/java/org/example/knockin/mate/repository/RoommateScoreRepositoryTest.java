@@ -3,6 +3,7 @@ package org.example.knockin.mate.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.persistence.EntityManager;
+import org.example.knockin.chat.service.impl.ChattingScoreServiceImpl;
 import java.util.Optional;
 import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
@@ -32,9 +33,12 @@ import org.springframework.test.context.ContextConfiguration;
 @DataJpaTest
 @ActiveProfiles("test")
 @ContextConfiguration(classes = MyRoommateRepositoryTest.JpaTestConfiguration.class)
-@org.springframework.context.annotation.Import(RoommateScoreRepositoryTest.LifeEvents.class)
+@org.springframework.context.annotation.Import({RoommateScoreRepositoryTest.LifeEvents.class, ChattingScoreServiceImpl.class})
 @DisplayName("룸메이트 점수 리포지토리")
 class RoommateScoreRepositoryTest {
+
+    @Autowired
+    private ChattingScoreServiceImpl chattingScoreService;
 
     @org.springframework.boot.test.context.TestConfiguration
     static class LifeEvents {
@@ -77,7 +81,7 @@ class RoommateScoreRepositoryTest {
 
         // When
         Long roomId = myRoommate.getRoommateMatchingRequired().getChattingRoomId();
-        ChattingScore selectedScore = chattingScoreRepository.findByChattingRoomIdAndMemberId(roomId, evaluator.getId()).orElseThrow();
+        ChattingScore selectedScore = chattingScoreService.findByChattingRoomIdAndMemberId(roomId, evaluator.getId()).orElseThrow();
         Optional<RoommateScore> score = roommateScoreRepository.findOneByMyRoommateIdAndChattingScoreId(
                 myRoommate.getId(), selectedScore.getId());
 
@@ -86,15 +90,15 @@ class RoommateScoreRepositoryTest {
                 .extracting(ChattingScore::getId).containsExactlyInAnyOrder(evaluatorScore.getId(), targetScore.getId());
         assertThat(chattingScoreRepository.findByChattingRoomId(-1L)).isEmpty();
         assertThat(selectedScore.getId()).isEqualTo(evaluatorScore.getId());
-        assertThat(chattingScoreRepository.findByChattingRoomIdAndMemberId(roomId, target.getId()))
+        assertThat(chattingScoreService.findByChattingRoomIdAndMemberId(roomId, target.getId()))
                 .map(ChattingScore::getId).contains(targetScore.getId());
-        assertThat(chattingScoreRepository.findByChattingRoomIdAndMemberId(roomId, -1L)).isEmpty();
-        assertThat(chattingScoreRepository.findByChattingRoomIdAndMemberId(-1L, evaluator.getId())).isEmpty();
-        assertThat(chattingScoreRepository.findOneByChattingRequiredIdAndMemberId(chattingRequired.getId(), evaluator.getId()))
+        assertThat(chattingScoreService.findByChattingRoomIdAndMemberId(roomId, -1L)).isEmpty();
+        assertThat(chattingScoreService.findByChattingRoomIdAndMemberId(-1L, evaluator.getId())).isEmpty();
+        assertThat(chattingScoreService.findByChattingRequiredIdAndMemberId(chattingRequired.getId(), evaluator.getId()))
                 .map(ChattingScore::getId).contains(evaluatorScore.getId());
-        assertThat(chattingScoreRepository.findOneByChattingRequiredIdAndMemberId(chattingRequired.getId(), target.getId()))
+        assertThat(chattingScoreService.findByChattingRequiredIdAndMemberId(chattingRequired.getId(), target.getId()))
                 .map(ChattingScore::getId).contains(targetScore.getId());
-        assertThat(chattingScoreRepository.findOneByChattingRequiredIdAndMemberId(chattingRequired.getId(), -1L)).isEmpty();
+        assertThat(chattingScoreService.findByChattingRequiredIdAndMemberId(chattingRequired.getId(), -1L)).isEmpty();
         assertThat(score).isPresent();
         assertThat(entityManager.find(ChattingScore.class, score.orElseThrow().getChattingScoreId()).getScore()).isEqualTo(80);
     }

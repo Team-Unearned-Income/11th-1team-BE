@@ -13,6 +13,7 @@ import org.example.knockin.board.repository.RoommateBoardOptionRepository;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.MetaErrorCode;
 import org.example.knockin.room.event.RoomExtraOptionIdsQueryEvent;
+import org.example.knockin.room.event.RoomExtraOptionsQueryEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -53,11 +54,27 @@ public class RoommateBoardOptionServiceImpl {
     }
 
     public List<RoomExtraOptionInfo> findExtraOptionsByBoardId(Long boardId) {
-        return roommateBoardOptionRepository.getExtraOptionsByBoardId(boardId);
+        List<RoommateBoardOption> links = roommateBoardOptionRepository.findByBoardId(boardId);
+        if (links.isEmpty()) return List.of();
+        Map<Long, RoomExtraOptionsQueryEvent.Info> options = activeOptions(links);
+        return links.stream().filter(link -> options.containsKey(link.getRoomExtraOptionId()))
+                .map(link -> {
+                    var option = options.get(link.getRoomExtraOptionId());
+                    return new RoomExtraOptionInfo(option.id(), option.name(), option.imageUrl());
+                }).toList();
     }
 
     public List<RoommateBoardOption> findWithRoomExtraOptionByBoardId(Long boardId) {
-        return roommateBoardOptionRepository.findWithRoomExtraOptionByBoardId(boardId);
+        List<RoommateBoardOption> links = roommateBoardOptionRepository.findByBoardId(boardId);
+        if (links.isEmpty()) return List.of();
+        Map<Long, RoomExtraOptionsQueryEvent.Info> options = activeOptions(links);
+        return links.stream().filter(link -> options.containsKey(link.getRoomExtraOptionId())).toList();
+    }
+
+    private Map<Long, RoomExtraOptionsQueryEvent.Info> activeOptions(List<RoommateBoardOption> links) {
+        return new RoomExtraOptionsQueryEvent(links.stream().map(RoommateBoardOption::getRoomExtraOptionId).distinct().toList())
+                .publish(eventPublisher).stream().filter(option -> !option.deleted())
+                .collect(Collectors.toMap(RoomExtraOptionsQueryEvent.Info::id, option -> option));
     }
 
     public void deleteAll(List<RoommateBoardOption> roommateBoardOptions) {

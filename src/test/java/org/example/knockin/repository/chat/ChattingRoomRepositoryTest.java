@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import jakarta.persistence.EntityManager;
+import org.example.knockin.chat.service.impl.ChattingRoomServiceImpl;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.sql.Timestamp;
@@ -44,6 +45,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 @DisplayName("채팅방 Repository")
 class ChattingRoomRepositoryTest {
 
+    @Autowired
+    private ChattingRoomServiceImpl queryService;
+
     private static final LocalDateTime CHAT_ROOM_CREATED_AT = LocalDateTime.of(2026, 6, 18, 12, 0);
 
     @Autowired
@@ -69,7 +73,7 @@ class ChattingRoomRepositoryTest {
         entityManager.flush();
         entityManager.clear();
 
-        var rows = chattingRoomRepository.findListRowsByMemberId(viewer.getId());
+        var rows = queryService.findListRowsByMemberId(viewer.getId());
         assertThat(rows).hasSize(2);
         assertThat(findResponseByChatRoomId(rows, first.getId()).memberName()).isEqualTo("latest");
         assertThat(findResponseByChatRoomId(rows, first.getId()).memberProfileImageUrl()).isEqualTo("latest.jpg");
@@ -111,7 +115,7 @@ class ChattingRoomRepositoryTest {
         entityManager.clear();
 
         // When
-        List<ChatRoomListRow> responses = chattingRoomRepository.findListRowsByMemberId(viewer.getId());
+        List<ChatRoomListRow> responses = queryService.findListRowsByMemberId(viewer.getId());
 
         // Then
         assertThat(responses).hasSize(2);
@@ -154,7 +158,7 @@ class ChattingRoomRepositoryTest {
         entityManager.clear();
 
         // When
-        List<ChatRoomListRow> responses = chattingRoomRepository.findListRowsByMemberId(viewer.getId());
+        List<ChatRoomListRow> responses = queryService.findListRowsByMemberId(viewer.getId());
 
         // Then
         assertThat(responses).hasSize(1);
@@ -184,7 +188,7 @@ class ChattingRoomRepositoryTest {
         entityManager.clear();
 
         // When
-        List<ChatRoomListRow> responses = chattingRoomRepository.findListRowsByMemberId(viewer.getId());
+        List<ChatRoomListRow> responses = queryService.findListRowsByMemberId(viewer.getId());
 
         // Then
         assertThat(responses).hasSize(1);
@@ -221,7 +225,7 @@ class ChattingRoomRepositoryTest {
 
         // When
         ChatRoomListRow response =
-                chattingRoomRepository.findListRowsByMemberId(viewer.getId()).getFirst();
+                queryService.findListRowsByMemberId(viewer.getId()).getFirst();
 
         // Then
         assertThat(response.roommateStatus()).isEqualTo(RoommateRequiredStatus.PENDING);
@@ -254,7 +258,7 @@ class ChattingRoomRepositoryTest {
         entityManager.clear();
 
         // When
-        List<ChatRoomListRow> responses = chattingRoomRepository.findListRowsByMemberId(viewer.getId());
+        List<ChatRoomListRow> responses = queryService.findListRowsByMemberId(viewer.getId());
 
         // Then
         assertThat(responses).extracting(ChatRoomListRow::chatRoomId)
@@ -291,7 +295,7 @@ class ChattingRoomRepositoryTest {
         entityManager.clear();
 
         // When
-        List<ChatRoomListRow> responses = chattingRoomRepository.findListRowsByMemberId(viewer.getId());
+        List<ChatRoomListRow> responses = queryService.findListRowsByMemberId(viewer.getId());
 
         // Then
         assertThat(responses).isEmpty();

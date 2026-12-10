@@ -3,6 +3,7 @@ package org.example.knockin.repository.chat;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.persistence.EntityManager;
+import org.example.knockin.chat.service.impl.ChattingRequiredServiceImpl;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -29,6 +30,9 @@ import org.springframework.test.context.ActiveProfiles;
 @Import({QueryDslConfig.class, org.example.knockin.support.ChatRepositoryEventConfiguration.class})
 @DisplayName("채팅 요청 리포지토리")
 class ChattingRequiredRepositoryTest {
+
+    @Autowired
+    private ChattingRequiredServiceImpl queryService;
 
     private static final LocalDateTime OLDER_REQUEST_CREATED_AT = LocalDateTime.of(2026, 6, 23, 10, 0);
     private static final LocalDateTime LATEST_REQUEST_CREATED_AT = LocalDateTime.of(2026, 6, 23, 11, 0);
@@ -108,7 +112,7 @@ class ChattingRequiredRepositoryTest {
         entityManager.clear();
 
         // When
-        List<ChatRequestListRow> rows = chattingRequiredRepository.findAllPendingByRequesteeId(requestee.getId());
+        List<ChatRequestListRow> rows = queryService.findAllPendingByRequesteeId(requestee.getId());
 
         // Then
         assertThat(rows).hasSize(2);

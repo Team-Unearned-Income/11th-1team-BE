@@ -2,6 +2,13 @@ package org.example.knockin.support;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import org.example.knockin.board.event.BoardChatQueryEventListener;
+import org.example.knockin.chat.service.impl.ChatRoomMessageServiceImpl;
+import org.example.knockin.chat.service.impl.ChattingRequiredServiceImpl;
+import org.example.knockin.chat.service.impl.ChattingRoomServiceImpl;
+import org.example.knockin.board.repository.RoommateBoardRepository;
+import org.example.knockin.board.service.RoommateBoardService;
+import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
+import org.springframework.context.ApplicationEventPublisher;
 import org.example.knockin.life.event.LifeChatQueryEventListener;
 import org.example.knockin.life.repository.MemberLifePatternLogRepository;
 import org.example.knockin.life.repository.PreferenceConditionLogRepository;
@@ -17,10 +24,16 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
 @TestConfiguration
-@Import({MemberChatQueryEventListener.class, BasicInformationServiceImpl.class,
+@Import({ChatRoomMessageServiceImpl.class, ChattingRequiredServiceImpl.class, ChattingRoomServiceImpl.class,
+        MemberChatQueryEventListener.class, BasicInformationServiceImpl.class,
         BoardChatQueryEventListener.class, ChatRoommateEventListener.class,
         RoommateMatchingRequiredServiceImpl.class})
 public class ChatRepositoryEventConfiguration {
+    @Bean
+    RoommateBoardService roommateBoardService(RoommateBoardRepository boards, ApplicationEventPublisher publisher) {
+        return new RoommateBoardServiceImpl(boards, null, null, null, null, null, publisher);
+    }
+
     @Bean
     ChatFileEventListener chatFileEvents(FileRepository files) {
         return new ChatFileEventListener(null, files);
