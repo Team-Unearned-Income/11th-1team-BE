@@ -1,5 +1,6 @@
 package org.example.knockin.chat.event;
 
+import org.example.knockin.chat.dto.ChattingScoreDto;
 import org.example.knockin.chat.service.impl.ChattingScoreQueryService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,7 +45,7 @@ class ChattingScoreQueryEventListenerTest {
 
         context.publishEvent(event);
 
-        assertThat(event.getResult()).contains(new ChattingScoreQueryEvent.Score(203L, 92));
+        assertThat(event.getResult()).contains(new ChattingScoreDto(203L, 92));
     }
 
     @Test

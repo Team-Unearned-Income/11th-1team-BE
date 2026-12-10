@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.life.dto.MatchingPreferencesDto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -204,7 +205,7 @@ class RoommateScoreServiceTest {
         snapshotLifestyles.put(2L, List.of(
                 lifestyle(2L, 21L, 101L, 1002L, "흡연", "SMOKING", LifePatternType.SINGLE_CHOICE),
                 lifestyle(2L, 22L, 102L, 2001L, "반려동물", "YES", LifePatternType.SINGLE_CHOICE)));
-        snapshotPreferences.put(1L, new MatchingPreferencesQueryEvent.Details(List.of(
+        snapshotPreferences.put(1L, new MatchingPreferencesDto(List.of(
                 condition(1L, 31L, 101L, 1001L, "흡연", "NON_SMOKING", LifePatternType.SINGLE_CHOICE),
                 condition(1L, 32L, 101L, 1002L, "흡연", "SMOKING", LifePatternType.SINGLE_CHOICE)),
                 List.of(new MatchingPreferenceConditionWeightRow(1L, 41L, 101L, "흡연", null))));
@@ -342,18 +343,18 @@ class RoommateScoreServiceTest {
         } else if (event instanceof MatchingLifestylesQueryEvent.ForScore query) {
             query.complete(lifestyleResults.getOrDefault(query.getMemberIds(), List.of()));
         } else if (event instanceof MatchingPreferencesQueryEvent query) {
-            query.complete(new MatchingPreferencesQueryEvent.Details(
+            query.complete(new MatchingPreferencesDto(
                     conditionResults.getOrDefault(query.getMemberIds(), List.of()),
                     weightResults.getOrDefault(query.getMemberIds(), List.of())));
         } else if (event instanceof MatchingPreferencesQueryEvent.ForScore query) {
-            query.complete(new MatchingPreferencesQueryEvent.Details(
+            query.complete(new MatchingPreferencesDto(
                     conditionResults.getOrDefault(List.of(query.getMemberId()), List.of()),
                     weightResults.getOrDefault(List.of(query.getMemberId()), List.of())));
         } else if (event instanceof MatchingLifestylesQueryEvent.Snapshot query) {
             query.complete(snapshotLifestyles.getOrDefault(query.getMemberId(), List.of()));
         } else if (event instanceof MatchingPreferencesQueryEvent.Snapshot query) {
             query.complete(snapshotPreferences.getOrDefault(query.getMemberId(),
-                    new MatchingPreferencesQueryEvent.Details(List.of(), List.of())));
+                    new MatchingPreferencesDto(List.of(), List.of())));
         } else if (event instanceof LifePatternInformationValuesQueryEvent query) {
             query.complete(valueResults.getOrDefault(query.getLifePatternIds(), List.of()));
         } else {

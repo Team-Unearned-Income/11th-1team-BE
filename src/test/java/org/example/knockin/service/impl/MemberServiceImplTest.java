@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.chat.dto.ChatDeletionIdsDto;
 import org.example.knockin.meta.service.impl.RegionQueryService;
 import org.example.knockin.alarm.event.NotificationSettingSaveEvent;
 import org.example.knockin.chat.event.ChatDeletionIdsQueryEvent;
@@ -124,7 +125,7 @@ class MemberServiceImplTest {
         doAnswer(invocation -> {
             ChatDeletionIdsQueryEvent event = invocation.getArgument(0);
             assertThat(event.getMemberIds()).isEqualTo(targets);
-            event.complete(new ChatDeletionIdsQueryEvent.Ids(requestIds, roomIds, scoreIds));
+            event.complete(new ChatDeletionIdsDto(requestIds, roomIds, scoreIds));
             return null;
         }).when(eventPublisher).publishEvent(any(ChatDeletionIdsQueryEvent.class));
         List<Long> matchingRequestIds = List.of(40L, 41L);
@@ -269,7 +270,7 @@ class MemberServiceImplTest {
     private void completeEmptyChatDeletionIds() {
         doAnswer(invocation -> {
             ChatDeletionIdsQueryEvent event = invocation.getArgument(0);
-            event.complete(new ChatDeletionIdsQueryEvent.Ids(List.of(), List.of(), List.of()));
+            event.complete(new ChatDeletionIdsDto(List.of(), List.of(), List.of()));
             return null;
         }).when(eventPublisher).publishEvent(any(ChatDeletionIdsQueryEvent.class));
     }

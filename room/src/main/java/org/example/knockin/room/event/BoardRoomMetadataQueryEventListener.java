@@ -1,5 +1,7 @@
 package org.example.knockin.room.event;
 
+import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.room.service.impl.BoardRoomMetadataQueryService;
 import org.springframework.context.event.EventListener;
@@ -12,11 +14,11 @@ public class BoardRoomMetadataQueryEventListener {
 
     @EventListener
     public void handle(RoomTypeCatalogQueryEvent event) {
-        event.complete(service.findTypeCatalog());
+        event.complete(Map.copyOf(service.findTypeCatalog()));
     }
 
     @EventListener
     public void handle(RoomExtraOptionsQueryEvent event) {
-        event.complete(service.findOptions(event.getOptionIds()));
+        event.complete(List.copyOf(service.findOptions(event.getOptionIds())));
     }
 }

@@ -1,13 +1,13 @@
 package org.example.knockin.room.service.impl;
 
+import org.example.knockin.room.dto.RoomExtraOptionDto;
+import org.example.knockin.room.dto.RoomTypeCatalogDto;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.meta.event.FileDetailsQueryEvent;
-import org.example.knockin.room.event.RoomExtraOptionsQueryEvent;
-import org.example.knockin.room.event.RoomTypeCatalogQueryEvent;
 import org.example.knockin.room.repository.RoomMetadataRepository;
 import org.example.knockin.room.repository.row.RoomMetadataRow;
 import org.springframework.context.ApplicationEventPublisher;
@@ -21,19 +21,19 @@ public class BoardRoomMetadataQueryService {
     private final RoomMetadataRepository repository;
     private final ApplicationEventPublisher eventPublisher;
 
-    public Map<Long, RoomTypeCatalogQueryEvent.Info> findTypeCatalog() {
+    public Map<Long, RoomTypeCatalogDto> findTypeCatalog() {
         List<RoomMetadataRow> rows = repository.findTypeCatalog();
         Map<Long, FileDetailsQueryEvent.Info> files = findFiles(rows.stream().map(RoomMetadataRow::fileId).toList());
-        return rows.stream().map(row -> new RoomTypeCatalogQueryEvent.Info(
+        return rows.stream().map(row -> new RoomTypeCatalogDto(
                         row.id(), row.name(), activeFileName(files, row.fileId())))
-                .collect(Collectors.toUnmodifiableMap(RoomTypeCatalogQueryEvent.Info::id, row -> row));
+                .collect(Collectors.toUnmodifiableMap(RoomTypeCatalogDto::id, row -> row));
     }
 
-    public List<RoomExtraOptionsQueryEvent.Info> findOptions(List<Long> optionIds) {
+    public List<RoomExtraOptionDto> findOptions(List<Long> optionIds) {
         if (optionIds.isEmpty()) return List.of();
         List<RoomMetadataRow> rows = repository.findOptions(optionIds);
         Map<Long, FileDetailsQueryEvent.Info> files = findFiles(rows.stream().map(RoomMetadataRow::fileId).toList());
-        return rows.stream().map(row -> new RoomExtraOptionsQueryEvent.Info(
+        return rows.stream().map(row -> new RoomExtraOptionDto(
                 row.id(), row.name(), activeFileName(files, row.fileId()), row.deleted())).toList();
     }
 

@@ -12,7 +12,7 @@ public class ChattingScoreQueryEventListener {
 
     @EventListener
     public void handle(ChattingScoreQueryEvent event) {
-        event.complete(service.findScore(event.getChattingRoomId(), event.getMemberId()));
+        event.complete(service.findScore(event.getChattingRoomId(), event.getMemberId()).map(score -> score));
     }
 
     @EventListener

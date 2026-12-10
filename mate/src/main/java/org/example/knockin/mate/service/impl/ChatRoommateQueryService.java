@@ -1,5 +1,6 @@
 package org.example.knockin.mate.service.impl;
 
+import org.example.knockin.mate.dto.ChatRoommateStatusDto;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -8,13 +9,8 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.mate.dto.RoommateRequestDto;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
-import org.example.knockin.mate.event.CancelPendingRoommateRequestEvent;
-import org.example.knockin.mate.event.ChatRoommateStatusesQueryEvent;
-import org.example.knockin.mate.event.MemberHasRoommateQueryEvent;
-import org.example.knockin.mate.event.RoommateRequestsQueryEvent;
 import org.example.knockin.mate.repository.MyRoommateRepository;
 import org.example.knockin.mate.repository.RoommateMatchingRequiredRepository;
-import org.example.knockin.mate.service.impl.RoommateMatchingRequiredServiceImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,13 +38,13 @@ public class ChatRoommateQueryService {
         return true;
     }
 
-    public Map<Long, ChatRoommateStatusesQueryEvent.Status> findStatuses(List<Long> chatRoomIds) {
+    public Map<Long, ChatRoommateStatusDto> findStatuses(List<Long> chatRoomIds) {
         if (chatRoomIds.isEmpty()) {
             return Map.of();
         }
         List<RoommateMatchingRequired> requests = matchingRequiredRepository.findLatestByChatRoomIds(chatRoomIds);
         Set<Long> activeRooms = new HashSet<>(myRoommateRepository.findActiveChatRoomIds(chatRoomIds));
         return requests.stream().collect(Collectors.toMap(RoommateMatchingRequired::getChattingRoomId,
-                request -> new ChatRoommateStatusesQueryEvent.Status(request.getStatus(), activeRooms.contains(request.getChattingRoomId()))));
+                request -> new ChatRoommateStatusDto(request.getStatus(), activeRooms.contains(request.getChattingRoomId()))));
     }
 }

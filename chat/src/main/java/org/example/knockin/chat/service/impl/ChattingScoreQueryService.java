@@ -1,11 +1,10 @@
 package org.example.knockin.chat.service.impl;
 
+import org.example.knockin.chat.dto.ChattingScoreDto;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.chat.entity.ChattingScore;
-import org.example.knockin.chat.event.ChattingScoreQueryEvent;
-import org.example.knockin.chat.service.impl.ChattingScoreServiceImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,10 +14,10 @@ public class ChattingScoreQueryService {
     private final ChattingScoreServiceImpl chattingScoreService;
 
     @Transactional(readOnly = true)
-    public Optional<ChattingScoreQueryEvent.Score> findScore(Long chattingRoomId, Long memberId) {
+    public Optional<ChattingScoreDto> findScore(Long chattingRoomId, Long memberId) {
         return chattingScoreService
                 .findByChattingRoomIdAndMemberId(chattingRoomId, memberId)
-                .map(score -> new ChattingScoreQueryEvent.Score(score.getId(), score.getScore()));
+                .map(score -> new ChattingScoreDto(score.getId(), score.getScore()));
     }
 
     @Transactional(readOnly = true)

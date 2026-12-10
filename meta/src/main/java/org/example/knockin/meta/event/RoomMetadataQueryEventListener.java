@@ -1,5 +1,6 @@
 package org.example.knockin.meta.event;
 
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.meta.service.impl.RoomMetadataQueryService;
 import org.springframework.context.event.EventListener;
@@ -12,11 +13,11 @@ public class RoomMetadataQueryEventListener {
 
     @EventListener
     public void handle(FileDetailsQueryEvent event) {
-        event.complete(service.findFileDetails(event.getFileIds()));
+        event.complete(Map.copyOf(service.findFileDetails(event.getFileIds())));
     }
 
     @EventListener
     public void handle(RegionHierarchyQueryEvent event) {
-        event.complete(service.findRegionHierarchy(event.getRegionIds()));
+        event.complete(Map.copyOf(service.findRegionHierarchy(event.getRegionIds())));
     }
 }

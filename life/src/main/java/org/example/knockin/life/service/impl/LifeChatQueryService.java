@@ -1,9 +1,6 @@
 package org.example.knockin.life.service.impl;
 
-import org.example.knockin.life.event.LatestLifeLogDegreesQueryEvent;
-import org.example.knockin.life.event.LifePatternInformationValuesQueryEvent;
-import org.example.knockin.life.event.MatchingLifestylesQueryEvent;
-import org.example.knockin.life.event.MemberLifeLogDegreeIdsQueryEvent;
+import org.example.knockin.life.dto.LatestLifeLogDegreesDto;
 
 import java.util.List;
 import org.example.knockin.life.repository.row.LifePatternInformationValueRow;
@@ -21,7 +18,6 @@ import org.example.knockin.life.repository.LifePatternInformationRepository;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
 import org.example.knockin.life.repository.PreferenceConditionLogRepository;
 import org.example.knockin.life.repository.PreferenceConditionWeightLogRepository;
-import org.example.knockin.life.service.impl.MemberLifePatternService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -72,11 +68,11 @@ public class LifeChatQueryService {
         return List.copyOf(memberLifePatternService.findMatchingRowByMemberIdsIn(memberIds));
     }
 
-    public LatestLifeLogDegreesQueryEvent.Degrees findLatestDegrees(Long memberId) {
+    public LatestLifeLogDegreesDto findLatestDegrees(Long memberId) {
         List<MemberLifePatternLog> lifestyle = memberLifePatternLogRepository.findLatestLogsWithFetchByMemberId(memberId);
         List<PreferenceConditionLog> preference = preferenceConditionLogRepository.findLatestLogsWithFetchByMemberId(memberId);
         List<PreferenceConditionWeightLog> weight = preferenceConditionWeightLogRepository.findLatestLogsWithFetchByMemberId(memberId);
-        return new LatestLifeLogDegreesQueryEvent.Degrees(
+        return new LatestLifeLogDegreesDto(
                 lifestyle.isEmpty() || lifestyle.getFirst().getMemberLifePatternLogDegree() == null
                         ? null : lifestyle.getFirst().getMemberLifePatternLogDegree().getId(),
                 preference.isEmpty() || preference.getFirst().getPreferenceConditionLogDegree() == null

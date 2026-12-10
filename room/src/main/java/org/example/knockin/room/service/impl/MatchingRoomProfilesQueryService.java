@@ -1,16 +1,15 @@
 package org.example.knockin.room.service.impl;
 
+import org.example.knockin.room.dto.MatchingRoomProfilesDto;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.room.entity.RoomProfileType;
-import org.example.knockin.room.event.MatchingRoomProfilesQueryEvent.Result;
+
 import org.example.knockin.room.repository.row.MatchingOfferProfileRow;
 import org.example.knockin.room.repository.row.MatchingSeekerProfileRow;
 import org.example.knockin.room.repository.row.MatchingSeekerRegionRow;
 import org.example.knockin.room.repository.row.MatchingSeekerRoomTypeRow;
-import org.example.knockin.room.service.impl.RoomOfferProfileServiceImpl;
-import org.example.knockin.room.service.impl.RoomSeekerProfileServiceImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,7 +20,7 @@ public class MatchingRoomProfilesQueryService {
     private final RoomSeekerProfileServiceImpl roomSeekerProfileService;
 
     @Transactional(readOnly = true)
-    public Result findProfiles(List<Long> memberIds, Set<RoomProfileType> profileTypes) {
+    public MatchingRoomProfilesDto findProfiles(List<Long> memberIds, Set<RoomProfileType> profileTypes) {
         List<MatchingOfferProfileRow> offers = List.of();
         List<MatchingSeekerProfileRow> seekers = List.of();
         List<MatchingSeekerRegionRow> regions = List.of();
@@ -36,6 +35,6 @@ public class MatchingRoomProfilesQueryService {
             roomTypes = roomSeekerProfileService.findAllSeekerRoomTypeByMemberIdIn(memberIds);
         }
 
-        return new Result(offers, seekers, regions, roomTypes);
+        return new MatchingRoomProfilesDto(offers, seekers, regions, roomTypes);
     }
 }

@@ -1,5 +1,6 @@
 package org.example.knockin.board.service.impl;
 
+import org.example.knockin.board.dto.BoardRegionDto;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -59,7 +60,7 @@ public class RoommateBoardQueryService {
         Map<Long, RegionHierarchyQueryEvent.Info> regions = findRegions(rows.stream().map(BoardListSourceRow::regionId).toList());
         Map<Long, FileDetailsQueryEvent.Info> files = findFiles(rows.stream().map(BoardListSourceRow::profileFileId).toList());
         return rows.map(row -> {
-            RegionHierarchyQueryEvent.Info region = regionInfo(regions, row.regionId());
+            BoardRegionDto region = regionInfo(regions, row.regionId());
             return new BoardBaseRow(row.boardId(), row.title(), row.deposit(), row.monthlyRent(), row.managementCost(),
                     row.comeableDate(), row.hits(), roomTypes.get(row.roomTypeId()).name(),
                     region.name(), region.parentName(), region.grandParentName(), row.memberId(), row.memberName(),
@@ -74,7 +75,7 @@ public class RoommateBoardQueryService {
                 .flatMap(row -> {
                     Map<Long, RegionHierarchyQueryEvent.Info> regions = findRegions(Collections.singletonList(row.regionId()));
                     if (row.regionId() == null || !regions.containsKey(row.regionId())) return Optional.empty();
-                    RegionHierarchyQueryEvent.Info region = regionInfo(regions, row.regionId());
+                    BoardRegionDto region = regionInfo(regions, row.regionId());
                     Map<Long, FileDetailsQueryEvent.Info> files = findFiles(Collections.singletonList(row.profileFileId()));
                     return Optional.of(new BasicInfoRow(row.boardId(), row.title(), row.deposit(), row.managementCost(),
                             row.monthlyRent(), roomTypes.get(row.roomTypeId()).name(), region.name(), region.parentName(),
@@ -92,7 +93,7 @@ public class RoommateBoardQueryService {
         Map<Long, RegionHierarchyQueryEvent.Info> regions = findRegions(rows.stream().map(BoardListSourceRow::regionId).toList());
         Map<Long, FileDetailsQueryEvent.Info> files = findFiles(rows.stream().map(BoardListSourceRow::profileFileId).toList());
         return rows.map(row -> {
-            RegionHierarchyQueryEvent.Info region = regionInfo(regions, row.regionId());
+            BoardRegionDto region = regionInfo(regions, row.regionId());
             return new MyRoommateBoardRow(row.boardId(), row.title(), row.deposit(), row.monthlyRent(), row.managementCost(),
                     row.comeableDate(), row.hits(), roomTypes.get(row.roomTypeId()).name(),
                     region.name(), region.parentName(), region.grandParentName(), row.memberId(), row.memberName(),
@@ -107,7 +108,7 @@ public class RoommateBoardQueryService {
                 .flatMap(row -> {
                     Map<Long, RegionHierarchyQueryEvent.Info> regions = findRegions(Collections.singletonList(row.regionId()));
                     if (row.regionId() == null || !regions.containsKey(row.regionId())) return Optional.empty();
-                    RegionHierarchyQueryEvent.Info region = regionInfo(regions, row.regionId());
+                    BoardRegionDto region = regionInfo(regions, row.regionId());
                     RoomTypeCatalogQueryEvent.Info roomType = roomTypes.get(row.roomTypeId());
                     return Optional.of(new EditFormRow(row.title(), row.deposit(), row.monthlyRent(), row.managementCost(),
                             row.roomTypeId(), roomType.name(), roomType.imageUrl(), row.regionId(), region.name(),
@@ -149,9 +150,10 @@ public class RoommateBoardQueryService {
         return ids.isEmpty() ? Map.of() : new RegionHierarchyQueryEvent(ids).publish(eventPublisher);
     }
 
-    private RegionHierarchyQueryEvent.Info regionInfo(Map<Long, RegionHierarchyQueryEvent.Info> regions, Long id) {
+    private BoardRegionDto regionInfo(Map<Long, RegionHierarchyQueryEvent.Info> regions, Long id) {
         RegionHierarchyQueryEvent.Info info = id == null ? null : regions.get(id);
-        return info == null ? new RegionHierarchyQueryEvent.Info(id, null, null, null) : info;
+        return info == null ? new BoardRegionDto(null, null, null)
+                : new BoardRegionDto(info.name(), info.parentName(), info.grandParentName());
     }
 
     private Map<Long, FileDetailsQueryEvent.Info> findFiles(List<Long> fileIds) {
@@ -164,7 +166,7 @@ public class RoommateBoardQueryService {
         return info == null || (activeOnly && !Boolean.FALSE.equals(info.deleted())) ? null : info.savedFileName();
     }
 
-    private String backOfficeRegion(RegionHierarchyQueryEvent.Info region) {
+    private String backOfficeRegion(BoardRegionDto region) {
         return Objects.toString(region.grandParentName(), "") + " " + Objects.toString(region.parentName(), "")
                 + " " + Objects.toString(region.name(), "");
     }

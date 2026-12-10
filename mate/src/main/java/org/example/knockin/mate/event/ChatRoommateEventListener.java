@@ -1,5 +1,6 @@
 package org.example.knockin.mate.event;
 
+import java.util.HashMap;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.mate.service.impl.ChatRoommateQueryService;
 import org.springframework.context.event.EventListener;
@@ -27,6 +28,6 @@ public class ChatRoommateEventListener {
 
     @EventListener
     public void handle(ChatRoommateStatusesQueryEvent event) {
-        event.complete(service.findStatuses(event.getChatRoomIds()));
+        event.complete(new HashMap<>(service.findStatuses(event.getChatRoomIds())));
     }
 }

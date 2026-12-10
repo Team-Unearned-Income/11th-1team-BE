@@ -1,5 +1,6 @@
 package org.example.knockin.chat.service.impl;
 
+import org.example.knockin.chat.dto.ChatDeletionIdsDto;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -10,7 +11,6 @@ import lombok.RequiredArgsConstructor;
 import org.example.knockin.board.event.MemberBoardIdsQueryEvent;
 import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
-import org.example.knockin.chat.event.ChatDeletionIdsQueryEvent;
 import org.example.knockin.chat.repository.ChattingRequiredRepository;
 import org.example.knockin.chat.repository.row.ChatRequestListRow;
 import org.example.knockin.global.exception.BusinessException;
@@ -39,9 +39,9 @@ public class ChattingRequiredServiceImpl {
     }
 
     @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
-    public ChatDeletionIdsQueryEvent.Ids findDeletionIdsForMembers(List<Long> memberIds) {
+    public ChatDeletionIdsDto findDeletionIdsForMembers(List<Long> memberIds) {
         List<Long> requestIds = chattingRequiredRepository.findIdsForMembers(memberIds);
-        return new ChatDeletionIdsQueryEvent.Ids(requestIds,
+        return new ChatDeletionIdsDto(requestIds,
                 chattingRequiredRepository.findRoomIdsByRequestIds(requestIds),
                 chattingRequiredRepository.findScoreIdsByRequestIds(requestIds));
     }

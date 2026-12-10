@@ -1,6 +1,6 @@
 package org.example.knockin.life.service.impl;
 
-import org.example.knockin.life.event.MatchingPreferencesQueryEvent;
+import org.example.knockin.life.dto.MatchingPreferencesDto;
 import lombok.RequiredArgsConstructor;
 import java.util.List;
 import org.example.knockin.life.entity.LifePattern;
@@ -11,7 +11,6 @@ import org.example.knockin.life.repository.PreferenceConditionLogRepository;
 import org.example.knockin.life.repository.PreferenceConditionWeightLogRepository;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeightRow;
-import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,8 +25,8 @@ public class MatchingPreferencesQueryService {
     private final PreferenceConditionWeightLogRepository preferenceConditionWeightLogRepository;
 
     @Transactional(readOnly = true)
-    public MatchingPreferencesQueryEvent.Details findForScore(Long memberId) {
-        return new MatchingPreferencesQueryEvent.Details(
+    public MatchingPreferencesDto findForScore(Long memberId) {
+        return new MatchingPreferencesDto(
                 preferenceConditionRepository.findByMemberId(memberId).stream()
                         .filter(row -> row.getLifePatternInformation() != null)
                         .map(row -> toConditionRow(row.getMemberId(), row.getId(), row.getLifePatternInformation())).toList(),
@@ -36,12 +35,12 @@ public class MatchingPreferencesQueryService {
     }
 
     @Transactional(readOnly = true)
-    public MatchingPreferencesQueryEvent.Details findSnapshot(Long memberId) {
+    public MatchingPreferencesDto findSnapshot(Long memberId) {
         List<Long> informationIds = preferenceConditionRepository.findLifeInformationIdByMemberId(memberId);
         List<MatchingPreferenceConditionRow> conditions = informationIds.isEmpty() ? List.of()
                 : preferenceConditionLogRepository.findLatestLogsWithFetchByMemberId(memberId, informationIds).stream()
                         .map(row -> toConditionRow(row.getMemberId(), row.getId(), row.getLifePatternInformation())).toList();
-        return new MatchingPreferencesQueryEvent.Details(conditions,
+        return new MatchingPreferencesDto(conditions,
                 preferenceConditionWeightLogRepository.findLatestLogsWithFetchByMemberId(memberId).stream()
                         .map(row -> toWeightRow(row.getMemberId(), row.getId(), row.getLifePattern())).toList());
     }
@@ -59,8 +58,8 @@ public class MatchingPreferencesQueryService {
                 pattern == null ? null : pattern.getId(), pattern == null ? null : pattern.getName(), null);
     }
 
-    public MatchingPreferencesQueryEvent.Details findByMemberIds(List<Long> memberIds) {
-        return new MatchingPreferencesQueryEvent.Details(
+    public MatchingPreferencesDto findByMemberIds(List<Long> memberIds) {
+        return new MatchingPreferencesDto(
                 preferenceConditionService.findRowByMemberIdsIn(memberIds),
                 preferenceConditionService.findWeightRowByMemberIdsIn(memberIds));
     }
