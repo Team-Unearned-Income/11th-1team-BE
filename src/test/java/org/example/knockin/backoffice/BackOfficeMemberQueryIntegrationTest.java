@@ -47,7 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 @ActiveProfiles("test")
 @Import({QueryDslConfig.class, BackOfficeServiceImpl.class, BackOfficeMemberQueryEventListener.class, org.example.knockin.util.service.impl.BackOfficeMemberQueryService.class,
         MemberBackOfficeEventListener.class, MemberServiceImpl.class,
-        BackOfficeMemberVerificationQueryEventListener.class, BackOfficeMemberQueryRepository.class,
+        BackOfficeMemberVerificationQueryEventListener.class, org.example.knockin.verification.service.impl.BackOfficeMemberVerificationQueryService.class, BackOfficeMemberQueryRepository.class,
         MemberReportCountQueryEventListener.class, org.example.knockin.declaration.service.impl.DeclarationServiceImpl.class})
 @MockitoBean(types = Oauth2DeleteFactory.class)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)

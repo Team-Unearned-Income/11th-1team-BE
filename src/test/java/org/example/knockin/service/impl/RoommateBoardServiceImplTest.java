@@ -223,7 +223,7 @@ class RoommateBoardServiceImplTest {
                 new ChatFileEventListener(new org.example.knockin.meta.service.impl.ChatFileService(fileService, fileRepository)),
                 new MemberBoardLifestyleQueryEventListener(memberLifePatternService, preferenceConditionService),
                 new RoommateScoreQueryEventListener(roommateScoreService),
-                new MemberAuthenticationsQueryEventListener(authenticationRepository),
+                new MemberAuthenticationsQueryEventListener(new org.example.knockin.verification.service.impl.MemberAuthenticationsQueryService(authenticationRepository)),
                 new BoardModerationAlarmEventListener(memberRepository, alarmService, pushNotificationService),
                 new BoardReportEventListener(declarationService));
         org.mockito.Mockito.lenient().doAnswer(invocation -> {

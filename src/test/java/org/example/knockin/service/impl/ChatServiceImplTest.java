@@ -215,7 +215,7 @@ class ChatServiceImplTest {
                         new RoommateMatchingRequiredServiceImpl(roommateMatchingRequiredRepository), null)),
                 new ChatFileEventListener(new org.example.knockin.meta.service.impl.ChatFileService(fileService, fileRepository)),
                 new ChatAlarmEventListener(memberRepository, basicInformationService, null, pushNotificationService),
-                new MemberAuthenticationsQueryEventListener(authenticationRepository),
+                new MemberAuthenticationsQueryEventListener(new org.example.knockin.verification.service.impl.MemberAuthenticationsQueryService(authenticationRepository)),
                 new RoommateScoreQueryEventListener(roommateScoreService),
                 new LifeChatQueryEventListener(new org.example.knockin.life.service.impl.LifeChatQueryService(null, memberLifePatternLogRepository, preferenceConditionLogRepository, preferenceConditionWeightLogRepository, null, null)));
         org.mockito.Mockito.lenient().doAnswer(invocation -> {

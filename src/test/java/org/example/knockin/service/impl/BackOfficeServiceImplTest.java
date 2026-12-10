@@ -178,7 +178,7 @@ class BackOfficeServiceImplTest {
                 LifeBackOfficeEventListener.class, VerificationBackOfficeEventListener.class,
                 NoticeBackOfficeEventListener.class, InquiryBackOfficeEventListener.class,
                 MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class, org.example.knockin.util.service.impl.BackOfficeMemberQueryService.class,
-                BackOfficeMemberVerificationQueryEventListener.class, MemberReportCountQueryEventListener.class,
+                BackOfficeMemberVerificationQueryEventListener.class, org.example.knockin.verification.service.impl.BackOfficeMemberVerificationQueryService.class, MemberReportCountQueryEventListener.class,
                 DeclarationBackOfficeEventListener.class, BoardBackOfficeEventListener.class,
                 ChatFileEventListener.class, org.example.knockin.meta.service.impl.ChatFileService.class, FileUploadEventListener.class, BackOfficeServiceImpl.class);
         eventContext.refresh();
