@@ -225,7 +225,7 @@ class RoommateBoardServiceImplTest {
                 new RoommateScoreQueryEventListener(roommateScoreService),
                 new MemberAuthenticationsQueryEventListener(authenticationRepository),
                 new BoardModerationAlarmEventListener(memberRepository, alarmService, pushNotificationService),
-                new BoardReportEventListener(declarationService, null));
+                new BoardReportEventListener(declarationService));
         org.mockito.Mockito.lenient().doAnswer(invocation -> {
             events.publishEvent(invocation.getArgument(0, Object.class));
             return null;

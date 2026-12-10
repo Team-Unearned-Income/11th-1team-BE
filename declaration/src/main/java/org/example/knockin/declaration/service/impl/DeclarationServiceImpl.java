@@ -121,4 +121,17 @@ public class DeclarationServiceImpl implements DeclarationService {
         memberDeclarationRepository.deleteByMemberIds(memberIds);
         roommateBoardDeclarationRepository.deleteByMemberIds(memberIds);
     }
+    @Override
+    @Transactional(readOnly = true)
+    public int countMemberReports(Long memberId) {
+        return Math.toIntExact(memberDeclarationRepository.countByReportedId(memberId));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteBoardReports(List<Long> boardIds) {
+        if (!boardIds.isEmpty()) {
+            roommateBoardDeclarationRepository.deleteByBoardIds(boardIds);
+        }
+    }
 }

@@ -789,7 +789,7 @@ class BackOfficeServiceImplTest {
 
         given(memberService.findById(id)).willReturn(Optional.of(member));
         given(backOfficeMemberQueryRepository.findBackOfficeMember(id)).willReturn(expected);
-        given(memberDeclarationRepository.countByReportedId(id)).willReturn(2L);
+        given(declarationService.countMemberReports(id)).willReturn(2);
 
         // when
         BoMemberDetailDto.Response response = backOfficeService.findMember(id);
