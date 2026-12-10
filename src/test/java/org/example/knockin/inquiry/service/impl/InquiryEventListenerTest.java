@@ -45,7 +45,7 @@ class InquiryEventListenerTest {
 
         LocalDateTime latestExpiration = LocalDateTime.now().plusDays(1);
         ArgumentCaptor<Alarm> alarmCaptor = ArgumentCaptor.forClass(Alarm.class);
-        verify(alarmService).sendToClient(
+        verify(alarmService).sendToClientAfterCommit(
                 eq(memberId), eq(InquiryAlarmTemplate.INQUIRIE_REPLY.name()), alarmCaptor.capture());
         Alarm alarm = alarmCaptor.getValue();
         assertThat(alarm.getMemberId()).isEqualTo(memberId);

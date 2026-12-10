@@ -33,7 +33,7 @@ public class AuthenticationEventListener {
                 .type(AlarmType.DEFAULT)
                 .build();
 
-        alarmService.sendToClient(memberId, AuthenticateAlarmTemplate.SAVE_VERIFICATION.name(), alarm);
+        alarmService.sendToClientAfterCommit(memberId, AuthenticateAlarmTemplate.SAVE_VERIFICATION.name(), alarm);
         pushNotificationService.send(memberId, AlarmSettingType.NOTIFICATION, AuthenticateAlarmTemplate.SAVE_VERIFICATION);
     }
 
@@ -50,7 +50,7 @@ public class AuthenticationEventListener {
                 .type(AlarmType.DEFAULT)
                 .build();
 
-        alarmService.sendToClient(memberId, AuthenticateAlarmTemplate.DELETE_VERIFICATION.name(), alarm);
+        alarmService.sendToClientAfterCommit(memberId, AuthenticateAlarmTemplate.DELETE_VERIFICATION.name(), alarm);
         pushNotificationService.send(memberId, AlarmSettingType.NOTIFICATION, AuthenticateAlarmTemplate.DELETE_VERIFICATION.formatTitle(), AuthenticateAlarmTemplate.DELETE_VERIFICATION.formatContents(rejectReason), AuthenticateAlarmTemplate.DELETE_VERIFICATION.formatDeepLink());
     }
 }

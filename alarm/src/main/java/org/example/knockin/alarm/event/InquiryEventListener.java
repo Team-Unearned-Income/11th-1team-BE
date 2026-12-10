@@ -31,7 +31,7 @@ public class InquiryEventListener {
                 .type(AlarmType.DEFAULT)
                 .build();
 
-        alarmService.sendToClient(memberId, InquiryAlarmTemplate.INQUIRIE_REPLY.name(), alarm);
+        alarmService.sendToClientAfterCommit(memberId, InquiryAlarmTemplate.INQUIRIE_REPLY.name(), alarm);
         pushNotificationService.send(memberId, AlarmSettingType.NOTIFICATION, InquiryAlarmTemplate.INQUIRIE_REPLY);
     }
 }

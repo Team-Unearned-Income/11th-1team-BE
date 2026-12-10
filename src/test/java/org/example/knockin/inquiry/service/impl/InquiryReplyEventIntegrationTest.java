@@ -68,7 +68,7 @@ class InquiryReplyEventIntegrationTest {
             verifyNoInteractions(alarmService, pushNotificationService);
         });
 
-        verify(alarmService).sendToClient(
+        verify(alarmService).sendToClientAfterCommit(
                 eq(memberId), eq(InquiryAlarmTemplate.INQUIRIE_REPLY.name()), any(Alarm.class));
         verify(pushNotificationService).send(
                 memberId, AlarmSettingType.NOTIFICATION, InquiryAlarmTemplate.INQUIRIE_REPLY);

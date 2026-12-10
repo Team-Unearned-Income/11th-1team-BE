@@ -46,7 +46,7 @@ class AuthenticationEventListenerTest {
 
         LocalDateTime latestExpiration = LocalDateTime.now().plusDays(1);
         ArgumentCaptor<Alarm> alarmCaptor = ArgumentCaptor.forClass(Alarm.class);
-        verify(alarmService).sendToClient(
+        verify(alarmService).sendToClientAfterCommit(
                 eq(memberId), eq(AuthenticateAlarmTemplate.SAVE_VERIFICATION.name()), alarmCaptor.capture());
         assertAlarm(alarmCaptor.getValue(), memberId, AuthenticateAlarmTemplate.SAVE_VERIFICATION.formatTitle(),
                 AuthenticateAlarmTemplate.SAVE_VERIFICATION.formatContents(), earliestExpiration, latestExpiration);
@@ -66,7 +66,7 @@ class AuthenticationEventListenerTest {
 
         LocalDateTime latestExpiration = LocalDateTime.now().plusDays(1);
         ArgumentCaptor<Alarm> alarmCaptor = ArgumentCaptor.forClass(Alarm.class);
-        verify(alarmService).sendToClient(
+        verify(alarmService).sendToClientAfterCommit(
                 eq(memberId), eq(AuthenticateAlarmTemplate.DELETE_VERIFICATION.name()), alarmCaptor.capture());
         assertAlarm(alarmCaptor.getValue(), memberId, AuthenticateAlarmTemplate.DELETE_VERIFICATION.formatTitle(),
                 AuthenticateAlarmTemplate.DELETE_VERIFICATION.formatContents(rejectReason),

@@ -32,7 +32,7 @@ public class MemberEventListener {
                 .type(AlarmType.DEFAULT)
                 .build();
 
-        alarmService.sendToClient(memberId, MemberAlarmTemplate.MEMBER_ACTIVE.name(), alarm);
+        alarmService.sendToClientAfterCommit(memberId, MemberAlarmTemplate.MEMBER_ACTIVE.name(), alarm);
         pushNotificationService.send(memberId, AlarmSettingType.NOTIFICATION, MemberAlarmTemplate.MEMBER_ACTIVE.formatTitle(), MemberAlarmTemplate.MEMBER_ACTIVE.formatContents(), MemberAlarmTemplate.MEMBER_ACTIVE.formatDeepLink());
     }
 }

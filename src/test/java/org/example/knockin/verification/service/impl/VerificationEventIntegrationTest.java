@@ -72,7 +72,7 @@ class VerificationEventIntegrationTest {
             verifyNoInteractions(alarmService, pushNotificationService);
         });
 
-        verify(alarmService).sendToClient(
+        verify(alarmService).sendToClientAfterCommit(
                 eq(memberId), eq(AuthenticateAlarmTemplate.SAVE_VERIFICATION.name()), any(Alarm.class));
         verify(pushNotificationService).send(
                 memberId, AlarmSettingType.NOTIFICATION, AuthenticateAlarmTemplate.SAVE_VERIFICATION);
@@ -94,7 +94,7 @@ class VerificationEventIntegrationTest {
             verifyNoInteractions(alarmService, pushNotificationService);
         });
 
-        verify(alarmService).sendToClient(
+        verify(alarmService).sendToClientAfterCommit(
                 eq(memberId), eq(AuthenticateAlarmTemplate.DELETE_VERIFICATION.name()), any(Alarm.class));
         verify(pushNotificationService).send(
                 memberId, AlarmSettingType.NOTIFICATION,
