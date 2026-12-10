@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.room.service.impl.BoardRoomValidationService;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -88,7 +89,7 @@ class BoardPresignedIntegrationTest {
 
         @Bean
         BoardRoomValidationEventListener roomValidation(RoomTypeServiceImpl roomTypes) {
-            return new BoardRoomValidationEventListener(roomTypes, null);
+            return new BoardRoomValidationEventListener(new BoardRoomValidationService(roomTypes, null));
         }
     }
 

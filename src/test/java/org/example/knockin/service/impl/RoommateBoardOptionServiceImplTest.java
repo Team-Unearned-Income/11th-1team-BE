@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.room.service.impl.BoardRoomValidationService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -44,7 +45,7 @@ class RoommateBoardOptionServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        events = new ChatEventTestPublisher(new BoardRoomValidationEventListener(null, roomExtraOptionService));
+        events = new ChatEventTestPublisher(new BoardRoomValidationEventListener(new BoardRoomValidationService(null, roomExtraOptionService)));
         roommateBoardOptionService = new RoommateBoardOptionServiceImpl(events, roommateBoardOptionRepository);
     }
 

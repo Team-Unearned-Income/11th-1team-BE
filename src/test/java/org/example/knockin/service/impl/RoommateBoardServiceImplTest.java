@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.room.service.impl.BoardRoomValidationService;
 import org.example.knockin.life.service.impl.BoardLifestyleQueryService;
 import org.example.knockin.alarm.service.impl.BoardModerationNotificationService;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -225,7 +226,7 @@ class RoommateBoardServiceImplTest {
         roommateBoardPolicy.setHotBadgeMinInterestCount(10);
         events = new ChatEventTestPublisher(
                 new MemberChatQueryEventListener(new MemberChatQueryService(memberRepository, null, null, null)),
-                new BoardRoomValidationEventListener(roomTypeService, roomExtraOptionService),
+                new BoardRoomValidationEventListener(new BoardRoomValidationService(roomTypeService, roomExtraOptionService)),
                 new RegionQueryEventListener(regionService),
                 new BoardFileEventListener(new BoardFileService(fileService, fileRepository)),
                 new ChatFileEventListener(new ChatFileService(fileService, fileRepository)),
