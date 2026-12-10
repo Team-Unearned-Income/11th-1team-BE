@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.knockin.room.dto.MetaRoomTypesDto;
 import org.example.knockin.room.entity.RoomType;
 import org.example.knockin.room.repository.RoomTypeRepositoryCustom;
+import org.example.knockin.room.repository.row.RoomMetadataRow;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -23,12 +24,12 @@ public class RoomTypeRepositoryImpl implements RoomTypeRepositoryCustom {
     }
 
     @Override
-    public List<org.example.knockin.room.repository.row.RoomMetadataRow> findMetadataRowsByIsDeleted(Boolean isDeleted) {
+    public List<RoomMetadataRow> findMetadataRowsByIsDeleted(Boolean isDeleted) {
         List<Tuple> rows = jpaQueryFactory.select(roomType.id, roomType.name, roomTypeFile.fileId, roomType.isDeleted)
                 .from(roomType)
                 .leftJoin(roomTypeFile).on(roomTypeFile.roomType.eq(roomType))
                 .where(roomType.isDeleted.eq(isDeleted)).fetch();
-        return rows.stream().map(row -> new org.example.knockin.room.repository.row.RoomMetadataRow(
+        return rows.stream().map(row -> new RoomMetadataRow(
                 row.get(roomType.id), row.get(roomType.name), row.get(roomTypeFile.fileId), row.get(roomType.isDeleted))).toList();
     }
 }

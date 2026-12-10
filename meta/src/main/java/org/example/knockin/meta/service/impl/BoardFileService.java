@@ -1,16 +1,18 @@
 package org.example.knockin.meta.service.impl;
 
-import org.example.knockin.meta.event.BoardImageSaveEvent;
-import org.example.knockin.meta.event.BoardPresignedImageSaveEvent;
-import org.example.knockin.meta.event.FileSoftDeleteEvent;
 import java.io.IOException;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.FileErrorCode;
 import org.example.knockin.meta.entity.FileType;
+import org.example.knockin.meta.event.BoardImageSaveEvent;
+import org.example.knockin.meta.event.BoardPresignedImageSaveEvent;
+import org.example.knockin.meta.event.FileSoftDeleteEvent;
 import org.example.knockin.meta.repository.FileRepository;
 import org.example.knockin.meta.service.FileService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 @RequiredArgsConstructor
@@ -18,7 +20,7 @@ public class BoardFileService {
     private final FileService fileService;
     private final FileRepository fileRepository;
 
-    public Long saveBoardImage(org.springframework.web.multipart.MultipartFile file) {
+    public Long saveBoardImage(MultipartFile file) {
         try {
             return fileService.save(file, FileType.ROOMMATE_BOARD_IMAGE).getId();
         } catch (IOException e) {
@@ -31,7 +33,7 @@ public class BoardFileService {
                 memberId, FileType.ROOMMATE_BOARD_IMAGE).getId();
     }
 
-    @org.springframework.transaction.annotation.Transactional
+    @Transactional
     public Boolean softDeleteFile(Long fileId) {
         fileRepository.findById(fileId)
                 .orElseThrow(() -> new BusinessException(FileErrorCode.FILE_NOT_FOUND)).softDelete();

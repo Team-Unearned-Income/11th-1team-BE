@@ -16,6 +16,7 @@ import org.example.knockin.room.repository.RoomSeekerProfileRepositoryCustom;
 import org.example.knockin.room.repository.row.MatchingSeekerProfileRow;
 import org.example.knockin.room.repository.row.MatchingSeekerRegionRow;
 import org.example.knockin.room.repository.row.MatchingSeekerRoomTypeRow;
+import org.example.knockin.room.repository.row.SeekerRegionSourceRow;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -51,7 +52,7 @@ public class RoomSeekerProfileRepositoryImpl implements RoomSeekerProfileReposit
     }
 
     @Override
-    public List<org.example.knockin.room.repository.row.SeekerRegionSourceRow> findRegionSourcesByMemberIds(List<Long> memberIds) {
+    public List<SeekerRegionSourceRow> findRegionSourcesByMemberIds(List<Long> memberIds) {
         if (memberIds == null || memberIds.isEmpty()) {
             return List.of();
         }
@@ -71,7 +72,7 @@ public class RoomSeekerProfileRepositoryImpl implements RoomSeekerProfileReposit
                         )
                 )
                 .fetch();
-        return rows.stream().map(row -> new org.example.knockin.room.repository.row.SeekerRegionSourceRow(
+        return rows.stream().map(row -> new SeekerRegionSourceRow(
                 row.get(roomSeekerProfile.memberId), row.get(roomSeekerProfileRegion.regionId))).toList();
     }
 

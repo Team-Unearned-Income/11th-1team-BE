@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -11,13 +12,13 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.doReturn;
 
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -28,15 +29,15 @@ import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
 import org.example.knockin.board.config.RoommateBoardPolicy;
 import org.example.knockin.board.dto.BoBoardDetailDto;
 import org.example.knockin.board.dto.BoBoardListDto;
-import org.example.knockin.board.dto.BoardDetailDto;
 import org.example.knockin.board.dto.BoardDetailDto.Response.RoomExtraOptionInfo;
-import org.example.knockin.board.dto.BoardDto;
+import org.example.knockin.board.dto.BoardDetailDto;
 import org.example.knockin.board.dto.BoardDto.Request.FileDto;
+import org.example.knockin.board.dto.BoardDto;
 import org.example.knockin.board.dto.BoardEditDto;
 import org.example.knockin.board.dto.BoardListDto;
-import org.example.knockin.board.dto.BoardModifyDto;
 import org.example.knockin.board.dto.BoardModifyDto.Request.ExistingFileDto;
 import org.example.knockin.board.dto.BoardModifyDto.Request.NewFileDto;
+import org.example.knockin.board.dto.BoardModifyDto;
 import org.example.knockin.board.dto.BoardPreSignedDto;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.entity.RoommateBoardBadgeType;
@@ -56,8 +57,8 @@ import org.example.knockin.board.repository.row.EditFormRow;
 import org.example.knockin.board.service.impl.RoommateBoardFileServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardInterestServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardOptionServiceImpl;
-import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardQueryService;
+import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
 import org.example.knockin.declaration.dto.ReportDto;
 import org.example.knockin.declaration.entity.RoommateBoardDeclaration;
 import org.example.knockin.declaration.event.BoardReportEventListener;
@@ -83,6 +84,7 @@ import org.example.knockin.member.entity.Gender;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.event.MemberChatQueryEventListener;
 import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.member.service.impl.MemberChatQueryService;
 import org.example.knockin.meta.entity.File;
 import org.example.knockin.meta.entity.FileType;
 import org.example.knockin.meta.entity.Region;
@@ -91,6 +93,8 @@ import org.example.knockin.meta.event.ChatFileEventListener;
 import org.example.knockin.meta.event.RegionQueryEventListener;
 import org.example.knockin.meta.repository.FileRepository;
 import org.example.knockin.meta.service.FileService;
+import org.example.knockin.meta.service.impl.BoardFileService;
+import org.example.knockin.meta.service.impl.ChatFileService;
 import org.example.knockin.meta.service.impl.RegionServiceImpl;
 import org.example.knockin.room.entity.RoomExtraOption;
 import org.example.knockin.room.entity.RoomType;
@@ -105,6 +109,7 @@ import org.example.knockin.verification.entity.AuthenticationType;
 import org.example.knockin.verification.event.MemberAuthenticationsQueryEventListener;
 import org.example.knockin.verification.repository.AuthenticationRepository;
 import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
+import org.example.knockin.verification.service.impl.MemberAuthenticationsQueryService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -116,6 +121,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
@@ -216,17 +222,17 @@ class RoommateBoardServiceImplTest {
         roommateBoardPolicy.setComeableDateVisibleGraceDays(7);
         roommateBoardPolicy.setHotBadgeMinInterestCount(10);
         events = new ChatEventTestPublisher(
-                new MemberChatQueryEventListener(new org.example.knockin.member.service.impl.MemberChatQueryService(memberRepository, null, null, null)),
+                new MemberChatQueryEventListener(new MemberChatQueryService(memberRepository, null, null, null)),
                 new BoardRoomValidationEventListener(roomTypeService, roomExtraOptionService),
                 new RegionQueryEventListener(regionService),
-                new BoardFileEventListener(new org.example.knockin.meta.service.impl.BoardFileService(fileService, fileRepository)),
-                new ChatFileEventListener(new org.example.knockin.meta.service.impl.ChatFileService(fileService, fileRepository)),
+                new BoardFileEventListener(new BoardFileService(fileService, fileRepository)),
+                new ChatFileEventListener(new ChatFileService(fileService, fileRepository)),
                 new MemberBoardLifestyleQueryEventListener(memberLifePatternService, preferenceConditionService),
                 new RoommateScoreQueryEventListener(roommateScoreService),
-                new MemberAuthenticationsQueryEventListener(new org.example.knockin.verification.service.impl.MemberAuthenticationsQueryService(authenticationRepository)),
+                new MemberAuthenticationsQueryEventListener(new MemberAuthenticationsQueryService(authenticationRepository)),
                 new BoardModerationAlarmEventListener(memberRepository, alarmService, pushNotificationService),
                 new BoardReportEventListener(declarationService));
-        org.mockito.Mockito.lenient().doAnswer(invocation -> {
+        Mockito.lenient().doAnswer(invocation -> {
             events.publishEvent(invocation.getArgument(0, Object.class));
             return null;
         }).when(eventPublisher).publishEvent(any(Object.class));
@@ -531,12 +537,12 @@ class RoommateBoardServiceImplTest {
                 createFileDto(0, true),
                 createFileDto(1, false));
         Long memberId = 42L;
-        Member member = org.mockito.Mockito.mock(Member.class);
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        Member member = Mockito.mock(Member.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
         File thumbnailFile = createFile("thumbnail.jpg", "saved-thumbnail.jpg", "jpg");
         File roomFile = createFile("room.png", "saved-room.png", "png");
-        RoommateBoard savedRoommateBoard = org.mockito.Mockito.mock(RoommateBoard.class);
+        RoommateBoard savedRoommateBoard = Mockito.mock(RoommateBoard.class);
         LocalDateTime updatedAt = LocalDateTime.of(2026, 6, 4, 16, 30);
 
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
@@ -585,9 +591,9 @@ class RoommateBoardServiceImplTest {
         BoardDto.Request request = createRequest();
         request.setImages(images);
         Long memberId = 42L;
-        Member member = org.mockito.Mockito.mock(Member.class);
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        Member member = Mockito.mock(Member.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
 
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
         when(roomTypeService.findRoomType(1L)).thenReturn(roomType);
@@ -610,9 +616,9 @@ class RoommateBoardServiceImplTest {
                 createFileDto(0, false),
                 createFileDto(1, false));
         Long memberId = 42L;
-        Member member = org.mockito.Mockito.mock(Member.class);
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        Member member = Mockito.mock(Member.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
 
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
         when(roomTypeService.findRoomType(1L)).thenReturn(roomType);
@@ -635,9 +641,9 @@ class RoommateBoardServiceImplTest {
                 createFileDto(0, true),
                 createFileDto(1, true));
         Long memberId = 42L;
-        Member member = org.mockito.Mockito.mock(Member.class);
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        Member member = Mockito.mock(Member.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
 
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
         when(roomTypeService.findRoomType(1L)).thenReturn(roomType);
@@ -671,7 +677,7 @@ class RoommateBoardServiceImplTest {
     void saveThrowsWhenRoomTypeDoesNotExist() {
         BoardDto.Request request = createRequest(createFileDto(0, true));
         Long memberId = 42L;
-        Member member = org.mockito.Mockito.mock(Member.class);
+        Member member = Mockito.mock(Member.class);
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
         when(roomTypeService.findRoomType(1L)).thenThrow(new BusinessException(RoomTypeErrorCode.ROOM_TYPE_NOT_FOUND));
  
@@ -687,8 +693,8 @@ class RoommateBoardServiceImplTest {
     void saveThrowsWhenRegionDoesNotExist() {
         BoardDto.Request request = createRequest(createFileDto(0, true));
         Long memberId = 42L;
-        Member member = org.mockito.Mockito.mock(Member.class);
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
+        Member member = Mockito.mock(Member.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
         when(roomTypeService.findRoomType(1L)).thenReturn(roomType);
         when(regionService.findById(2L)).thenReturn(Optional.empty());
@@ -706,9 +712,9 @@ class RoommateBoardServiceImplTest {
         MultipartFile thumbnailImage = emptyMultipartFile();
         BoardDto.Request request = createRequest(createFileDto(0, true));
         Long memberId = 42L;
-        Member member = org.mockito.Mockito.mock(Member.class);
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        Member member = Mockito.mock(Member.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
         when(roomTypeService.findRoomType(1L)).thenReturn(roomType);
         when(regionService.findById(2L)).thenReturn(Optional.of(region));
@@ -733,9 +739,9 @@ class RoommateBoardServiceImplTest {
                 createFileDto(0, true),
                 createFileDto(1, false));
         Long memberId = 42L;
-        Member member = org.mockito.Mockito.mock(Member.class);
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        Member member = Mockito.mock(Member.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
         File thumbnailFile = createFile("thumbnail.jpg", "saved-thumbnail.jpg", "jpg");
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
         when(roomTypeService.findRoomType(1L)).thenReturn(roomType);
@@ -758,9 +764,9 @@ class RoommateBoardServiceImplTest {
         MultipartFile thumbnailImage = emptyMultipartFile();
         BoardDto.Request request = createRequest(createFileDto(0, true));
         Long memberId = 42L;
-        Member member = org.mockito.Mockito.mock(Member.class);
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        Member member = Mockito.mock(Member.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
         when(roomTypeService.findRoomType(1L)).thenReturn(roomType);
         when(regionService.findById(2L)).thenReturn(Optional.of(region));
@@ -780,10 +786,10 @@ class RoommateBoardServiceImplTest {
     void saveAllowsRequestWithoutImages() throws IOException {
         BoardDto.Request request = createRequest();
         Long memberId = 42L;
-        Member member = org.mockito.Mockito.mock(Member.class);
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
-        RoommateBoard savedRoommateBoard = org.mockito.Mockito.mock(RoommateBoard.class);
+        Member member = Mockito.mock(Member.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
+        RoommateBoard savedRoommateBoard = Mockito.mock(RoommateBoard.class);
         LocalDateTime updatedAt = LocalDateTime.of(2026, 6, 4, 16, 30);
 
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
@@ -808,10 +814,10 @@ class RoommateBoardServiceImplTest {
         request.setComeableDateNegotiable(true);
         request.setComeableDate(null);
         Long memberId = 42L;
-        Member member = org.mockito.Mockito.mock(Member.class);
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
-        RoommateBoard savedRoommateBoard = org.mockito.Mockito.mock(RoommateBoard.class);
+        Member member = Mockito.mock(Member.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
+        RoommateBoard savedRoommateBoard = Mockito.mock(RoommateBoard.class);
         LocalDateTime updatedAt = LocalDateTime.of(2026, 6, 4, 16, 30);
 
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
@@ -836,9 +842,9 @@ class RoommateBoardServiceImplTest {
     void saveThrowsWhenImageFileIndexDoesNotMatchFilesPart() throws IOException {
         BoardDto.Request request = createRequest(createFileDto(1, true));
         Long memberId = 42L;
-        Member member = org.mockito.Mockito.mock(Member.class);
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        Member member = Mockito.mock(Member.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
 
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
         when(roomTypeService.findRoomType(1L)).thenReturn(roomType);
@@ -1398,16 +1404,16 @@ class RoommateBoardServiceImplTest {
         // Given
         Long boardId = 1L;
         RoommateBoard roommateBoard = createRoommateBoard();
-        RoomType newRoomType = org.mockito.Mockito.mock(RoomType.class);
-        Region newRegion = org.mockito.Mockito.mock(Region.class);
+        RoomType newRoomType = Mockito.mock(RoomType.class);
+        Region newRegion = Mockito.mock(Region.class);
         BoardModifyDto.Request request = createModifyRequest();
         request.setDeleteExtraOptionIds(List.of(10L));
         request.setNewExtraOptionIds(List.of(20L, 21L));
 
         RoomExtraOption deleteExtraOption = mockExtraOption(10L);
         RoomExtraOption keepExtraOption = mockExtraOption(11L);
-        RoomExtraOption newExtraOption = org.mockito.Mockito.mock(RoomExtraOption.class);
-        RoomExtraOption anotherNewExtraOption = org.mockito.Mockito.mock(RoomExtraOption.class);
+        RoomExtraOption newExtraOption = Mockito.mock(RoomExtraOption.class);
+        RoomExtraOption anotherNewExtraOption = Mockito.mock(RoomExtraOption.class);
         RoommateBoardOption deleteBoardOption = RoommateBoardOption.builder()
                 .roommateBoard(roommateBoard)
                 .roomExtraOptionId(deleteExtraOption.getId())
@@ -1456,7 +1462,7 @@ class RoommateBoardServiceImplTest {
                 .thenReturn(List.of(newExtraOption, anotherNewExtraOption));
         when(roommateBoardFileRepository.findByRoommateBoard(roommateBoard))
                 .thenAnswer(invocation -> new ArrayList<>(persistedBoardFiles));
-        org.mockito.Mockito.doAnswer(invocation -> {
+        Mockito.doAnswer(invocation -> {
             persistedBoardFiles.remove(invocation.getArgument(0));
             return null;
         }).when(roommateBoardFileRepository).delete(any(RoommateBoardFile.class));
@@ -1508,8 +1514,8 @@ class RoommateBoardServiceImplTest {
         // Given
         Long boardId = 1L;
         RoommateBoard roommateBoard = createRoommateBoard();
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
         RoommateBoardFile existingThumbnail = RoommateBoardFile.builder()
                 .id(101L)
                 .roommateBoard(roommateBoard)
@@ -1541,8 +1547,8 @@ class RoommateBoardServiceImplTest {
         // Given
         Long boardId = 1L;
         RoommateBoard roommateBoard = createRoommateBoard();
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
         List<RoommateBoardFile> boardFiles = new ArrayList<>();
         List<ExistingFileDto> existingImages = new ArrayList<>();
         for (long id = 1; id <= 11; id++) {
@@ -1575,8 +1581,8 @@ class RoommateBoardServiceImplTest {
         // Given
         Long boardId = 1L;
         RoommateBoard roommateBoard = createRoommateBoard();
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
         File deletedFile = createFile("delete.jpg", "saved-delete.jpg", "jpg");
         when(fileRepository.findById(deletedFile.getId())).thenReturn(Optional.of(deletedFile));
         RoommateBoardFile deletedImage = RoommateBoardFile.builder()
@@ -1595,7 +1601,7 @@ class RoommateBoardServiceImplTest {
         when(regionService.findById(22L)).thenReturn(Optional.of(region));
         when(roommateBoardFileRepository.findByRoommateBoard(roommateBoard))
                 .thenAnswer(invocation -> new ArrayList<>(persistedBoardFiles));
-        org.mockito.Mockito.doAnswer(invocation -> {
+        Mockito.doAnswer(invocation -> {
             persistedBoardFiles.remove(invocation.getArgument(0));
             return null;
         }).when(roommateBoardFileRepository).delete(any(RoommateBoardFile.class));
@@ -1618,8 +1624,8 @@ class RoommateBoardServiceImplTest {
         // Given
         Long boardId = 1L;
         RoommateBoard roommateBoard = createRoommateBoard();
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
         RoommateBoardFile firstImage = RoommateBoardFile.builder()
                 .id(101L)
                 .roommateBoard(roommateBoard)
@@ -1673,8 +1679,8 @@ class RoommateBoardServiceImplTest {
         // Given
         Long boardId = 1L;
         RoommateBoard roommateBoard = createRoommateBoard();
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
         RoommateBoardFile existingThumbnail = RoommateBoardFile.builder()
                 .id(101L)
                 .roommateBoard(roommateBoard)
@@ -1705,8 +1711,8 @@ class RoommateBoardServiceImplTest {
         // Given
         Long boardId = 1L;
         RoommateBoard roommateBoard = createRoommateBoard();
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
         BoardModifyDto.Request request = createModifyRequest();
         request.setNewExtraOptionIds(List.of(20L, 21L));
 
@@ -1714,7 +1720,7 @@ class RoommateBoardServiceImplTest {
         when(roomTypeService.findRoomType(11L)).thenReturn(roomType);
         when(regionService.findById(22L)).thenReturn(Optional.of(region));
         when(roomExtraOptionService.findAllById(List.of(20L, 21L)))
-                .thenReturn(List.of(org.mockito.Mockito.mock(RoomExtraOption.class)));
+                .thenReturn(List.of(Mockito.mock(RoomExtraOption.class)));
 
         // When & Then
         assertThatThrownBy(() -> roommateBoardService.modify(7L, boardId, request, null))
@@ -1729,8 +1735,8 @@ class RoommateBoardServiceImplTest {
         // Given
         Long boardId = 1L;
         RoommateBoard roommateBoard = createRoommateBoard();
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
         RoommateBoardFile existingThumbnail = RoommateBoardFile.builder()
                 .id(101L)
                 .roommateBoard(roommateBoard)
@@ -1779,8 +1785,8 @@ class RoommateBoardServiceImplTest {
         // Given
         Long boardId = 1L;
         RoommateBoard roommateBoard = createRoommateBoard();
-        RoomType roomType = org.mockito.Mockito.mock(RoomType.class);
-        Region region = org.mockito.Mockito.mock(Region.class);
+        RoomType roomType = Mockito.mock(RoomType.class);
+        Region region = Mockito.mock(Region.class);
         RoommateBoardFile existingThumbnail = RoommateBoardFile.builder()
                 .id(101L)
                 .roommateBoard(roommateBoard)
@@ -1877,15 +1883,15 @@ class RoommateBoardServiceImplTest {
                 .deposit(1_000)
                 .monthlyRent(50)
                 .managementCost(10)
-                .roomTypeId(org.mockito.Mockito.mock(RoomType.class).getId())
-                .regionId(org.mockito.Mockito.mock(Region.class).getId())
+                .roomTypeId(Mockito.mock(RoomType.class).getId())
+                .regionId(Mockito.mock(Region.class).getId())
                 .comeableDateNegotiable(false)
                 .comeableDate(LocalDateTime.of(2026, 7, 1, 9, 0))
                 .build();
     }
 
     private RoomExtraOption mockExtraOption(Long id) {
-        RoomExtraOption extraOption = org.mockito.Mockito.mock(RoomExtraOption.class);
+        RoomExtraOption extraOption = Mockito.mock(RoomExtraOption.class);
         when(extraOption.getId()).thenReturn(id);
         return extraOption;
     }
@@ -1943,7 +1949,7 @@ class RoommateBoardServiceImplTest {
     }
 
     private MultipartFile emptyMultipartFile() {
-        return org.mockito.Mockito.mock(MultipartFile.class);
+        return Mockito.mock(MultipartFile.class);
     }
 
     private <T> List<T> toList(Iterable<T> iterable) {
@@ -1997,7 +2003,7 @@ class RoommateBoardServiceImplTest {
         // given
         Long boardId = 100L;
         String rejectReason = "삭제 사유";
-        RoommateBoard board = org.mockito.Mockito.spy(createRoommateBoard(10L));
+        RoommateBoard board = Mockito.spy(createRoommateBoard(10L));
         Member owner = Member.builder().id(board.getMemberId()).build();
         when(memberRepository.findById(owner.getId())).thenReturn(Optional.of(owner));
         when(roommateBoardRepository.findById(boardId)).thenReturn(Optional.of(board));
@@ -2065,7 +2071,7 @@ class RoommateBoardServiceImplTest {
     @Test
     void presignedTooManyImagesFailBeforeSavingBoard() {
         var request = presignedRequest();
-        request.setImages(java.util.Collections.nCopies(11, new BoardPreSignedDto.Request.FileDto("key", "room.jpg", true)));
+        request.setImages(Collections.nCopies(11, new BoardPreSignedDto.Request.FileDto("key", "room.jpg", true)));
         assertThatThrownBy(() -> roommateBoardService.saveBoardPreSigned(request, 42L)).isInstanceOf(BusinessException.class);
         verifyNoInteractions(roommateBoardRepository, fileService);
     }

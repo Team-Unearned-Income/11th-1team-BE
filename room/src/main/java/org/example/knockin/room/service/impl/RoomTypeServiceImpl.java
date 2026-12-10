@@ -1,32 +1,33 @@
 package org.example.knockin.room.service.impl;
 
-import org.example.knockin.meta.event.FileDetailsQueryEvent;
-import org.example.knockin.room.repository.row.RoomMetadataRow;
-
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.room.dto.MetaRoomTypesDto;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.RoomTypeErrorCode;
-import org.example.knockin.room.repository.OfferRoomTypeRepository;
-import org.example.knockin.room.repository.RoomTypeFileRepository;
-import org.example.knockin.room.repository.RoomTypeRepository;
-import org.example.knockin.room.repository.SeekerRoomTypeRepository;
+import org.example.knockin.meta.event.FileDetailsQueryEvent;
+import org.example.knockin.room.dto.MetaRoomTypesDto;
 import org.example.knockin.room.entity.OfferRoomType;
 import org.example.knockin.room.entity.RoomOfferProfile;
 import org.example.knockin.room.entity.RoomSeekerProfile;
 import org.example.knockin.room.entity.RoomType;
 import org.example.knockin.room.entity.RoomTypeFile;
 import org.example.knockin.room.entity.SeekerRoomType;
+import org.example.knockin.room.repository.OfferRoomTypeRepository;
+import org.example.knockin.room.repository.RoomTypeFileRepository;
+import org.example.knockin.room.repository.RoomTypeRepository;
+import org.example.knockin.room.repository.SeekerRoomTypeRepository;
+import org.example.knockin.room.repository.row.RoomMetadataRow;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-
 @Service
 @RequiredArgsConstructor
 public class RoomTypeServiceImpl {
-    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final ApplicationEventPublisher eventPublisher;
     private final RoomTypeRepository roomTypeRepository;
     private final RoomTypeFileRepository roomTypeFileRepository;
     private final OfferRoomTypeRepository offerRoomTypeRepository;
@@ -72,8 +73,8 @@ public class RoomTypeServiceImpl {
     public List<MetaRoomTypesDto.Response.RoomTypeItem> findAllByIsDeleted(boolean isDeleted) {
         List<RoomMetadataRow> rows = roomTypeRepository.findMetadataRowsByIsDeleted(isDeleted);
         List<Long> ids = rows.stream().map(RoomMetadataRow::fileId)
-                .filter(java.util.Objects::nonNull).distinct().toList();
-        java.util.Map<Long, FileDetailsQueryEvent.Info> files = ids.isEmpty() ? java.util.Map.of()
+                .filter(Objects::nonNull).distinct().toList();
+        Map<Long, FileDetailsQueryEvent.Info> files = ids.isEmpty() ? Map.of()
                 : new FileDetailsQueryEvent(ids).publish(eventPublisher);
         return rows.stream().map(row -> {
             FileDetailsQueryEvent.Info file = row.fileId() == null ? null : files.get(row.fileId());

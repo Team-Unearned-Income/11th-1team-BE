@@ -13,6 +13,7 @@ import org.example.knockin.room.entity.QOfferRoomType;
 import org.example.knockin.room.entity.QRoomProfile;
 import org.example.knockin.room.repository.RoomOfferProfileRepositoryCustom;
 import org.example.knockin.room.repository.row.MatchingOfferProfileRow;
+import org.example.knockin.room.repository.row.OfferProfileSourceRow;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -21,7 +22,7 @@ public class RoomOfferProfileRepositoryImpl implements RoomOfferProfileRepositor
     private final JPAQueryFactory jpaQueryFactory;
 
     @Override
-    public List<org.example.knockin.room.repository.row.OfferProfileSourceRow> findOfferSourcesByMemberIds(List<Long> memberIds) {
+    public List<OfferProfileSourceRow> findOfferSourcesByMemberIds(List<Long> memberIds) {
         if (memberIds == null || memberIds.isEmpty()) {
             return List.of();
         }
@@ -54,7 +55,7 @@ public class RoomOfferProfileRepositoryImpl implements RoomOfferProfileRepositor
                         )
                 )
                 .fetch();
-        return rows.stream().map(row -> new org.example.knockin.room.repository.row.OfferProfileSourceRow(
+        return rows.stream().map(row -> new OfferProfileSourceRow(
                 row.get(roomOfferProfile.memberId), row.get(roomOfferProfile.deposit), row.get(roomOfferProfile.monthlyRent),
                 row.get(roomOfferProfile.regionId), row.get(roomType.name))).toList();
     }

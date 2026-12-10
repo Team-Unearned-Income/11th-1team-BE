@@ -3,19 +3,19 @@ package org.example.knockin.repository.board;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import jakarta.persistence.EntityManager;
 import com.querydsl.jpa.impl.JPAQueryFactory;
-import org.example.knockin.board.dto.BoBoardListDto;
-import org.example.knockin.meta.event.RegionIdsQueryEvent;
-import org.springframework.context.ApplicationEventPublisher;
+import jakarta.persistence.EntityManager;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import org.example.knockin.board.dto.BoardDetailDto;
+import org.assertj.core.groups.Tuple;
+import org.example.knockin.board.dto.BoBoardListDto;
 import org.example.knockin.board.dto.BoardDetailDto.Response.RoomExtraOptionInfo;
+import org.example.knockin.board.dto.BoardDetailDto;
 import org.example.knockin.board.dto.BoardListDto;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.entity.RoommateBoardFile;
@@ -29,10 +29,11 @@ import org.example.knockin.board.repository.row.BasicInfoRow;
 import org.example.knockin.board.repository.row.BoardBaseRow;
 import org.example.knockin.board.repository.row.BoardInterestCountRow;
 import org.example.knockin.board.repository.row.BoardThumbnailRow;
+import org.example.knockin.board.repository.row.EditFormRow;
+import org.example.knockin.board.repository.row.MyRoommateBoardRow;
 import org.example.knockin.board.service.impl.RoommateBoardFileServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardOptionServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardQueryService;
-import org.example.knockin.board.repository.row.EditFormRow;
 import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.life.entity.LifePattern;
 import org.example.knockin.life.entity.LifePatternFile;
@@ -58,10 +59,20 @@ import org.example.knockin.member.entity.State;
 import org.example.knockin.meta.entity.File;
 import org.example.knockin.meta.entity.FileType;
 import org.example.knockin.meta.entity.Region;
+import org.example.knockin.meta.event.RegionIdsQueryEvent;
+import org.example.knockin.meta.event.RegionIdsQueryEventListener;
+import org.example.knockin.meta.event.RoomMetadataQueryEventListener;
+import org.example.knockin.meta.repository.RegionLookupRepository;
+import org.example.knockin.meta.repository.RoomMetadataQueryRepository;
+import org.example.knockin.meta.service.impl.RegionLookupService;
+import org.example.knockin.meta.service.impl.RoomMetadataQueryService;
 import org.example.knockin.room.entity.RoomExtraOption;
 import org.example.knockin.room.entity.RoomExtraOptionFile;
 import org.example.knockin.room.entity.RoomType;
 import org.example.knockin.room.entity.RoomTypeFile;
+import org.example.knockin.room.event.BoardRoomMetadataQueryEventListener;
+import org.example.knockin.room.repository.RoomMetadataRepository;
+import org.example.knockin.room.service.impl.BoardRoomMetadataQueryService;
 import org.example.knockin.verification.entity.Authentication;
 import org.example.knockin.verification.entity.AuthenticationType;
 import org.example.knockin.verification.entity.LoginProviderType;
@@ -74,6 +85,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
@@ -83,9 +95,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({QueryDslConfig.class, RoommateBoardQueryService.class, org.example.knockin.room.event.BoardRoomMetadataQueryEventListener.class, org.example.knockin.room.service.impl.BoardRoomMetadataQueryService.class, org.example.knockin.room.repository.RoomMetadataRepository.class, org.example.knockin.meta.service.impl.RoomMetadataQueryService.class, org.example.knockin.meta.repository.RoomMetadataQueryRepository.class,
-        org.example.knockin.meta.event.RoomMetadataQueryEventListener.class, org.example.knockin.meta.service.impl.RoomMetadataQueryService.class, org.example.knockin.meta.repository.RoomMetadataQueryRepository.class,
-        org.example.knockin.meta.event.RegionIdsQueryEventListener.class, org.example.knockin.meta.service.impl.RegionLookupService.class, org.example.knockin.meta.repository.RegionLookupRepository.class})
+@Import({QueryDslConfig.class, RoommateBoardQueryService.class, BoardRoomMetadataQueryEventListener.class, BoardRoomMetadataQueryService.class, RoomMetadataRepository.class, RoomMetadataQueryService.class, RoomMetadataQueryRepository.class,
+        RoomMetadataQueryEventListener.class, RoomMetadataQueryService.class, RoomMetadataQueryRepository.class,
+        RegionIdsQueryEventListener.class, RegionLookupService.class, RegionLookupRepository.class})
 @DisplayName("룸메이트 게시글 Repository")
 class RoommateBoardRepositoryTest {
 
@@ -150,7 +162,7 @@ class RoommateBoardRepositoryTest {
         assertThat(roommateBoardQueryService.getEditRow(missing.getId())).isEmpty();
         var ownBoards = roommateBoardQueryService.findMyBoardList(PageRequest.of(0, 20), writer.getId());
         assertThat(ownBoards.getTotalElements()).isEqualTo(2);
-        assertThat(ownBoards.getContent()).extracting(org.example.knockin.board.repository.row.MyRoommateBoardRow::getRoomTypeName)
+        assertThat(ownBoards.getContent()).extracting(MyRoommateBoardRow::getRoomTypeName)
                 .containsExactly("Studio", "Studio");
     }
 
@@ -753,8 +765,8 @@ class RoommateBoardRepositoryTest {
         assertThat(rows)
                 .extracting(BoardThumbnailRow::boardId, BoardThumbnailRow::imageUrl)
                 .containsExactlyInAnyOrder(
-                        org.assertj.core.groups.Tuple.tuple(firstBoard.getId(), "first-thumbnail.jpg"),
-                        org.assertj.core.groups.Tuple.tuple(secondBoard.getId(), "second-thumbnail.jpg")
+                        Tuple.tuple(firstBoard.getId(), "first-thumbnail.jpg"),
+                        Tuple.tuple(secondBoard.getId(), "second-thumbnail.jpg")
                 );
     }
 
@@ -829,8 +841,8 @@ class RoommateBoardRepositoryTest {
         assertThat(matchingRows)
                 .extracting(MatchingLifestyleRow::name, MatchingLifestyleRow::imageUrl)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple("방문객", "visitor.png"),
-                        org.assertj.core.groups.Tuple.tuple("취침", "sleep.png")
+                        Tuple.tuple("방문객", "visitor.png"),
+                        Tuple.tuple("취침", "sleep.png")
                 );
     }
 
@@ -900,8 +912,8 @@ class RoommateBoardRepositoryTest {
                 .extracting(MatchingPreferenceConditionWeightRow::name,
                         MatchingPreferenceConditionWeightRow::imageUrl)
                 .containsExactlyInAnyOrder(
-                        org.assertj.core.groups.Tuple.tuple("취침", "sleep.png"),
-                        org.assertj.core.groups.Tuple.tuple("소음", "noise.png")
+                        Tuple.tuple("취침", "sleep.png"),
+                        Tuple.tuple("소음", "noise.png")
                 );
     }
 
@@ -951,8 +963,8 @@ class RoommateBoardRepositoryTest {
         assertThat(rows)
                 .extracting(MemberAuthenticationRow::memberId, MemberAuthenticationRow::type)
                 .containsExactlyInAnyOrder(
-                        org.assertj.core.groups.Tuple.tuple(firstMember.getId(), AuthenticationType.STUDENT),
-                        org.assertj.core.groups.Tuple.tuple(secondMember.getId(), AuthenticationType.COMPANY)
+                        Tuple.tuple(firstMember.getId(), AuthenticationType.STUDENT),
+                        Tuple.tuple(secondMember.getId(), AuthenticationType.COMPANY)
                 );
     }
 
@@ -1020,7 +1032,7 @@ class RoommateBoardRepositoryTest {
 
         for (Long regionId : List.of(city.getId(), district.getId(), town.getId())) {
             BoardListDto.Request request = defaultRequest();
-            request.setRegionIds(java.util.Arrays.asList(regionId, null, regionId));
+            request.setRegionIds(Arrays.asList(regionId, null, regionId));
             request.setKeyword("  sEoUL  ");
             var firstPage = roommateBoardQueryService.search(request, PageRequest.of(0, 1), cutoff, null);
             var secondPage = roommateBoardQueryService.search(request, PageRequest.of(1, 1), cutoff, null);

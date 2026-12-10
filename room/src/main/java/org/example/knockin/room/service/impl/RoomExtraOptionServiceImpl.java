@@ -1,27 +1,28 @@
 package org.example.knockin.room.service.impl;
 
-import org.example.knockin.meta.event.FileDetailsQueryEvent;
-import org.example.knockin.room.repository.row.RoomMetadataRow;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.RoomTypeErrorCode;
+import org.example.knockin.meta.event.FileDetailsQueryEvent;
 import org.example.knockin.room.dto.MetaRoomAddOptionsDto;
 import org.example.knockin.room.entity.RoomExtraOption;
 import org.example.knockin.room.entity.RoomExtraOptionFile;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.RoomTypeErrorCode;
 import org.example.knockin.room.repository.RoomExtraOptionFileRepository;
 import org.example.knockin.room.repository.RoomExtraOptionRepository;
+import org.example.knockin.room.repository.row.RoomMetadataRow;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-
 @Service
 @RequiredArgsConstructor
 public class RoomExtraOptionServiceImpl {
-    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final ApplicationEventPublisher eventPublisher;
     private final RoomExtraOptionRepository roomExtraOptionRepository;
     private final RoomExtraOptionFileRepository roomExtraOptionFileRepository;
 
@@ -35,8 +36,8 @@ public class RoomExtraOptionServiceImpl {
     public List<MetaRoomAddOptionsDto.Response.RoomAddOptionItem> findAllByIsDeleted(boolean isDeleted) {
         List<RoomMetadataRow> rows = roomExtraOptionRepository.findMetadataRowsByIsDeleted(isDeleted);
         List<Long> ids = rows.stream().map(RoomMetadataRow::fileId)
-                .filter(java.util.Objects::nonNull).distinct().toList();
-        Map<Long, FileDetailsQueryEvent.Info> files = ids.isEmpty() ? java.util.Map.of()
+                .filter(Objects::nonNull).distinct().toList();
+        Map<Long, FileDetailsQueryEvent.Info> files = ids.isEmpty() ? Map.of()
                 : new FileDetailsQueryEvent(ids).publish(eventPublisher);
         return rows.stream().map(row -> {
             FileDetailsQueryEvent.Info file = row.fileId() == null ? null : files.get(row.fileId());

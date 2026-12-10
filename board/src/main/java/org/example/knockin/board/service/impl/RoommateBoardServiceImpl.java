@@ -15,22 +15,22 @@ import org.example.knockin.alarm.event.BoardModerationAlarmEvent;
 import org.example.knockin.board.config.RoommateBoardPolicy;
 import org.example.knockin.board.dto.BoBoardDetailDto;
 import org.example.knockin.board.dto.BoBoardListDto;
-import org.example.knockin.board.dto.BoardDetailDto;
 import org.example.knockin.board.dto.BoardDetailDto.Response.Condition;
 import org.example.knockin.board.dto.BoardDetailDto.Response.ConditionWeight;
 import org.example.knockin.board.dto.BoardDetailDto.Response.FileDetailDto;
 import org.example.knockin.board.dto.BoardDetailDto.Response.Lifestyle;
 import org.example.knockin.board.dto.BoardDetailDto.Response.RoomExtraOptionInfo;
-import org.example.knockin.board.dto.BoardDto;
+import org.example.knockin.board.dto.BoardDetailDto;
 import org.example.knockin.board.dto.BoardDto.Request.FileDto;
 import org.example.knockin.board.dto.BoardDto.Response;
-import org.example.knockin.board.dto.BoardEditDto;
+import org.example.knockin.board.dto.BoardDto;
 import org.example.knockin.board.dto.BoardEditDto.Response.RegionInfo;
 import org.example.knockin.board.dto.BoardEditDto.Response.RoomTypeInfo;
+import org.example.knockin.board.dto.BoardEditDto;
 import org.example.knockin.board.dto.BoardListDto;
-import org.example.knockin.board.dto.BoardModifyDto;
 import org.example.knockin.board.dto.BoardModifyDto.Request.ExistingFileDto;
 import org.example.knockin.board.dto.BoardModifyDto.Request.NewFileDto;
+import org.example.knockin.board.dto.BoardModifyDto;
 import org.example.knockin.board.dto.BoardPreSignedDto;
 import org.example.knockin.board.dto.BoardPreSignedModifyDto;
 import org.example.knockin.board.dto.MyBoardListDto;
@@ -86,6 +86,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.SliceImpl;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -124,7 +125,7 @@ public class RoommateBoardServiceImpl implements RoommateBoardService {
     }
 
     @Override
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    @Transactional(propagation = Propagation.MANDATORY)
     public void deleteForMembers(List<Long> memberIds) {
         if (memberIds.isEmpty()) return;
         List<Long> boardIds = roommateBoardRepository.findIdsByMemberIds(memberIds);

@@ -1,15 +1,16 @@
 package org.example.knockin.meta.repository;
 
-import org.example.knockin.meta.event.FileDetailsQueryEvent;
-import org.example.knockin.meta.event.RegionHierarchyQueryEvent;
 import static org.example.knockin.meta.entity.QFile.file;
 
 import com.querydsl.core.types.Projections;
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.meta.entity.QRegion;
+import org.example.knockin.meta.event.FileDetailsQueryEvent;
+import org.example.knockin.meta.event.RegionHierarchyQueryEvent;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -17,7 +18,7 @@ import org.springframework.stereotype.Repository;
 public class RoomMetadataQueryRepository {
     private final JPAQueryFactory queryFactory;
 
-    public Map<Long, FileDetailsQueryEvent.Info> findFileDetails(java.util.List<Long> fileIds) {
+    public Map<Long, FileDetailsQueryEvent.Info> findFileDetails(List<Long> fileIds) {
         if (fileIds.isEmpty()) {
             return Map.of();
         }
@@ -27,7 +28,7 @@ public class RoomMetadataQueryRepository {
                 .collect(Collectors.toUnmodifiableMap(FileDetailsQueryEvent.Info::id, row -> row));
     }
 
-    public Map<Long, RegionHierarchyQueryEvent.Info> findRegionHierarchy(java.util.List<Long> regionIds) {
+    public Map<Long, RegionHierarchyQueryEvent.Info> findRegionHierarchy(List<Long> regionIds) {
         if (regionIds.isEmpty()) {
             return Map.of();
         }

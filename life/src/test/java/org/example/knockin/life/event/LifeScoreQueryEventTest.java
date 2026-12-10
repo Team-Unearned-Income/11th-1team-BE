@@ -11,6 +11,8 @@ import org.example.knockin.life.entity.*;
 import org.example.knockin.life.repository.*;
 import org.example.knockin.life.repository.row.LifePatternInformationValueRow;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
+import org.example.knockin.life.service.impl.LifeChatQueryService;
+import org.example.knockin.life.service.impl.MatchingPreferencesQueryService;
 import org.example.knockin.life.service.impl.MemberLifePatternService;
 import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
 import org.junit.jupiter.api.AfterEach;
@@ -33,8 +35,8 @@ class LifeScoreQueryEventTest {
     @BeforeEach
     void setUp() {
         context = new AnnotationConfigApplicationContext();
-        context.registerBean(LifeChatQueryEventListener.class, () -> new LifeChatQueryEventListener(new org.example.knockin.life.service.impl.LifeChatQueryService(lifestyleService, lifestyleLogs, conditionLogs, weightLogs, lifestyles, information)));
-        context.registerBean(MatchingPreferencesQueryEventListener.class, () -> new MatchingPreferencesQueryEventListener(new org.example.knockin.life.service.impl.MatchingPreferencesQueryService(
+        context.registerBean(LifeChatQueryEventListener.class, () -> new LifeChatQueryEventListener(new LifeChatQueryService(lifestyleService, lifestyleLogs, conditionLogs, weightLogs, lifestyles, information)));
+        context.registerBean(MatchingPreferencesQueryEventListener.class, () -> new MatchingPreferencesQueryEventListener(new MatchingPreferencesQueryService(
                 preferenceService, conditions, weights, conditionLogs, weightLogs)));
         context.refresh();
     }

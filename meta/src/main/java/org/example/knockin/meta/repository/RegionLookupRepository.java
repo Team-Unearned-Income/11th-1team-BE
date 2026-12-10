@@ -1,10 +1,11 @@
 package org.example.knockin.meta.repository;
 
-import org.example.knockin.meta.event.RegionIdsQueryEvent;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.meta.entity.QRegion;
+import org.example.knockin.meta.event.RegionIdsQueryEvent;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
@@ -13,7 +14,7 @@ import org.springframework.util.StringUtils;
 public class RegionLookupRepository {
     private final JPAQueryFactory queryFactory;
 
-    public java.util.List<Long> findRegionIds(java.util.List<Long> ancestorIds, String searchKeyword, boolean ignoreCase) {
+    public List<Long> findRegionIds(List<Long> ancestorIds, String searchKeyword, boolean ignoreCase) {
         QRegion region = new QRegion("filteredRegion");
         QRegion parent = new QRegion("filteredParentRegion");
         QRegion grandParent = new QRegion("filteredGrandParentRegion");

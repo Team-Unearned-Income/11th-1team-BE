@@ -1,15 +1,15 @@
 package org.example.knockin.util.service.impl;
 
-import org.example.knockin.member.dto.BoMemberDetailDto;
-import java.util.Optional;
 import java.util.List;
-
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.declaration.event.DeclarationBackOfficeEvents;
+import org.example.knockin.member.dto.BoMemberDetailDto;
 import org.example.knockin.member.dto.BoMemberListDto;
 import org.example.knockin.member.event.MemberBackOfficeEvents;
 import org.example.knockin.verification.event.VerificationBackOfficeEvents;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class BackOfficeMemberQueryService {
     private final ApplicationEventPublisher publisher;
 
-    public BoMemberListDto.Response findMembers(org.springframework.data.domain.Pageable pageable, BoMemberListDto.Request request) {
+    public BoMemberListDto.Response findMembers(Pageable pageable, BoMemberListDto.Request request) {
         List<BoMemberListDto.Response.MemberInfo> members = new VerificationBackOfficeEvents.FindMemberRows(pageable, request)
                 .publish(publisher);
         return BoMemberListDto.Response.builder()

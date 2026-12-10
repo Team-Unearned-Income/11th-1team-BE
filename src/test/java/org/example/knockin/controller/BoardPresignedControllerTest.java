@@ -18,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.core.MethodParameter;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
@@ -127,7 +128,7 @@ class BoardPresignedControllerTest {
 
     @Test
     void originalMultipartModifyStillUsesOriginalService() throws Exception {
-        mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, "/roommate/boards/3")
+        mvc.perform(multipart(HttpMethod.PUT, "/roommate/boards/3")
                         .file(new MockMultipartFile("request", "", "application/json",
                                 BOARD.replace("mountlyRent", "monthlyRent").getBytes(StandardCharsets.UTF_8))))
                 .andExpect(status().isOk());

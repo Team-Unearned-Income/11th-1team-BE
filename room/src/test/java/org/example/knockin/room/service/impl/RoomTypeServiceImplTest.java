@@ -1,10 +1,19 @@
 package org.example.knockin.room.service.impl;
 
-import org.example.knockin.room.dto.MetaRoomTypesDto;
-import org.example.knockin.room.entity.RoomType;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.*;
+
+import java.util.List;
+import java.util.Optional;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.RoomTypeErrorCode;
+import org.example.knockin.room.dto.MetaRoomTypesDto;
+import org.example.knockin.room.entity.RoomType;
 import org.example.knockin.room.repository.RoomTypeRepository;
+import org.example.knockin.room.repository.row.RoomMetadataRow;
 import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,15 +24,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-
-import java.util.List;
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("방 형태 관리 서비스 테스트")
@@ -157,7 +157,7 @@ class RoomTypeServiceImplTest {
         // given
         MetaRoomTypesDto.Response.RoomTypeItem item = MetaRoomTypesDto.Response.RoomTypeItem.builder()
                 .id(1L).name("원룸").image("http://example.com/icon.png").build();
-        given(roomTypeRepository.findMetadataRowsByIsDeleted(false)).willReturn(List.of(new org.example.knockin.room.repository.row.RoomMetadataRow(item.getId(), item.getName(), null, false)));
+        given(roomTypeRepository.findMetadataRowsByIsDeleted(false)).willReturn(List.of(new RoomMetadataRow(item.getId(), item.getName(), null, false)));
 
         // when
         MetaRoomTypesDto.Response result = roomTypeService.findAllRoomTypesIsDeletedIsFalse();

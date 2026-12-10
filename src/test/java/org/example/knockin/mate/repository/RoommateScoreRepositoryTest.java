@@ -3,18 +3,22 @@ package org.example.knockin.mate.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.persistence.EntityManager;
-import org.example.knockin.chat.service.impl.ChattingScoreServiceImpl;
 import java.util.Optional;
 import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
 import org.example.knockin.chat.entity.ChattingRoom;
 import org.example.knockin.chat.entity.ChattingScore;
+import org.example.knockin.chat.repository.ChattingScoreRepository;
+import org.example.knockin.chat.service.impl.ChattingScoreServiceImpl;
 import org.example.knockin.life.entity.LifePattern;
 import org.example.knockin.life.entity.LifePatternInformation;
 import org.example.knockin.life.entity.LifePatternType;
 import org.example.knockin.life.entity.MemberLifePatternLog;
 import org.example.knockin.life.entity.MemberLifePatternLogDegree;
 import org.example.knockin.life.entity.PreferenceConditionWeightLog;
+import org.example.knockin.life.event.LifeChatQueryEventListener;
+import org.example.knockin.life.repository.MemberLifePatternLogRepository;
+import org.example.knockin.life.service.impl.LifeChatQueryService;
 import org.example.knockin.mate.entity.MyRoommate;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.entity.RoommateRequiredStatus;
@@ -27,25 +31,29 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
 @DataJpaTest
 @ActiveProfiles("test")
 @ContextConfiguration(classes = MyRoommateRepositoryTest.JpaTestConfiguration.class)
-@org.springframework.context.annotation.Import({RoommateScoreRepositoryTest.LifeEvents.class, ChattingScoreServiceImpl.class})
+@Import({RoommateScoreRepositoryTest.LifeEvents.class, ChattingScoreServiceImpl.class})
 @DisplayName("룸메이트 점수 리포지토리")
 class RoommateScoreRepositoryTest {
 
     @Autowired
     private ChattingScoreServiceImpl chattingScoreService;
 
-    @org.springframework.boot.test.context.TestConfiguration
-    @org.springframework.data.jpa.repository.config.EnableJpaRepositories(basePackageClasses = org.example.knockin.life.repository.MemberLifePatternLogRepository.class)
+    @TestConfiguration
+    @EnableJpaRepositories(basePackageClasses = MemberLifePatternLogRepository.class)
     static class LifeEvents {
-        @org.springframework.context.annotation.Bean
-        org.example.knockin.life.event.LifeChatQueryEventListener lifeChatEvents(org.example.knockin.life.repository.MemberLifePatternLogRepository logs) {
-            return new org.example.knockin.life.event.LifeChatQueryEventListener(new org.example.knockin.life.service.impl.LifeChatQueryService(null, logs, null, null, null, null));
+        @Bean
+        LifeChatQueryEventListener lifeChatEvents(MemberLifePatternLogRepository logs) {
+            return new LifeChatQueryEventListener(new LifeChatQueryService(null, logs, null, null, null, null));
         }
     }
 
@@ -56,7 +64,7 @@ class RoommateScoreRepositoryTest {
     private EntityManager entityManager;
 
     @Autowired
-    private org.example.knockin.chat.repository.ChattingScoreRepository chattingScoreRepository;
+    private ChattingScoreRepository chattingScoreRepository;
 
     @Test
     @DisplayName("내 룸메이트 점수 조회는 연결된 채팅 점수의 로그 차수로 평가자 방향을 판별한다")

@@ -5,9 +5,13 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import jakarta.persistence.EntityManager;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
+import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
+import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
 import org.example.knockin.board.config.RoommateBoardPolicy;
 import org.example.knockin.board.dto.BoardModifyDto.Request.ExistingFileDto;
 import org.example.knockin.board.dto.BoardPreSignedDto;
@@ -19,31 +23,46 @@ import org.example.knockin.board.repository.RoommateBoardRepository;
 import org.example.knockin.board.service.impl.RoommateBoardFileServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardInterestServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardOptionServiceImpl;
-import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardQueryService;
+import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
+import org.example.knockin.declaration.service.impl.DeclarationServiceImpl;
 import org.example.knockin.global.config.JpaConfig;
 import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.FileErrorCode;
+import org.example.knockin.life.service.impl.MemberLifePatternService;
+import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.member.event.MemberChatQueryEventListener;
 import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.member.service.impl.MemberChatQueryService;
 import org.example.knockin.meta.entity.File;
 import org.example.knockin.meta.entity.FileType;
 import org.example.knockin.meta.entity.Region;
+import org.example.knockin.meta.event.BoardFileEventListener;
+import org.example.knockin.meta.event.ChatFileEventListener;
+import org.example.knockin.meta.event.RegionQueryEventListener;
 import org.example.knockin.meta.repository.FileRepository;
 import org.example.knockin.meta.service.FileUploadService;
+import org.example.knockin.meta.service.impl.BoardFileService;
+import org.example.knockin.meta.service.impl.ChatFileService;
 import org.example.knockin.meta.service.impl.FileServiceImpl;
 import org.example.knockin.meta.service.impl.RegionServiceImpl;
 import org.example.knockin.room.entity.RoomType;
+import org.example.knockin.room.event.BoardRoomValidationEventListener;
 import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
+import org.example.knockin.util.service.RoommateScoreService;
 import org.example.knockin.verification.entity.LoginProviderType;
+import org.example.knockin.verification.repository.AuthenticationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -54,22 +73,22 @@ import org.springframework.test.context.transaction.TestTransaction;
 @ActiveProfiles("test")
 @Import({JpaConfig.class, QueryDslConfig.class, RoommateBoardPolicy.class, RoommateBoardServiceImpl.class, RoommateBoardQueryService.class,
         RoommateBoardFileServiceImpl.class, FileServiceImpl.class,
-        org.example.knockin.meta.event.BoardFileEventListener.class, org.example.knockin.meta.service.impl.BoardFileService.class,
-        org.example.knockin.meta.event.ChatFileEventListener.class, org.example.knockin.meta.service.impl.ChatFileService.class,
-        org.example.knockin.meta.event.RegionQueryEventListener.class,
+        BoardFileEventListener.class, BoardFileService.class,
+        ChatFileEventListener.class, ChatFileService.class,
+        RegionQueryEventListener.class,
         BoardPresignedIntegrationTest.ValidationEvents.class})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class BoardPresignedIntegrationTest {
-    @org.springframework.boot.test.context.TestConfiguration
+    @TestConfiguration
     static class ValidationEvents {
-        @org.springframework.context.annotation.Bean
-        org.example.knockin.member.event.MemberChatQueryEventListener memberValidation(MemberRepository members) {
-            return new org.example.knockin.member.event.MemberChatQueryEventListener(new org.example.knockin.member.service.impl.MemberChatQueryService(members, null, null, null));
+        @Bean
+        MemberChatQueryEventListener memberValidation(MemberRepository members) {
+            return new MemberChatQueryEventListener(new MemberChatQueryService(members, null, null, null));
         }
 
-        @org.springframework.context.annotation.Bean
-        org.example.knockin.room.event.BoardRoomValidationEventListener roomValidation(RoomTypeServiceImpl roomTypes) {
-            return new org.example.knockin.room.event.BoardRoomValidationEventListener(roomTypes, null);
+        @Bean
+        BoardRoomValidationEventListener roomValidation(RoomTypeServiceImpl roomTypes) {
+            return new BoardRoomValidationEventListener(roomTypes, null);
         }
     }
 
@@ -85,13 +104,13 @@ class BoardPresignedIntegrationTest {
     @MockitoBean FileUploadService storage;
     @MockitoBean RoommateBoardOptionServiceImpl options;
     @MockitoBean RoommateBoardInterestServiceImpl interests;
-    @MockitoBean org.example.knockin.util.service.RoommateScoreService scores;
-    @MockitoBean org.example.knockin.life.service.impl.PreferenceConditionServiceImpl preferences;
-    @MockitoBean org.example.knockin.life.service.impl.MemberLifePatternService patterns;
-    @MockitoBean org.example.knockin.verification.repository.AuthenticationRepository authentication;
-    @MockitoBean org.example.knockin.alarm.service.impl.AlarmServiceImpl alarms;
-    @MockitoBean org.example.knockin.alarm.service.impl.PushNotificationServiceImpl notifications;
-    @MockitoBean org.example.knockin.declaration.service.impl.DeclarationServiceImpl declarations;
+    @MockitoBean RoommateScoreService scores;
+    @MockitoBean PreferenceConditionServiceImpl preferences;
+    @MockitoBean MemberLifePatternService patterns;
+    @MockitoBean AuthenticationRepository authentication;
+    @MockitoBean AlarmServiceImpl alarms;
+    @MockitoBean PushNotificationServiceImpl notifications;
+    @MockitoBean DeclarationServiceImpl declarations;
     private Member member;
     private RoomType roomType;
     private Region region;
@@ -246,7 +265,7 @@ class BoardPresignedIntegrationTest {
             case "reused-key" -> request.setNewImages(List.of(new BoardPreSignedModifyDto.Request.FileDto("uploads/old-1.jpg", "old.jpg", false)));
             case "no-thumbnail" -> request.setExistingImages(List.of(new ExistingFileDto(id, false)));
             case "two-thumbnails" -> request.setNewImages(List.of(new BoardPreSignedModifyDto.Request.FileDto("new.jpg", "new.jpg", true)));
-            case "too-many" -> request.setNewImages(java.util.stream.IntStream.range(0, 10).mapToObj(n -> new BoardPreSignedModifyDto.Request.FileDto("new-" + n + ".jpg", "new.jpg", false)).toList());
+            case "too-many" -> request.setNewImages(IntStream.range(0, 10).mapToObj(n -> new BoardPreSignedModifyDto.Request.FileDto("new-" + n + ".jpg", "new.jpg", false)).toList());
         }
         assertThatThrownBy(() -> service.modifyBoardPreSigned(member.getId(), board.getId(), request))
                 .isInstanceOf(BusinessException.class);
@@ -264,10 +283,10 @@ class BoardPresignedIntegrationTest {
         var initial = boardFiles.findByRoommateBoard(board);
         var request = modifyRequest();
         if (existingImage) {
-            request.setExistingImages(java.util.Collections.singletonList(null));
+            request.setExistingImages(Collections.singletonList(null));
         } else {
             request.setExistingImages(List.of(new ExistingFileDto(initial.getFirst().getId(), true)));
-            request.setNewImages(java.util.Collections.singletonList(null));
+            request.setNewImages(Collections.singletonList(null));
         }
 
         assertThatThrownBy(() -> service.modifyBoardPreSigned(member.getId(), board.getId(), request))

@@ -22,8 +22,8 @@ import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
 import org.example.knockin.alarm.service.impl.ChattingRequiredAlarmServiceImpl;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.event.BoardChatQueryEventListener;
-import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
 import org.example.knockin.board.repository.RoommateBoardRepository;
+import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
 import org.example.knockin.chat.dto.ChatRequestDetailDto;
 import org.example.knockin.chat.dto.ChatRequestDto;
 import org.example.knockin.chat.dto.ChatRequestListDto;
@@ -46,6 +46,7 @@ import org.example.knockin.life.entity.LifePatternType;
 import org.example.knockin.life.event.LifeChatQueryEventListener;
 import org.example.knockin.life.repository.MemberLifePatternRepository;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
+import org.example.knockin.life.service.impl.LifeChatQueryService;
 import org.example.knockin.life.service.impl.MemberLifePatternService;
 import org.example.knockin.member.entity.BasicInformation;
 import org.example.knockin.member.entity.Gender;
@@ -56,6 +57,7 @@ import org.example.knockin.member.repository.BasicInformationRepository;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
+import org.example.knockin.member.service.impl.MemberChatQueryService;
 import org.example.knockin.support.ChatEventTestPublisher;
 import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import org.example.knockin.util.service.RoommateScoreService;
@@ -67,6 +69,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -117,7 +120,7 @@ class ChatRequestServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, org.mockito.Mockito.mock(
+        BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, Mockito.mock(
                 BasicInformationFileRepository.class));
         MemberLifePatternService memberLifePatternService = new MemberLifePatternService(memberLifePatternRepository, null, null, null);
         ChattingRequiredAlarmServiceImpl chattingRequiredAlarmService =
@@ -127,13 +130,13 @@ class ChatRequestServiceImplTest {
         ReflectionTestUtils.setField(chattingRequiredAlarmService, "requestAlarmExpireDays", 7);
 
         events = new ChatEventTestPublisher(
-                new MemberChatQueryEventListener(new org.example.knockin.member.service.impl.MemberChatQueryService(memberRepository, null, null, basicInformationService)),
+                new MemberChatQueryEventListener(new MemberChatQueryService(memberRepository, null, null, basicInformationService)),
                 new BoardChatQueryEventListener(new RoommateBoardServiceImpl(
                         roommateBoardRepository, null, null, null, null, null, null)),
                 new ChatAlarmEventListener(memberRepository, basicInformationService, chattingRequiredAlarmService, null),
                 new RoommateScoreQueryEventListener(roommateScoreService),
-                new LifeChatQueryEventListener(new org.example.knockin.life.service.impl.LifeChatQueryService(memberLifePatternService, null, null, null, null, null)));
-        chattingRequiredService = org.mockito.Mockito.spy(new ChattingRequiredServiceImpl(chattingRequiredRepository, events));
+                new LifeChatQueryEventListener(new LifeChatQueryService(memberLifePatternService, null, null, null, null, null)));
+        chattingRequiredService = Mockito.spy(new ChattingRequiredServiceImpl(chattingRequiredRepository, events));
         chatRequestService = new ChatRequestServiceImpl(chattingRequiredService, events);
 
     }
@@ -157,7 +160,7 @@ class ChatRequestServiceImplTest {
         );
 
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(requestee));
-        org.mockito.Mockito.doReturn(List.of(row)).when(chattingRequiredService).findAllPendingByRequesteeId(requestee.getId());
+        Mockito.doReturn(List.of(row)).when(chattingRequiredService).findAllPendingByRequesteeId(requestee.getId());
         when(roommateScoreService.calculateSimpleScores(memberId, List.of(row.memberId()))).thenReturn(Map.of(row.memberId(), 100));
 
         // When
@@ -186,7 +189,7 @@ class ChatRequestServiceImplTest {
         Long memberId = 1L;
         Member requestee = Member.builder().id(memberId).isDelete(false).build();
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(requestee));
-        org.mockito.Mockito.doReturn(List.of()).when(chattingRequiredService).findAllPendingByRequesteeId(requestee.getId());
+        Mockito.doReturn(List.of()).when(chattingRequiredService).findAllPendingByRequesteeId(requestee.getId());
 
         // When
         List<ChatRequestListDto.Response> responses = chatRequestService.getPendingChatRequestList(memberId);

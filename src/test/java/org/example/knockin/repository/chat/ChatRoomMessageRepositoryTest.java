@@ -3,9 +3,10 @@ package org.example.knockin.repository.chat;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.persistence.EntityManager;
-import org.example.knockin.chat.service.impl.ChatRoomMessageServiceImpl;
 import java.util.List;
+import org.example.knockin.chat.dto.ChatRoomDetailDto;
 import org.example.knockin.chat.dto.MessageType;
+import org.example.knockin.chat.entity.ChatRoomFile;
 import org.example.knockin.chat.entity.ChatRoomMember;
 import org.example.knockin.chat.entity.ChatRoomMessage;
 import org.example.knockin.chat.entity.ChattingRequired;
@@ -13,9 +14,13 @@ import org.example.knockin.chat.entity.ChattingRequiredStatus;
 import org.example.knockin.chat.entity.ChattingRoom;
 import org.example.knockin.chat.repository.ChatRoomMessageRepository;
 import org.example.knockin.chat.repository.row.ChatRoomUnreadCountRow;
+import org.example.knockin.chat.service.impl.ChatRoomMessageServiceImpl;
 import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.meta.entity.File;
+import org.example.knockin.meta.entity.FileType;
+import org.example.knockin.support.ChatRepositoryEventConfiguration;
 import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,7 +31,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({QueryDslConfig.class, org.example.knockin.support.ChatRepositoryEventConfiguration.class})
+@Import({QueryDslConfig.class, ChatRepositoryEventConfiguration.class})
 @DisplayName("채팅 메시지 Repository")
 class ChatRoomMessageRepositoryTest {
 
@@ -48,20 +53,20 @@ class ChatRoomMessageRepositoryTest {
         ChatRoomMessage text = persistChatRoomMessage(room, viewer, "text", false);
         ChatRoomMessage image = persistChatRoomMessage(room, opponent, "image", false);
         ChatRoomMessage missing = persistChatRoomMessage(room, opponent, "missing", false);
-        var file = org.example.knockin.meta.entity.File.builder().savedFileName("chat-image.jpg").originalFileName("image.jpg").fileExt("jpg")
-                .type(org.example.knockin.meta.entity.FileType.CHAT_ROOM_IMAGE).build();
+        var file = File.builder().savedFileName("chat-image.jpg").originalFileName("image.jpg").fileExt("jpg")
+                .type(FileType.CHAT_ROOM_IMAGE).build();
         entityManager.persist(file);
-        entityManager.persist(org.example.knockin.chat.entity.ChatRoomFile.builder()
+        entityManager.persist(ChatRoomFile.builder()
                 .chatRoomMessage(image).fileId(file.getId()).build());
-        entityManager.persist(org.example.knockin.chat.entity.ChatRoomFile.builder()
+        entityManager.persist(ChatRoomFile.builder()
                 .chatRoomMessage(missing).fileId(-1L).build());
         entityManager.flush();
         entityManager.clear();
 
         var messages = queryService.findChatMessageDto(room.getId());
-        assertThat(messages).extracting(org.example.knockin.chat.dto.ChatRoomDetailDto.ChatMessage::getId)
+        assertThat(messages).extracting(ChatRoomDetailDto.ChatMessage::getId)
                 .containsExactly(text.getId(), image.getId(), missing.getId());
-        assertThat(messages).extracting(org.example.knockin.chat.dto.ChatRoomDetailDto.ChatMessage::getImageUrl)
+        assertThat(messages).extracting(ChatRoomDetailDto.ChatMessage::getImageUrl)
                 .containsExactly(null, "chat-image.jpg", null);
     }
 

@@ -1,19 +1,20 @@
 package org.example.knockin.member.service.impl;
 
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.MemberErrorCode;
+import org.example.knockin.member.entity.MemberState;
 import org.example.knockin.member.event.ExistingMemberIdsQueryEvent;
 import org.example.knockin.member.event.MemberActiveValidationEvent;
 import org.example.knockin.member.event.MemberBlockQueryEvent;
 import org.example.knockin.member.event.MemberChatProfileQueryEvent;
 import org.example.knockin.member.event.MemberChatProfilesQueryEvent;
 import org.example.knockin.member.event.MemberExistsQueryEvent;
-import java.util.List;
-import lombok.RequiredArgsConstructor;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.MemberErrorCode;
-import org.example.knockin.member.entity.MemberState;
 import org.example.knockin.member.repository.BlockRepository;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.StateRepository;
+import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,11 +44,11 @@ public class MemberChatQueryService {
         return blockRepository.existsActiveBlockBetweenMembers(firstMemberId, secondMemberId);
     }
 
-    public org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow findChatProfile(Long memberId) {
+    public ChattingRoomBasicInfoRow findChatProfile(Long memberId) {
         return basicInformationService.findChattingRoomBasicInfoRowByMemberId(memberId);
     }
 
-    public List<org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow> findChatProfiles(List<Long> memberIds) {
+    public List<ChattingRoomBasicInfoRow> findChatProfiles(List<Long> memberIds) {
         return List.copyOf(basicInformationService.findChattingRoomBasicInfoRows(memberIds));
     }
 

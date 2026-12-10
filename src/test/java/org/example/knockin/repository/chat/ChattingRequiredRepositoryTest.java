@@ -3,7 +3,6 @@ package org.example.knockin.repository.chat;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.persistence.EntityManager;
-import org.example.knockin.chat.service.impl.ChattingRequiredServiceImpl;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -12,11 +11,13 @@ import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
 import org.example.knockin.chat.repository.ChattingRequiredRepository;
 import org.example.knockin.chat.repository.row.ChatRequestListRow;
+import org.example.knockin.chat.service.impl.ChattingRequiredServiceImpl;
 import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.member.entity.BasicInformation;
 import org.example.knockin.member.entity.Gender;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.support.ChatRepositoryEventConfiguration;
 import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({QueryDslConfig.class, org.example.knockin.support.ChatRepositoryEventConfiguration.class})
+@Import({QueryDslConfig.class, ChatRepositoryEventConfiguration.class})
 @DisplayName("채팅 요청 리포지토리")
 class ChattingRequiredRepositoryTest {
 

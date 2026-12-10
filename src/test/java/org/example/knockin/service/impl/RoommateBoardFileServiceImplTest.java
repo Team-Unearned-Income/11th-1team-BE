@@ -19,6 +19,8 @@ import org.example.knockin.meta.event.BoardFileEventListener;
 import org.example.knockin.meta.event.ChatFileEventListener;
 import org.example.knockin.meta.repository.FileRepository;
 import org.example.knockin.meta.service.FileService;
+import org.example.knockin.meta.service.impl.BoardFileService;
+import org.example.knockin.meta.service.impl.ChatFileService;
 import org.example.knockin.support.ChatEventTestPublisher;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -49,7 +52,7 @@ class RoommateBoardFileServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        events = new ChatEventTestPublisher(new BoardFileEventListener(new org.example.knockin.meta.service.impl.BoardFileService(fileService, fileRepository)), new ChatFileEventListener(new org.example.knockin.meta.service.impl.ChatFileService(fileService, fileRepository)));
+        events = new ChatEventTestPublisher(new BoardFileEventListener(new BoardFileService(fileService, fileRepository)), new ChatFileEventListener(new ChatFileService(fileService, fileRepository)));
         roommateBoardFileService = new RoommateBoardFileServiceImpl(roommateBoardFileRepository, events);
     }
 
@@ -63,8 +66,8 @@ class RoommateBoardFileServiceImplTest {
     void saveAllUploadsFilesAndSavesBoardFilesInOrder() throws IOException {
         // Given
         RoommateBoard board = RoommateBoard.builder().id(1L).build();
-        MultipartFile thumbnailPart = org.mockito.Mockito.mock(MultipartFile.class);
-        MultipartFile roomPart = org.mockito.Mockito.mock(MultipartFile.class);
+        MultipartFile thumbnailPart = Mockito.mock(MultipartFile.class);
+        MultipartFile roomPart = Mockito.mock(MultipartFile.class);
         File thumbnailFile = createFile("thumbnail.jpg");
         File roomFile = createFile("room.jpg");
         when(fileService.save(thumbnailPart, FileType.ROOMMATE_BOARD_IMAGE)).thenReturn(thumbnailFile);
@@ -127,7 +130,7 @@ class RoommateBoardFileServiceImplTest {
     void saveStoresBoardFileWithUploadedFile() throws IOException {
         // Given
         RoommateBoard board = RoommateBoard.builder().id(1L).build();
-        MultipartFile multipartFile = org.mockito.Mockito.mock(MultipartFile.class);
+        MultipartFile multipartFile = Mockito.mock(MultipartFile.class);
         File savedFile = createFile("room.jpg");
         when(fileService.save(multipartFile, FileType.ROOMMATE_BOARD_IMAGE)).thenReturn(savedFile);
         when(roommateBoardFileRepository.save(any(RoommateBoardFile.class)))

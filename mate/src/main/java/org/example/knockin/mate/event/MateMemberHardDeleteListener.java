@@ -2,6 +2,7 @@ package org.example.knockin.mate.event;
 
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.example.knockin.mate.dto.DeletionIds;
 import org.example.knockin.mate.service.impl.RoommateMatchingRequiredServiceImpl;
 import org.example.knockin.member.event.MemberHardDeleteCleanupEvent;
 import org.springframework.context.event.EventListener;
@@ -17,7 +18,7 @@ public class MateMemberHardDeleteListener {
     @EventListener
     @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
     public void handle(RoommateDeletionIdsQueryEvent event) {
-        RoommateMatchingRequiredServiceImpl.DeletionIds ids = roommateMatchingRequiredService.findDeletionIdsForMembers(event.getMemberIds(), event.getChatRoomIds());
+        DeletionIds ids = roommateMatchingRequiredService.findDeletionIdsForMembers(event.getMemberIds(), event.getChatRoomIds());
         event.complete(ids.matchingRequestIds(), ids.calendarIds());
     }
 

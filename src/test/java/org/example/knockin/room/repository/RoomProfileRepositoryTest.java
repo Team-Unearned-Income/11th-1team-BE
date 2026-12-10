@@ -4,26 +4,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.example.knockin.room.entity.QOfferRoomType.offerRoomType;
-import static org.example.knockin.room.entity.QSeekerRoomType.seekerRoomType;
 import static org.example.knockin.room.entity.QRoomSeekerProfileRegion.roomSeekerProfileRegion;
+import static org.example.knockin.room.entity.QSeekerRoomType.seekerRoomType;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.ArrayList;
-import org.example.knockin.meta.event.FileDetailsQueryEvent;
-import org.example.knockin.meta.event.RegionHierarchyQueryEvent;
-import org.example.knockin.room.event.BoardRoomMetadataQueryEventListener;
-import org.example.knockin.room.event.RoomTypeCatalogQueryEvent;
-import org.example.knockin.room.event.RoomExtraOptionsQueryEvent;
-import org.example.knockin.room.repository.impl.RoomTypeRepositoryImpl;
-import org.junit.jupiter.api.BeforeEach;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.context.event.EventListener;
+import java.util.List;
 import org.example.knockin.meta.entity.File;
 import org.example.knockin.meta.entity.FileType;
 import org.example.knockin.meta.entity.Region;
+import org.example.knockin.meta.event.FileDetailsQueryEvent;
+import org.example.knockin.meta.event.RegionHierarchyQueryEvent;
+import org.example.knockin.meta.event.RoomMetadataQueryEventListener;
+import org.example.knockin.meta.repository.RoomMetadataQueryRepository;
+import org.example.knockin.meta.service.impl.RoomMetadataQueryService;
 import org.example.knockin.room.entity.OfferRoomType;
 import org.example.knockin.room.entity.RoomExtraOption;
 import org.example.knockin.room.entity.RoomExtraOptionFile;
@@ -34,28 +30,39 @@ import org.example.knockin.room.entity.RoomSeekerProfileRegion;
 import org.example.knockin.room.entity.RoomType;
 import org.example.knockin.room.entity.RoomTypeFile;
 import org.example.knockin.room.entity.SeekerRoomType;
+import org.example.knockin.room.event.BoardRoomMetadataQueryEventListener;
+import org.example.knockin.room.event.RoomExtraOptionsQueryEvent;
+import org.example.knockin.room.event.RoomTypeCatalogQueryEvent;
+import org.example.knockin.room.repository.impl.RoomTypeRepositoryImpl;
 import org.example.knockin.room.repository.row.MatchingOfferProfileRow;
 import org.example.knockin.room.repository.row.MatchingSeekerRegionRow;
+import org.example.knockin.room.service.impl.BoardRoomMetadataQueryService;
+import org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl;
+import org.example.knockin.room.service.impl.RoomOfferProfileServiceImpl;
+import org.example.knockin.room.service.impl.RoomSeekerProfileServiceImpl;
+import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.example.knockin.meta.event.RoomMetadataQueryEventListener;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.test.context.ContextConfiguration;
 
 @DataJpaTest
 @ContextConfiguration(classes = RoomProfileRepositoryTest.JpaTestConfiguration.class)
-@Import({org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl.class, org.example.knockin.room.service.impl.RoomTypeServiceImpl.class, org.example.knockin.room.service.impl.RoomSeekerProfileServiceImpl.class, org.example.knockin.room.service.impl.RoomOfferProfileServiceImpl.class, RoomMetadataQueryEventListener.class, org.example.knockin.meta.service.impl.RoomMetadataQueryService.class, org.example.knockin.meta.repository.RoomMetadataQueryRepository.class, BoardRoomMetadataQueryEventListener.class, org.example.knockin.room.service.impl.BoardRoomMetadataQueryService.class, org.example.knockin.room.repository.RoomMetadataRepository.class})
+@Import({RoomExtraOptionServiceImpl.class, RoomTypeServiceImpl.class, RoomSeekerProfileServiceImpl.class, RoomOfferProfileServiceImpl.class, RoomMetadataQueryEventListener.class, RoomMetadataQueryService.class, RoomMetadataQueryRepository.class, BoardRoomMetadataQueryEventListener.class, BoardRoomMetadataQueryService.class, RoomMetadataRepository.class})
 class RoomProfileRepositoryTest {
-    @Autowired private org.example.knockin.room.service.impl.RoomOfferProfileServiceImpl offerService;
-    @Autowired private org.example.knockin.room.service.impl.RoomSeekerProfileServiceImpl seekerService;
-    @Autowired private org.example.knockin.room.service.impl.RoomTypeServiceImpl typeService;
-    @Autowired private org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl optionService;
+    @Autowired private RoomOfferProfileServiceImpl offerService;
+    @Autowired private RoomSeekerProfileServiceImpl seekerService;
+    @Autowired private RoomTypeServiceImpl typeService;
+    @Autowired private RoomExtraOptionServiceImpl optionService;
     @Autowired private EntityManager entityManager;
     @Autowired private JPAQueryFactory queryFactory;
     @Autowired private RoomProfileRepository profileRepository;
@@ -259,12 +266,12 @@ class RoomProfileRepositoryTest {
         RoomType type = persist(RoomType.builder().name("원룸").build());
         persist(RoomTypeFile.builder().roomType(type).fileId(image.getId()).build());
         entityManager.flush();
-        var missingListener = new org.example.knockin.room.service.impl.RoomTypeServiceImpl(event -> {}, typeRepository, null, null, null);
+        var missingListener = new RoomTypeServiceImpl(event -> {}, typeRepository, null, null, null);
         assertThatThrownBy(() -> missingListener.findAllByIsDeleted(false))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("FileDetailsQueryEvent");
 
         IllegalStateException failure = new IllegalStateException("파일 조회 실패");
-        var failingListener = new org.example.knockin.room.service.impl.RoomTypeServiceImpl(event -> { throw failure; }, typeRepository, null, null, null);
+        var failingListener = new RoomTypeServiceImpl(event -> { throw failure; }, typeRepository, null, null, null);
         assertThatThrownBy(() -> failingListener.findAllByIsDeleted(false)).isSameAs(failure);
     }
 

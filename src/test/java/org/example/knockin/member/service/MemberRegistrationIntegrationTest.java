@@ -1,5 +1,10 @@
 package org.example.knockin.member.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+
 import org.example.knockin.alarm.entity.AlarmSetting;
 import org.example.knockin.alarm.entity.AlarmSettingType;
 import org.example.knockin.alarm.event.NotificationSettingEventListener;
@@ -17,6 +22,7 @@ import org.example.knockin.member.event.MemberFcmTokenQueryEvent;
 import org.example.knockin.member.event.MemberFcmTokenQueryEventListener;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.StateRepository;
+import org.example.knockin.member.service.impl.MemberFcmTokenQueryService;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
 import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.Test;
@@ -31,14 +37,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.mock;
-
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({QueryDslConfig.class, MemberServiceImpl.class, MemberAuthenticationEventListener.class, MemberFcmTokenQueryEventListener.class, org.example.knockin.member.service.impl.MemberFcmTokenQueryService.class,
+@Import({QueryDslConfig.class, MemberServiceImpl.class, MemberAuthenticationEventListener.class, MemberFcmTokenQueryEventListener.class, MemberFcmTokenQueryService.class,
         NotificationSettingEventListener.class, NotificationSettingServiceImpl.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class MemberRegistrationIntegrationTest {

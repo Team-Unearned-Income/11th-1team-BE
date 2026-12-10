@@ -1,11 +1,35 @@
 package org.example.knockin.service.impl;
  
-import org.example.knockin.board.dto.MyBoardListDto;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.*;
+
+import java.io.IOException;
+import java.util.*;
 import org.example.knockin.agreement.event.MemberAgreementEventListener;
 import org.example.knockin.agreement.service.impl.AgreementServiceImpl;
+import org.example.knockin.board.dto.MyBoardListDto;
 import org.example.knockin.board.event.MemberBoardListQueryEventListener;
-import org.example.knockin.member.dto.ModifyProfileBasicDto;
+import org.example.knockin.board.service.RoommateBoardService;
+import org.example.knockin.global.exception.AuthErrorCode;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.FileErrorCode;
+import org.example.knockin.global.exception.OnBoardErrorCode;
+import org.example.knockin.life.dto.ModifyProfileLifeStyleDto;
+import org.example.knockin.life.dto.SavePreferencesConditionsDto;
+import org.example.knockin.life.dto.SaveProfileLifeStyleDto;
+import org.example.knockin.life.event.MemberLifestyleEventListener;
+import org.example.knockin.life.event.MemberPreferencesEventListener;
+import org.example.knockin.life.service.impl.MemberLifePatternService;
+import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
+import org.example.knockin.mate.entity.MyRoommate;
+import org.example.knockin.mate.event.ChatRoommateEventListener;
+import org.example.knockin.mate.repository.MyRoommateRepository;
+import org.example.knockin.mate.service.impl.ChatRoommateQueryService;
 import org.example.knockin.member.dto.ModifyProfileAllDto;
+import org.example.knockin.member.dto.ModifyProfileBasicDto;
 import org.example.knockin.member.dto.ProfileVisibilityDto;
 import org.example.knockin.member.dto.SaveProfileAllDto;
 import org.example.knockin.member.dto.SaveProfileBasicDto;
@@ -16,23 +40,9 @@ import org.example.knockin.member.entity.MemberPrivacyType;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
 import org.example.knockin.member.service.impl.MemberPrivacyServiceImpl;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
-import org.example.knockin.meta.entity.Region;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.AuthErrorCode;
-import org.example.knockin.global.exception.FileErrorCode;
-import org.example.knockin.global.exception.OnBoardErrorCode;
-import org.example.knockin.board.service.RoommateBoardService;
-import org.example.knockin.life.service.impl.MemberLifePatternService;
-import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
-import org.example.knockin.life.dto.ModifyProfileLifeStyleDto;
-import org.example.knockin.life.dto.SavePreferencesConditionsDto;
-import org.example.knockin.life.dto.SaveProfileLifeStyleDto;
-import org.example.knockin.life.event.MemberLifestyleEventListener;
-import org.example.knockin.life.event.MemberPreferencesEventListener;
-import org.example.knockin.mate.entity.MyRoommate;
-import org.example.knockin.mate.event.ChatRoommateEventListener;
-import org.example.knockin.mate.repository.MyRoommateRepository;
+import org.example.knockin.member.service.impl.OnBoardingServiceImpl;
 import org.example.knockin.meta.entity.FileType;
+import org.example.knockin.meta.entity.Region;
 import org.example.knockin.meta.event.ProfileImageSaveEventListener;
 import org.example.knockin.meta.event.RegionQueryEventListener;
 import org.example.knockin.meta.service.FileService;
@@ -49,7 +59,6 @@ import org.example.knockin.room.service.impl.RoomProfileServiceImpl;
 import org.example.knockin.room.service.impl.RoomSeekerProfileRegionServiceImpl;
 import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
 import org.example.knockin.support.ChatEventTestPublisher;
-import org.example.knockin.member.service.impl.OnBoardingServiceImpl;
 import org.example.knockin.verification.dto.MyVerificationListDto;
 import org.example.knockin.verification.event.MemberVerificationListQueryEventListener;
 import org.example.knockin.verification.service.impl.AuthenticationServiceImpl;
@@ -66,15 +75,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.mock.web.MockMultipartFile;
 
-import java.io.IOException;
-import java.util.*;
- 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.*;
- 
 @ExtendWith(MockitoExtension.class)
 class OnBoardingServiceImplTest {
  
@@ -109,7 +109,7 @@ class OnBoardingServiceImplTest {
                 new MemberPreferencesEventListener(preferenceConditionService),
                 new MemberRoomProfileEventListener(roomOnboarding, roomProfileService),
                 new RegionQueryEventListener(regionService),
-                new ChatRoommateEventListener(new org.example.knockin.mate.service.impl.ChatRoommateQueryService(myRoommateRepository, null, null)),
+                new ChatRoommateEventListener(new ChatRoommateQueryService(myRoommateRepository, null, null)),
                 new MemberBoardListQueryEventListener(roommateBoardService),
                 new MemberVerificationListQueryEventListener(authenticationService),
                 new ProfileImageSaveEventListener(fileService));
