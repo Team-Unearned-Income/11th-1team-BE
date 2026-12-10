@@ -45,7 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @DataJpaTest(properties = "spring.jpa.show-sql=false")
 @ActiveProfiles("test")
-@Import({QueryDslConfig.class, BackOfficeServiceImpl.class, BackOfficeMemberQueryEventListener.class,
+@Import({QueryDslConfig.class, BackOfficeServiceImpl.class, BackOfficeMemberQueryEventListener.class, org.example.knockin.util.service.impl.BackOfficeMemberQueryService.class,
         MemberBackOfficeEventListener.class, MemberServiceImpl.class,
         BackOfficeMemberVerificationQueryEventListener.class, BackOfficeMemberQueryRepository.class,
         MemberReportCountQueryEventListener.class, org.example.knockin.declaration.service.impl.DeclarationServiceImpl.class})

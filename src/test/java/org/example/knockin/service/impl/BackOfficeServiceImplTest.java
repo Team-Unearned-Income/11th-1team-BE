@@ -177,7 +177,7 @@ class BackOfficeServiceImplTest {
         eventContext.register(AgreementBackOfficeEventListener.class, RoomBackOfficeEventListener.class, org.example.knockin.room.service.impl.RoomBackOfficeService.class,
                 LifeBackOfficeEventListener.class, VerificationBackOfficeEventListener.class,
                 NoticeBackOfficeEventListener.class, InquiryBackOfficeEventListener.class,
-                MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class,
+                MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class, org.example.knockin.util.service.impl.BackOfficeMemberQueryService.class,
                 BackOfficeMemberVerificationQueryEventListener.class, MemberReportCountQueryEventListener.class,
                 DeclarationBackOfficeEventListener.class, BoardBackOfficeEventListener.class,
                 ChatFileEventListener.class, org.example.knockin.meta.service.impl.ChatFileService.class, FileUploadEventListener.class, BackOfficeServiceImpl.class);
