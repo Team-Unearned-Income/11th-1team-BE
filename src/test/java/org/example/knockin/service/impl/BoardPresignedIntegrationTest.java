@@ -64,7 +64,7 @@ class BoardPresignedIntegrationTest {
     static class ValidationEvents {
         @org.springframework.context.annotation.Bean
         org.example.knockin.member.event.MemberChatQueryEventListener memberValidation(MemberRepository members) {
-            return new org.example.knockin.member.event.MemberChatQueryEventListener(members, null, null, null);
+            return new org.example.knockin.member.event.MemberChatQueryEventListener(new org.example.knockin.member.service.impl.MemberChatQueryService(members, null, null, null));
         }
 
         @org.springframework.context.annotation.Bean

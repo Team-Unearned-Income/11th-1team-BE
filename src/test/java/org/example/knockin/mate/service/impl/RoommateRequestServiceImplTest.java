@@ -155,7 +155,7 @@ class RoommateRequestServiceImplTest {
         eventContext.registerBean(RoommateRequestAlarmEventListener.class,
                 () -> new RoommateRequestAlarmEventListener(memberRepository, roommateMatchingRequiredAlarmService, pushNotificationService));
         eventContext.registerBean(MemberMateQueryEventListener.class,
-                () -> new MemberMateQueryEventListener(memberRepository, basicInformationService));
+                () -> new MemberMateQueryEventListener(new org.example.knockin.member.service.impl.MemberMateQueryService(memberRepository, basicInformationService)));
         eventContext.registerBean(MemberPrivacyEventListener.class,
                 () -> new MemberPrivacyEventListener(memberPrivacyService));
         eventContext.refresh();

@@ -38,7 +38,7 @@ import static org.mockito.Mockito.mock;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({QueryDslConfig.class, MemberServiceImpl.class, MemberAuthenticationEventListener.class, MemberFcmTokenQueryEventListener.class,
+@Import({QueryDslConfig.class, MemberServiceImpl.class, MemberAuthenticationEventListener.class, MemberFcmTokenQueryEventListener.class, org.example.knockin.member.service.impl.MemberFcmTokenQueryService.class,
         NotificationSettingEventListener.class, NotificationSettingServiceImpl.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class MemberRegistrationIntegrationTest {

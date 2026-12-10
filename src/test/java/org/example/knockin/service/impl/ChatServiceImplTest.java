@@ -210,7 +210,7 @@ class ChatServiceImplTest {
                 BasicInformationFileRepository.class));
 
         events = new ChatEventTestPublisher(
-                new MemberChatQueryEventListener(memberRepository, stateRepository, blockRepository, basicInformationService),
+                new MemberChatQueryEventListener(new org.example.knockin.member.service.impl.MemberChatQueryService(memberRepository, stateRepository, blockRepository, basicInformationService)),
                 new ChatRoommateEventListener(new org.example.knockin.mate.service.impl.ChatRoommateQueryService(myRoommateRepository,
                         new RoommateMatchingRequiredServiceImpl(roommateMatchingRequiredRepository), null)),
                 new ChatFileEventListener(fileService, fileRepository),

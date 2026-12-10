@@ -102,7 +102,7 @@ class MyRoomMateServiceImplTest {
         eventContext.registerBean(ChattingScoreServiceImpl.class, () -> chattingScoreService);
         eventContext.register(ChattingScoreQueryEventListener.class);
         eventContext.registerBean(MemberChatQueryEventListener.class,
-                () -> new MemberChatQueryEventListener(null, null, null, basicInformationService));
+                () -> new MemberChatQueryEventListener(new org.example.knockin.member.service.impl.MemberChatQueryService(null, null, null, basicInformationService)));
         eventContext.registerBean(MemberPrivacyEventListener.class,
                 () -> new MemberPrivacyEventListener(memberPrivacyService));
         eventContext.registerBean(RoommateScoreQueryEventListener.class,

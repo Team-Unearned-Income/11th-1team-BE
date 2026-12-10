@@ -216,7 +216,7 @@ class RoommateBoardServiceImplTest {
         roommateBoardPolicy.setComeableDateVisibleGraceDays(7);
         roommateBoardPolicy.setHotBadgeMinInterestCount(10);
         events = new ChatEventTestPublisher(
-                new MemberChatQueryEventListener(memberRepository, null, null, null),
+                new MemberChatQueryEventListener(new org.example.knockin.member.service.impl.MemberChatQueryService(memberRepository, null, null, null)),
                 new BoardRoomValidationEventListener(roomTypeService, roomExtraOptionService),
                 new RegionQueryEventListener(regionService),
                 new BoardFileEventListener(fileService, fileRepository),

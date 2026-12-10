@@ -25,7 +25,7 @@ import org.springframework.context.annotation.Import;
 
 @TestConfiguration
 @Import({ChatRoomMessageServiceImpl.class, ChattingRequiredServiceImpl.class, ChattingRoomServiceImpl.class,
-        MemberChatQueryEventListener.class, BasicInformationServiceImpl.class,
+        MemberChatQueryEventListener.class, org.example.knockin.member.service.impl.MemberChatQueryService.class, BasicInformationServiceImpl.class,
         BoardChatQueryEventListener.class, ChatRoommateEventListener.class, org.example.knockin.mate.service.impl.ChatRoommateQueryService.class,
         RoommateMatchingRequiredServiceImpl.class})
 public class ChatRepositoryEventConfiguration {

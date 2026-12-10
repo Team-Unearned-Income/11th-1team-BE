@@ -127,7 +127,7 @@ class ChatRequestServiceImplTest {
         ReflectionTestUtils.setField(chattingRequiredAlarmService, "requestAlarmExpireDays", 7);
 
         events = new ChatEventTestPublisher(
-                new MemberChatQueryEventListener(memberRepository, null, null, basicInformationService),
+                new MemberChatQueryEventListener(new org.example.knockin.member.service.impl.MemberChatQueryService(memberRepository, null, null, basicInformationService)),
                 new BoardChatQueryEventListener(new RoommateBoardServiceImpl(
                         roommateBoardRepository, null, null, null, null, null, null)),
                 new ChatAlarmEventListener(memberRepository, basicInformationService, chattingRequiredAlarmService, null),
