@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.agreement.service.impl.AgreementBackOfficeService;
 import static org.mockito.Mockito.doCallRealMethod;
 import org.example.knockin.meta.service.impl.FileUploadApplicationService;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -182,7 +183,7 @@ class BackOfficeServiceImplTest {
         eventContext.registerBean(RoommateBoardServiceImpl.class, () -> roommateBoardService);
         eventContext.registerBean(FileRepository.class, () -> fileRepository);
         eventContext.registerBean(FileService.class, () -> fileService);
-        eventContext.register(AgreementBackOfficeEventListener.class, RoomBackOfficeEventListener.class, RoomBackOfficeService.class,
+        eventContext.register(AgreementBackOfficeEventListener.class, AgreementBackOfficeService.class, RoomBackOfficeEventListener.class, RoomBackOfficeService.class,
                 LifeBackOfficeEventListener.class, LifeBackOfficeService.class, VerificationBackOfficeEventListener.class,
                 NoticeBackOfficeEventListener.class, InquiryBackOfficeEventListener.class, InquiryBackOfficeService.class,
                 MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class, BackOfficeMemberQueryService.class,
