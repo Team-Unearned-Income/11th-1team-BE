@@ -13,4 +13,6 @@ public interface RoommateMatchingRequiredRepository extends JpaRepository<Roomma
     Page<RoommateMatchingRequired> findByRequesterAndRequestee(Member requester, Member requestee, Pageable pageable);
 
     Page<RoommateMatchingRequired> findByRequesterIdAndRequesteeId(Long requesterId, Long requesteeId, Pageable pageable);
+    @org.springframework.data.jpa.repository.Query("select r from RoommateMatchingRequired r where r.chattingRoomId in :chatRoomIds and r.id = (select max(latest.id) from RoommateMatchingRequired latest where latest.chattingRoomId = r.chattingRoomId)")
+    List<RoommateMatchingRequired> findLatestByChatRoomIds(@org.springframework.data.repository.query.Param("chatRoomIds") List<Long> chatRoomIds);
 }

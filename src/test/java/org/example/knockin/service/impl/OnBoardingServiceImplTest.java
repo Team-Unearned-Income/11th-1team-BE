@@ -109,7 +109,7 @@ class OnBoardingServiceImplTest {
                 new MemberPreferencesEventListener(preferenceConditionService),
                 new MemberRoomProfileEventListener(roomOnboarding, roomProfileService),
                 new RegionQueryEventListener(regionService),
-                new ChatRoommateEventListener(myRoommateRepository, null, null),
+                new ChatRoommateEventListener(new org.example.knockin.mate.service.impl.ChatRoommateQueryService(myRoommateRepository, null, null)),
                 new MemberBoardListQueryEventListener(roommateBoardService),
                 new MemberVerificationListQueryEventListener(authenticationService),
                 new ProfileImageSaveEventListener(fileService));

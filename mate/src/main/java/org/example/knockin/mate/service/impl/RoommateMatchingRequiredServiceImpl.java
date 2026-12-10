@@ -58,4 +58,11 @@ public class RoommateMatchingRequiredServiceImpl {
     public Page<RoommateMatchingRequired> findMyRequiredList(Long memberId,  Pageable pageable) {
         return roommateMatchingRequiredRepository.findMyRequiredList(memberId, pageable);
     }
+    public record DeletionIds(List<Long> matchingRequestIds, List<Long> calendarIds) {}
+
+    @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
+    public DeletionIds findDeletionIdsForMembers(List<Long> memberIds, List<Long> chatRoomIds) {
+        List<Long> requestIds = roommateMatchingRequiredRepository.findMatchingRequestIdsForMembers(memberIds, chatRoomIds);
+        return new DeletionIds(requestIds, roommateMatchingRequiredRepository.findCalendarIdsForMembers(memberIds, requestIds));
+    }
 }
