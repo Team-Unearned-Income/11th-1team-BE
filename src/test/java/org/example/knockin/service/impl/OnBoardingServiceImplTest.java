@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
 
+import org.example.knockin.life.service.impl.LifestyleUpdateService;
+import org.example.knockin.life.service.impl.PreferenceUpdateService;
 import java.io.IOException;
 import java.util.*;
 import org.example.knockin.agreement.event.MemberAgreementEventListener;
@@ -105,8 +107,8 @@ class OnBoardingServiceImplTest {
                 roomSeekerProfileRegionService, event -> events.publishEvent(event));
         events = new ChatEventTestPublisher(
                 new MemberAgreementEventListener(agreementService),
-                new MemberLifestyleEventListener(memberLifePatternService),
-                new MemberPreferencesEventListener(preferenceConditionService),
+                new MemberLifestyleEventListener(new LifestyleUpdateService(memberLifePatternService)),
+                new MemberPreferencesEventListener(new PreferenceUpdateService(preferenceConditionService)),
                 new MemberRoomProfileEventListener(roomOnboarding, roomProfileService),
                 new RegionQueryEventListener(regionService),
                 new ChatRoommateEventListener(new ChatRoommateQueryService(myRoommateRepository, null, null)),

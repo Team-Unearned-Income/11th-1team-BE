@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.life.service.impl.BoardLifestyleQueryService;
 import org.example.knockin.alarm.service.impl.BoardModerationNotificationService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -228,7 +229,7 @@ class RoommateBoardServiceImplTest {
                 new RegionQueryEventListener(regionService),
                 new BoardFileEventListener(new BoardFileService(fileService, fileRepository)),
                 new ChatFileEventListener(new ChatFileService(fileService, fileRepository)),
-                new MemberBoardLifestyleQueryEventListener(memberLifePatternService, preferenceConditionService),
+                new MemberBoardLifestyleQueryEventListener(new BoardLifestyleQueryService(memberLifePatternService, preferenceConditionService)),
                 new RoommateScoreQueryEventListener(roommateScoreService),
                 new MemberAuthenticationsQueryEventListener(new MemberAuthenticationsQueryService(authenticationRepository)),
                 new BoardModerationAlarmEventListener(new BoardModerationNotificationService(memberRepository, alarmService, pushNotificationService)),
