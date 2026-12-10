@@ -45,12 +45,12 @@ class RoomExtraOptionServiceImplTest {
     void findAllByIsDeletedTest() {
         MetaRoomAddOptionsDto.Response.RoomAddOptionItem option = MetaRoomAddOptionsDto.Response.RoomAddOptionItem.builder()
                 .id(1L).name("에어컨").image("http://example.com/icon.png").build();
-        given(roomExtraOptionRepository.findAllByIsDeleted(false)).willReturn(List.of(option));
+        given(roomExtraOptionRepository.findMetadataRowsByIsDeleted(false)).willReturn(List.of(new org.example.knockin.room.repository.row.RoomMetadataRow(option.getId(), option.getName(), null, false)));
  
         List<MetaRoomAddOptionsDto.Response.RoomAddOptionItem> result = roomExtraOptionService.findAllByIsDeleted(false);
  
         assertThat(result).hasSize(1);
-        verify(roomExtraOptionRepository).findAllByIsDeleted(false);
+        verify(roomExtraOptionRepository).findMetadataRowsByIsDeleted(false);
     }
 
     @Test
@@ -58,12 +58,12 @@ class RoomExtraOptionServiceImplTest {
     void findAllActiveRoomExtraOptionsTest() {
         MetaRoomAddOptionsDto.Response.RoomAddOptionItem option = MetaRoomAddOptionsDto.Response.RoomAddOptionItem.builder()
                 .id(1L).name("에어컨").image("http://example.com/icon.png").build();
-        given(roomExtraOptionRepository.findAllByIsDeleted(false)).willReturn(List.of(option));
+        given(roomExtraOptionRepository.findMetadataRowsByIsDeleted(false)).willReturn(List.of(new org.example.knockin.room.repository.row.RoomMetadataRow(option.getId(), option.getName(), null, false)));
 
         MetaRoomAddOptionsDto.Response result = roomExtraOptionService.findAllActiveRoomExtraOptions();
 
         assertThat(result.getRoomAddOption()).hasSize(1);
         assertThat(result.getRoomAddOption().get(0).getName()).isEqualTo("에어컨");
-        verify(roomExtraOptionRepository).findAllByIsDeleted(false);
+        verify(roomExtraOptionRepository).findMetadataRowsByIsDeleted(false);
     }
 }

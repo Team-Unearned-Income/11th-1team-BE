@@ -157,7 +157,7 @@ class RoomTypeServiceImplTest {
         // given
         MetaRoomTypesDto.Response.RoomTypeItem item = MetaRoomTypesDto.Response.RoomTypeItem.builder()
                 .id(1L).name("원룸").image("http://example.com/icon.png").build();
-        given(roomTypeRepository.findAllByIsDeleted(false)).willReturn(List.of(item));
+        given(roomTypeRepository.findMetadataRowsByIsDeleted(false)).willReturn(List.of(new org.example.knockin.room.repository.row.RoomMetadataRow(item.getId(), item.getName(), null, false)));
 
         // when
         MetaRoomTypesDto.Response result = roomTypeService.findAllRoomTypesIsDeletedIsFalse();
@@ -165,6 +165,6 @@ class RoomTypeServiceImplTest {
         // then
         assertThat(result.getRoomType()).hasSize(1);
         assertThat(result.getRoomType().get(0).getName()).isEqualTo("원룸");
-        verify(roomTypeRepository).findAllByIsDeleted(false);
+        verify(roomTypeRepository).findMetadataRowsByIsDeleted(false);
     }
 }

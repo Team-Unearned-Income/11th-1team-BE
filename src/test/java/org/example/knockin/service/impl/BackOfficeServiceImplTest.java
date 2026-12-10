@@ -174,7 +174,7 @@ class BackOfficeServiceImplTest {
         eventContext.registerBean(RoommateBoardServiceImpl.class, () -> roommateBoardService);
         eventContext.registerBean(FileRepository.class, () -> fileRepository);
         eventContext.registerBean(FileService.class, () -> fileService);
-        eventContext.register(AgreementBackOfficeEventListener.class, RoomBackOfficeEventListener.class,
+        eventContext.register(AgreementBackOfficeEventListener.class, RoomBackOfficeEventListener.class, org.example.knockin.room.service.impl.RoomBackOfficeService.class,
                 LifeBackOfficeEventListener.class, VerificationBackOfficeEventListener.class,
                 NoticeBackOfficeEventListener.class, InquiryBackOfficeEventListener.class,
                 MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class,

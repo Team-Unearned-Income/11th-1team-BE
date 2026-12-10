@@ -7,5 +7,5 @@ import java.util.List;
 
 public interface RoomTypeRepositoryCustom {
     List<RoomType> findByRoomTypes(List<Long> roomTypes);
-    List<MetaRoomTypesDto.Response.RoomTypeItem> findAllByIsDeleted(Boolean isDeleted);
+    List<org.example.knockin.room.repository.row.RoomMetadataRow> findMetadataRowsByIsDeleted(Boolean isDeleted);
 }

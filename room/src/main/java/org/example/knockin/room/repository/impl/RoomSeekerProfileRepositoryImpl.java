@@ -10,23 +10,18 @@ import com.querydsl.core.types.Projections;
 import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.meta.event.RegionHierarchyQueryEvent;
 import org.example.knockin.room.entity.QRoomProfile;
 import org.example.knockin.room.repository.RoomSeekerProfileRepositoryCustom;
 import org.example.knockin.room.repository.row.MatchingSeekerProfileRow;
 import org.example.knockin.room.repository.row.MatchingSeekerRegionRow;
 import org.example.knockin.room.repository.row.MatchingSeekerRoomTypeRow;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
 public class RoomSeekerProfileRepositoryImpl implements RoomSeekerProfileRepositoryCustom {
     private final JPAQueryFactory jpaQueryFactory;
-    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public List<MatchingSeekerProfileRow> findAllSeekerProfileByMemberIdIn(List<Long> memberIds) {
@@ -56,7 +51,7 @@ public class RoomSeekerProfileRepositoryImpl implements RoomSeekerProfileReposit
     }
 
     @Override
-    public List<MatchingSeekerRegionRow> findAllSeekerRegionByMemberIdIn(List<Long> memberIds) {
+    public List<org.example.knockin.room.repository.row.SeekerRegionSourceRow> findRegionSourcesByMemberIds(List<Long> memberIds) {
         if (memberIds == null || memberIds.isEmpty()) {
             return List.of();
         }
@@ -76,17 +71,8 @@ public class RoomSeekerProfileRepositoryImpl implements RoomSeekerProfileReposit
                         )
                 )
                 .fetch();
-        List<Long> regionIds = rows.stream().map(row -> row.get(roomSeekerProfileRegion.regionId))
-                .filter(Objects::nonNull).distinct().toList();
-        Map<Long, RegionHierarchyQueryEvent.Info> regions = regionIds.isEmpty() ? Map.of()
-                : new RegionHierarchyQueryEvent(regionIds).publish(eventPublisher);
-        return rows.stream().filter(row -> row.get(roomSeekerProfileRegion.regionId) != null
-                        && regions.containsKey(row.get(roomSeekerProfileRegion.regionId)))
-                .map(row -> {
-                    RegionHierarchyQueryEvent.Info region = regions.get(row.get(roomSeekerProfileRegion.regionId));
-                    return new MatchingSeekerRegionRow(row.get(roomSeekerProfile.memberId),
-                            region.name(), region.parentName(), region.grandParentName());
-                }).toList();
+        return rows.stream().map(row -> new org.example.knockin.room.repository.row.SeekerRegionSourceRow(
+                row.get(roomSeekerProfile.memberId), row.get(roomSeekerProfileRegion.regionId))).toList();
     }
 
     @Override

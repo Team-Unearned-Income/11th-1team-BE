@@ -83,7 +83,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({QueryDslConfig.class, RoommateBoardQueryService.class, org.example.knockin.room.event.BoardRoomMetadataQueryEventListener.class, org.example.knockin.meta.service.impl.RoomMetadataQueryService.class, org.example.knockin.meta.repository.RoomMetadataQueryRepository.class,
+@Import({QueryDslConfig.class, RoommateBoardQueryService.class, org.example.knockin.room.event.BoardRoomMetadataQueryEventListener.class, org.example.knockin.room.service.impl.BoardRoomMetadataQueryService.class, org.example.knockin.room.repository.RoomMetadataRepository.class, org.example.knockin.meta.service.impl.RoomMetadataQueryService.class, org.example.knockin.meta.repository.RoomMetadataQueryRepository.class,
         org.example.knockin.meta.event.RoomMetadataQueryEventListener.class, org.example.knockin.meta.service.impl.RoomMetadataQueryService.class, org.example.knockin.meta.repository.RoomMetadataQueryRepository.class,
         org.example.knockin.meta.event.RegionIdsQueryEventListener.class, org.example.knockin.meta.service.impl.RegionLookupService.class, org.example.knockin.meta.repository.RegionLookupRepository.class})
 @DisplayName("룸메이트 게시글 Repository")

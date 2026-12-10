@@ -96,10 +96,10 @@ class RoommateMatchingServiceImplTest {
     private MemberDeclarationRepository memberDeclarationRepository;
 
     @Mock
-    private RoomSeekerProfileRepository roomSeekerProfileRepository;
+    private RoomSeekerProfileServiceImpl roomSeekerProfileService;
 
     @Mock
-    private RoomOfferProfileRepository roomOfferProfileRepository;
+    private RoomOfferProfileServiceImpl roomOfferProfileService;
 
     @Mock
     private MemberLifePatternRepository memberLifePatternRepository;
@@ -138,9 +138,9 @@ class RoommateMatchingServiceImplTest {
         );
         eventContext = new AnnotationConfigApplicationContext();
         eventContext.registerBean(RoomSeekerProfileServiceImpl.class,
-                () -> new RoomSeekerProfileServiceImpl(roomSeekerProfileRepository));
+                () -> roomSeekerProfileService);
         eventContext.registerBean(RoomOfferProfileServiceImpl.class,
-                () -> new RoomOfferProfileServiceImpl(roomOfferProfileRepository));
+                () -> roomOfferProfileService);
         eventContext.registerBean(AuthenticationRepository.class, () -> authenticationRepository);
         eventContext.registerBean(DeclarationService.class,
                 () -> new DeclarationServiceImpl(memberDeclarationRepository, null));
@@ -385,13 +385,13 @@ class RoommateMatchingServiceImplTest {
                         new MatchingBasicInfoRow(2L, "seeker-profile.png", "시커", seekerBirth, Gender.FEMALE, 102L, RoomProfileType.SEEKER),
                         new MatchingBasicInfoRow(3L, "next-profile.png", "다음", LocalDate.of(2001, 3, 3), Gender.MALE, 103L, RoomProfileType.OFFER)
                 ));
-        when(roomOfferProfileRepository.findAllOfferProfileByMemberIdIn(List.of(1L, 2L)))
+        when(roomOfferProfileService.findAllOfferProfileByMemberIdIn(List.of(1L, 2L)))
                 .thenReturn(List.of(new MatchingOfferProfileRow(1L, 500, 45, "역삼동", "강남구", "서울특별시", "원룸")));
-        when(roomSeekerProfileRepository.findAllSeekerProfileByMemberIdIn(List.of(1L, 2L)))
+        when(roomSeekerProfileService.findAllSeekerProfileByMemberIdIn(List.of(1L, 2L)))
                 .thenReturn(List.of(new MatchingSeekerProfileRow(2L, 300, 1000, 30, 70)));
-        when(roomSeekerProfileRepository.findAllSeekerRegionByMemberIdIn(List.of(1L, 2L)))
+        when(roomSeekerProfileService.findAllSeekerRegionByMemberIdIn(List.of(1L, 2L)))
                 .thenReturn(List.of(new MatchingSeekerRegionRow(2L, "성수동", "성동구", "서울특별시")));
-        when(roomSeekerProfileRepository.findAllSeekerRoomTypeByMemberIdIn(List.of(1L, 2L)))
+        when(roomSeekerProfileService.findAllSeekerRoomTypeByMemberIdIn(List.of(1L, 2L)))
                 .thenReturn(List.of(new MatchingSeekerRoomTypeRow(2L, "투룸")));
         when(memberLifePatternRepository.findAllLifestyleByMemberIdIn(List.of(1L, 2L)))
                 .thenReturn(List.of(
@@ -460,8 +460,8 @@ class RoommateMatchingServiceImplTest {
         assertThat(seeker.getAuthentications()).containsExactly(AuthenticationType.COMPANY);
 
         verify(memberRepository).findMatchingBasicRow(List.of(99L, viewerId), 3, null, viewerId);
-        verify(roomOfferProfileRepository).findAllOfferProfileByMemberIdIn(List.of(1L, 2L));
-        verify(roomSeekerProfileRepository).findAllSeekerProfileByMemberIdIn(List.of(1L, 2L));
+        verify(roomOfferProfileService).findAllOfferProfileByMemberIdIn(List.of(1L, 2L));
+        verify(roomSeekerProfileService).findAllSeekerProfileByMemberIdIn(List.of(1L, 2L));
         verify(authenticationRepository).findAcceptedByMemberIds(List.of(1L, 2L));
     }
 
@@ -483,8 +483,8 @@ class RoommateMatchingServiceImplTest {
         assertThat(response.hasNext()).isFalse();
         verify(memberRepository).findMatchingBasicRow(List.of(viewerId), 21, null, viewerId);
         verifyNoInteractions(
-                roomOfferProfileRepository,
-                roomSeekerProfileRepository,
+                roomOfferProfileService,
+                roomSeekerProfileService,
                 memberLifePatternRepository,
                 preferenceConditionRepository,
                 preferenceConditionWeightRepository,
@@ -509,11 +509,11 @@ class RoommateMatchingServiceImplTest {
                         101L,
                         RoomProfileType.OFFER
                 )));
-        when(roomOfferProfileRepository.findAllOfferProfileByMemberIdIn(List.of(1L)))
+        when(roomOfferProfileService.findAllOfferProfileByMemberIdIn(List.of(1L)))
                 .thenReturn(List.of(new MatchingOfferProfileRow(1L, 500, 45, "역삼동", "강남구", "서울특별시", "원룸")));
-        when(roomSeekerProfileRepository.findAllSeekerProfileByMemberIdIn(List.of(1L))).thenReturn(List.of());
-        when(roomSeekerProfileRepository.findAllSeekerRegionByMemberIdIn(List.of(1L))).thenReturn(List.of());
-        when(roomSeekerProfileRepository.findAllSeekerRoomTypeByMemberIdIn(List.of(1L))).thenReturn(List.of());
+        when(roomSeekerProfileService.findAllSeekerProfileByMemberIdIn(List.of(1L))).thenReturn(List.of());
+        when(roomSeekerProfileService.findAllSeekerRegionByMemberIdIn(List.of(1L))).thenReturn(List.of());
+        when(roomSeekerProfileService.findAllSeekerRoomTypeByMemberIdIn(List.of(1L))).thenReturn(List.of());
         when(memberLifePatternRepository.findAllLifestyleByMemberIdIn(List.of(1L))).thenReturn(List.of());
         when(preferenceConditionRepository.findAllPreferenceConditionByMemberIdIn(List.of(1L))).thenReturn(List.of());
         when(preferenceConditionWeightRepository.findAllPreferenceConditionWeightByMemberIdIn(List.of(1L))).thenReturn(List.of());
@@ -581,7 +581,7 @@ class RoommateMatchingServiceImplTest {
                 )));
         when(authenticationRepository.getAcceptedAuthenticationTypeByMemberId(targetMemberId))
                 .thenReturn(List.of(AuthenticationType.STUDENT));
-        when(roomOfferProfileRepository.findAllOfferProfileByMemberIdIn(List.of(targetMemberId)))
+        when(roomOfferProfileService.findAllOfferProfileByMemberIdIn(List.of(targetMemberId)))
                 .thenReturn(List.of(new MatchingOfferProfileRow(targetMemberId, 500, 45, "역삼동", "강남구", "서울특별시", "원룸")));
         when(memberLifePatternRepository.findAllLifestyleByMemberIdIn(List.of(targetMemberId)))
                 .thenReturn(List.of(new MatchingLifestyleRow(
@@ -621,7 +621,7 @@ class RoommateMatchingServiceImplTest {
         assertThat(response.getAuthentications()).containsExactly(AuthenticationType.STUDENT);
         assertThat(response.getCompatibility().getTotalScore()).isEqualTo(87);
         assertThat(response.isMine()).isFalse();
-        verifyNoInteractions(roomSeekerProfileRepository);
+        verifyNoInteractions(roomSeekerProfileService);
     }
 
     @Test
@@ -642,11 +642,11 @@ class RoommateMatchingServiceImplTest {
                         RoomProfileType.SEEKER
                 )));
         when(authenticationRepository.getAcceptedAuthenticationTypeByMemberId(targetMemberId)).thenReturn(List.of());
-        when(roomSeekerProfileRepository.findAllSeekerProfileByMemberIdIn(List.of(targetMemberId)))
+        when(roomSeekerProfileService.findAllSeekerProfileByMemberIdIn(List.of(targetMemberId)))
                 .thenReturn(List.of(new MatchingSeekerProfileRow(targetMemberId, 300, 1000, 30, 70)));
-        when(roomSeekerProfileRepository.findAllSeekerRegionByMemberIdIn(List.of(targetMemberId)))
+        when(roomSeekerProfileService.findAllSeekerRegionByMemberIdIn(List.of(targetMemberId)))
                 .thenReturn(List.of(new MatchingSeekerRegionRow(targetMemberId, "성수동", "성동구", "서울특별시")));
-        when(roomSeekerProfileRepository.findAllSeekerRoomTypeByMemberIdIn(List.of(targetMemberId)))
+        when(roomSeekerProfileService.findAllSeekerRoomTypeByMemberIdIn(List.of(targetMemberId)))
                 .thenReturn(List.of(new MatchingSeekerRoomTypeRow(targetMemberId, "투룸")));
         when(memberLifePatternRepository.findAllLifestyleByMemberIdIn(List.of(targetMemberId))).thenReturn(List.of());
         when(preferenceConditionRepository.findAllPreferenceConditionByMemberIdIn(List.of(targetMemberId))).thenReturn(List.of());
@@ -670,7 +670,7 @@ class RoommateMatchingServiceImplTest {
         assertThat(response.getSeekerProfile().getRegionFullNames()).containsExactly("서울특별시 성동구 성수동");
         assertThat(response.getAuthentications()).isEmpty();
         assertThat(response.isMine()).isFalse();
-        verifyNoInteractions(roomOfferProfileRepository);
+        verifyNoInteractions(roomOfferProfileService);
         verify(memberInterestRepository, never())
                 .existsBySenderIdAndReceiverIdAndIsDeletedIsFalse(any(), any());
     }
@@ -692,7 +692,7 @@ class RoommateMatchingServiceImplTest {
                 )));
         when(authenticationRepository.getAcceptedAuthenticationTypeByMemberId(memberId))
                 .thenReturn(List.of());
-        when(roomOfferProfileRepository.findAllOfferProfileByMemberIdIn(List.of(memberId)))
+        when(roomOfferProfileService.findAllOfferProfileByMemberIdIn(List.of(memberId)))
                 .thenReturn(List.of());
         when(memberLifePatternRepository.findAllLifestyleByMemberIdIn(List.of(memberId)))
                 .thenReturn(List.of());
@@ -721,8 +721,8 @@ class RoommateMatchingServiceImplTest {
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(MemberErrorCode.MEMBER_NOT_FOUND));
         verifyNoInteractions(
                 authenticationRepository,
-                roomOfferProfileRepository,
-                roomSeekerProfileRepository,
+                roomOfferProfileService,
+                roomSeekerProfileService,
                 memberLifePatternRepository,
                 preferenceConditionRepository,
                 preferenceConditionWeightRepository,

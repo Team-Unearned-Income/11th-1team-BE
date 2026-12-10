@@ -40,4 +40,8 @@ public class RoomProfileServiceImpl {
     public boolean isExistRoomProfileByMemberId(Long memberId) {
         return roomProfileRepository.isExsitRoomProfile(memberId);
     }
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void deleteForMembers(List<Long> memberIds) {
+        roomProfileRepository.deleteForMembers(memberIds);
+    }
 }
