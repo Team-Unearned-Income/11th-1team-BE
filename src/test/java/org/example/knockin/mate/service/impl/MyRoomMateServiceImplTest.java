@@ -448,7 +448,7 @@ class MyRoomMateServiceImplTest {
         // Given
         Long memberId = 1L;
         MyRoommate myRoommate = myRoommate(10L, memberId, 2L, 100L);
-        CalendarDto.Request request = calendarRequest("장보기", "저녁 재료", List.of(memberId, 2L));
+        CalendarDto.Request request = calendarSaveRequest("장보기", "저녁 재료", List.of(memberId, 2L));
         CalendarDto.Response expected = CalendarDto.Response.builder()
                 .updatedAt(LocalDateTime.of(2026, 7, 9, 12, 0))
                 .build();
@@ -469,7 +469,7 @@ class MyRoomMateServiceImplTest {
     void saveBasicCalendarThrowsWhenMyRoommateDoesNotExist() {
         // Given
         Long memberId = 1L;
-        CalendarDto.Request request = calendarRequest("장보기", "저녁 재료", List.of(memberId));
+        CalendarDto.Request request = calendarSaveRequest("장보기", "저녁 재료", List.of(memberId));
         when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.empty());
 
         // When & Then
@@ -590,18 +590,22 @@ class MyRoomMateServiceImplTest {
         return request;
     }
 
-    private CalendarDto.Request calendarRequest(String title, String contents, List<Long> memberIds) {
+    private CalendarDto.Request calendarSaveRequest(String title, String contents, List<Long> memberIds) {
         CalendarDto.Request request = new CalendarDto.Request();
-        request.setCalendar(CalendarDto.CalendarInfoDto.builder()
+        request.setCalendar(calendarInfo(title, contents));
+        request.setCategoryId(20L);
+        request.setMemberIds(memberIds);
+        return request;
+    }
+
+    private CalendarDto.CalendarInfoDto calendarInfo(String title, String contents) {
+        return CalendarDto.CalendarInfoDto.builder()
                 .myRoommateId(10L)
                 .title(title)
                 .contents(contents)
                 .startDate(LocalDateTime.of(2026, 7, 12, 9, 0))
                 .endDate(LocalDateTime.of(2026, 7, 12, 10, 0))
-                .build());
-        request.setCategoryName("청소");
-        request.setMemberIds(memberIds);
-        return request;
+                .build();
     }
 
     private RepeatCalendarModifyDto.Request repeatModifyRequest(List<Long> memberIds) {
@@ -610,7 +614,7 @@ class MyRoomMateServiceImplTest {
         originalCalendar.setEndDate(LocalDateTime.of(2026, 7, 12, 10, 0));
 
         RepeatCalendarModifyDto.Request request = new RepeatCalendarModifyDto.Request();
-        request.setCalendar(calendarRequest("청소", "거실 청소", memberIds).getCalendar());
+        request.setCalendar(calendarInfo("청소", "거실 청소"));
         request.setCategoryName("청소");
         request.setRepeatInfo(RepeatCalendarDto.RepeatCalendarInfo.builder()
                 .endDate(LocalDateTime.of(2026, 8, 12, 10, 0))

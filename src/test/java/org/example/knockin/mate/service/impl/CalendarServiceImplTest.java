@@ -107,22 +107,20 @@ class CalendarServiceImplTest {
     }
 
     @Test
-    @DisplayName("내 룸메이트가 있으면 일반 일정의 카테고리와 캘린더와 담당자를 저장하고 수정 시간을 반환한다")
-    void saveCalendarSavesCategoryBasicCalendarAndMembersWhenMyRoommateExists() {
+    @DisplayName("일반 일정 저장 시 기존 카테고리를 연결하고 일정과 담당자를 저장한다")
+    void saveBasicCalendarReusesCategoryAndSavesMembers() {
         // Given
         Long requesterId = 1L;
         Long requesteeId = 2L;
         MyRoommate myRoommate = myRoommate(10L, requesterId, requesteeId);
-        CalendarDto.Request request = calendarRequest(
-                "장보기",
-                "저녁 재료 사오기",
-                LocalDateTime.of(2026, 7, 4, 10, 0),
-                LocalDateTime.of(2026, 7, 4, 11, 0),
-                "생활",
+        RoommateCalendarCategory category = RoommateCalendarCategory.builder().id(20L).name("생활").build();
+        CalendarDto.Request request = calendarSaveRequest(
+                calendarInfo("장보기", "저녁 재료 사오기",
+                        LocalDateTime.of(2026, 7, 4, 10, 0), LocalDateTime.of(2026, 7, 4, 11, 0)),
+                category.getId(),
                 List.of(requesterId, requesteeId)
         );
-        given(roommateCalendarCategoryRepository.save(any(RoommateCalendarCategory.class)))
-                .willAnswer(invocation -> invocation.getArgument(0));
+        given(roommateCalendarCategoryRepository.findById(category.getId())).willReturn(Optional.of(category));
         given(roommateCalendarRepository.save(any(RoommateCalendar.class)))
                 .willAnswer(invocation -> savedCalendar(100L, invocation.getArgument(0)));
 
@@ -130,16 +128,14 @@ class CalendarServiceImplTest {
         CalendarDto.Response response = calendarService.saveBasic(requesterId, myRoommate, request);
 
         // Then
-        ArgumentCaptor<RoommateCalendarCategory> categoryCaptor = ArgumentCaptor.forClass(RoommateCalendarCategory.class);
-        verify(roommateCalendarCategoryRepository).save(categoryCaptor.capture());
-        assertThat(categoryCaptor.getValue().getName()).isEqualTo("생활");
+        verify(roommateCalendarCategoryRepository, never()).save(any(RoommateCalendarCategory.class));
 
         ArgumentCaptor<RoommateCalendar> calendarCaptor = ArgumentCaptor.forClass(RoommateCalendar.class);
         verify(roommateCalendarRepository).save(calendarCaptor.capture());
         RoommateCalendar savedCalendar = calendarCaptor.getValue();
         assertThat(savedCalendar.getMyRoommate()).isSameAs(myRoommate);
         assertThat(savedCalendar.getMemberId()).isEqualTo(requesterId);
-        assertThat(savedCalendar.getRoommateCalendarCategory().getName()).isEqualTo("생활");
+        assertThat(savedCalendar.getRoommateCalendarCategory()).isSameAs(category);
         assertThat(savedCalendar.getTitle()).isEqualTo("장보기");
         assertThat(savedCalendar.getContents()).isEqualTo("저녁 재료 사오기");
         assertThat(savedCalendar.getStartDate()).isEqualTo(LocalDateTime.of(2026, 7, 4, 10, 0));
@@ -169,14 +165,14 @@ class CalendarServiceImplTest {
         Long requesteeId = 2L;
         Long nonRoommateMemberId = 999L;
         MyRoommate myRoommate = myRoommate(10L, requesterId, requesteeId);
+        RoommateCalendarCategory category = RoommateCalendarCategory.builder().id(20L).name("생활").build();
+        given(roommateCalendarCategoryRepository.findById(category.getId())).willReturn(Optional.of(category));
 
         // When & Then
-        assertThatThrownBy(() -> calendarService.saveBasic(requesterId, myRoommate, calendarRequest(
-                "장보기",
-                "저녁 재료 사오기",
-                LocalDateTime.of(2026, 7, 4, 10, 0),
-                LocalDateTime.of(2026, 7, 4, 11, 0),
-                "생활",
+        assertThatThrownBy(() -> calendarService.saveBasic(requesterId, myRoommate, calendarSaveRequest(
+                calendarInfo("장보기", "저녁 재료 사오기",
+                        LocalDateTime.of(2026, 7, 4, 10, 0), LocalDateTime.of(2026, 7, 4, 11, 0)),
+                category.getId(),
                 List.of(requesterId, nonRoommateMemberId)
         )))
                 .isInstanceOfSatisfying(BusinessException.class,
@@ -186,24 +182,24 @@ class CalendarServiceImplTest {
     }
 
     @Test
-    @DisplayName("내 룸메이트가 있으면 반복 일정의 기본 캘린더와 반복 정보를 함께 저장하고 수정 시간을 반환한다")
-    void saveRepeatCalendarSavesBasicCalendarMembersAndRepeatInfoWhenMyRoommateExists() {
+    @DisplayName("반복 일정 저장 시 기존 카테고리를 연결하고 일정과 담당자와 반복 정보를 저장한다")
+    void saveRepeatCalendarReusesCategoryAndSavesMembersAndRepeatInfo() {
         // Given
         Long requesterId = 1L;
         Long requesteeId = 2L;
         MyRoommate myRoommate = myRoommate(10L, requesterId, requesteeId);
+        RoommateCalendarCategory category = RoommateCalendarCategory.builder().id(20L).name("청소").build();
         RepeatCalendarDto.Request request = repeatCalendarRequest(
                 "청소",
                 "거실 청소하기",
                 LocalDateTime.of(2026, 7, 4, 9, 0),
                 LocalDateTime.of(2026, 7, 4, 10, 0),
-                "청소",
+                category.getId(),
                 LocalDateTime.of(2026, 8, 1, 10, 0),
                 RepeatType.WEEKLY,
                 List.of(requesterId, requesteeId)
         );
-        given(roommateCalendarCategoryRepository.save(any(RoommateCalendarCategory.class)))
-                .willAnswer(invocation -> invocation.getArgument(0));
+        given(roommateCalendarCategoryRepository.findById(category.getId())).willReturn(Optional.of(category));
         given(roommateCalendarRepository.save(any(RoommateCalendar.class)))
                 .willAnswer(invocation -> savedCalendar(200L, invocation.getArgument(0)));
 
@@ -211,16 +207,14 @@ class CalendarServiceImplTest {
         RepeatCalendarDto.Response response = calendarService.saveRepeat(requesteeId, myRoommate, request);
 
         // Then
-        ArgumentCaptor<RoommateCalendarCategory> categoryCaptor = ArgumentCaptor.forClass(RoommateCalendarCategory.class);
-        verify(roommateCalendarCategoryRepository).save(categoryCaptor.capture());
-        assertThat(categoryCaptor.getValue().getName()).isEqualTo("청소");
+        verify(roommateCalendarCategoryRepository, never()).save(any(RoommateCalendarCategory.class));
 
         ArgumentCaptor<RoommateCalendar> calendarCaptor = ArgumentCaptor.forClass(RoommateCalendar.class);
         verify(roommateCalendarRepository).save(calendarCaptor.capture());
         RoommateCalendar savedCalendar = calendarCaptor.getValue();
         assertThat(savedCalendar.getMyRoommate()).isSameAs(myRoommate);
         assertThat(savedCalendar.getMemberId()).isEqualTo(requesteeId);
-        assertThat(savedCalendar.getRoommateCalendarCategory().getName()).isEqualTo("청소");
+        assertThat(savedCalendar.getRoommateCalendarCategory()).isSameAs(category);
         assertThat(savedCalendar.getTitle()).isEqualTo("청소");
         assertThat(savedCalendar.getContents()).isEqualTo("거실 청소하기");
         assertThat(savedCalendar.getStartDate()).isEqualTo(LocalDateTime.of(2026, 7, 4, 9, 0));
@@ -252,6 +246,8 @@ class CalendarServiceImplTest {
         Long requesteeId = 2L;
         Long nonRoommateMemberId = 999L;
         MyRoommate myRoommate = myRoommate(10L, requesterId, requesteeId);
+        RoommateCalendarCategory category = RoommateCalendarCategory.builder().id(20L).name("청소").build();
+        given(roommateCalendarCategoryRepository.findById(category.getId())).willReturn(Optional.of(category));
 
         // When & Then
         assertThatThrownBy(() -> calendarService.saveRepeat(requesterId, myRoommate, repeatCalendarRequest(
@@ -259,7 +255,7 @@ class CalendarServiceImplTest {
                 "거실 청소하기",
                 LocalDateTime.of(2026, 7, 4, 9, 0),
                 LocalDateTime.of(2026, 7, 4, 10, 0),
-                "청소",
+                category.getId(),
                 LocalDateTime.of(2026, 8, 1, 10, 0),
                 RepeatType.WEEKLY,
                 List.of(requesterId, nonRoommateMemberId)
@@ -1101,19 +1097,31 @@ class CalendarServiceImplTest {
         return request;
     }
 
+    private CalendarDto.Request calendarSaveRequest(
+            CalendarDto.CalendarInfoDto calendar,
+            Long categoryId,
+            List<Long> memberIds
+    ) {
+        CalendarDto.Request request = new CalendarDto.Request();
+        request.setCalendar(calendar);
+        request.setCategoryId(categoryId);
+        request.setMemberIds(memberIds);
+        return request;
+    }
+
     private RepeatCalendarDto.Request repeatCalendarRequest(
             String title,
             String contents,
             LocalDateTime startDate,
             LocalDateTime endDate,
-            String categoryName,
+            Long categoryId,
             LocalDateTime repeatEndDate,
             RepeatType repeatType,
             List<Long> memberIds
     ) {
         RepeatCalendarDto.Request request = new RepeatCalendarDto.Request();
         request.setCalendar(calendarInfo(title, contents, startDate, endDate));
-        request.setCategoryName(categoryName);
+        request.setCategoryId(categoryId);
         request.setRepeatInfo(repeatCalendarInfo(repeatEndDate, repeatType));
         request.setMemberIds(memberIds);
         return request;

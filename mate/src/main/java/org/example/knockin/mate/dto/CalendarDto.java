@@ -25,6 +25,7 @@ public class CalendarDto {
         @Schema(description = "카테고리 고유 식별 ID")
         private Long categoryId;
 
+        // TODO: 별도의 DTO 분리 고려
         @NotBlank
         @Size(min = 1, max = 50)
         @Schema(description = "카테고리명")
