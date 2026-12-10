@@ -132,7 +132,7 @@ class ChatRequestServiceImplTest {
                         roommateBoardRepository, null, null, null, null, null, null)),
                 new ChatAlarmEventListener(memberRepository, basicInformationService, chattingRequiredAlarmService, null),
                 new RoommateScoreQueryEventListener(roommateScoreService),
-                new LifeChatQueryEventListener(memberLifePatternService, null, null, null, null, null, null));
+                new LifeChatQueryEventListener(new org.example.knockin.life.service.impl.LifeChatQueryService(memberLifePatternService, null, null, null, null, null)));
         chattingRequiredService = org.mockito.Mockito.spy(new ChattingRequiredServiceImpl(chattingRequiredRepository, events));
         chatRequestService = new ChatRequestServiceImpl(chattingRequiredService, events);
 

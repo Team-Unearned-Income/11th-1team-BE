@@ -43,6 +43,6 @@ public class ChatRepositoryEventConfiguration {
     LifeChatQueryEventListener lifeChatEvents(MemberLifePatternLogRepository lifestyle,
             PreferenceConditionLogRepository preference, PreferenceConditionWeightLogRepository weight,
             JPAQueryFactory queryFactory) {
-        return new LifeChatQueryEventListener(null, lifestyle, preference, weight, queryFactory, null, null);
+        return new LifeChatQueryEventListener(new org.example.knockin.life.service.impl.LifeChatQueryService(null, lifestyle, preference, weight, null, null));
     }
 }

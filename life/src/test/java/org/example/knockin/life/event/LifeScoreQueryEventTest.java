@@ -33,10 +33,9 @@ class LifeScoreQueryEventTest {
     @BeforeEach
     void setUp() {
         context = new AnnotationConfigApplicationContext();
-        context.registerBean(LifeChatQueryEventListener.class, () -> new LifeChatQueryEventListener(
-                lifestyleService, lifestyleLogs, conditionLogs, weightLogs, null, lifestyles, information));
-        context.registerBean(MatchingPreferencesQueryEventListener.class, () -> new MatchingPreferencesQueryEventListener(
-                preferenceService, conditions, weights, conditionLogs, weightLogs));
+        context.registerBean(LifeChatQueryEventListener.class, () -> new LifeChatQueryEventListener(new org.example.knockin.life.service.impl.LifeChatQueryService(lifestyleService, lifestyleLogs, conditionLogs, weightLogs, lifestyles, information)));
+        context.registerBean(MatchingPreferencesQueryEventListener.class, () -> new MatchingPreferencesQueryEventListener(new org.example.knockin.life.service.impl.MatchingPreferencesQueryService(
+                preferenceService, conditions, weights, conditionLogs, weightLogs)));
         context.refresh();
     }
 

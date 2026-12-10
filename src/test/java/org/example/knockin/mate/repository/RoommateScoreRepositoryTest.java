@@ -41,10 +41,11 @@ class RoommateScoreRepositoryTest {
     private ChattingScoreServiceImpl chattingScoreService;
 
     @org.springframework.boot.test.context.TestConfiguration
+    @org.springframework.data.jpa.repository.config.EnableJpaRepositories(basePackageClasses = org.example.knockin.life.repository.MemberLifePatternLogRepository.class)
     static class LifeEvents {
         @org.springframework.context.annotation.Bean
-        org.example.knockin.life.event.LifeChatQueryEventListener lifeChatEvents(com.querydsl.jpa.impl.JPAQueryFactory queries) {
-            return new org.example.knockin.life.event.LifeChatQueryEventListener(null, null, null, null, queries, null, null);
+        org.example.knockin.life.event.LifeChatQueryEventListener lifeChatEvents(org.example.knockin.life.repository.MemberLifePatternLogRepository logs) {
+            return new org.example.knockin.life.event.LifeChatQueryEventListener(new org.example.knockin.life.service.impl.LifeChatQueryService(null, logs, null, null, null, null));
         }
     }
 
