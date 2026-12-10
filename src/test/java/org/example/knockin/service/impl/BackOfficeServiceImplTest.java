@@ -175,7 +175,7 @@ class BackOfficeServiceImplTest {
         eventContext.registerBean(FileRepository.class, () -> fileRepository);
         eventContext.registerBean(FileService.class, () -> fileService);
         eventContext.register(AgreementBackOfficeEventListener.class, RoomBackOfficeEventListener.class, org.example.knockin.room.service.impl.RoomBackOfficeService.class,
-                LifeBackOfficeEventListener.class, VerificationBackOfficeEventListener.class,
+                LifeBackOfficeEventListener.class, org.example.knockin.life.service.impl.LifeBackOfficeService.class, VerificationBackOfficeEventListener.class,
                 NoticeBackOfficeEventListener.class, InquiryBackOfficeEventListener.class, org.example.knockin.inquiry.service.impl.InquiryBackOfficeService.class,
                 MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class, org.example.knockin.util.service.impl.BackOfficeMemberQueryService.class,
                 BackOfficeMemberVerificationQueryEventListener.class, org.example.knockin.verification.service.impl.BackOfficeMemberVerificationQueryService.class, MemberReportCountQueryEventListener.class,
