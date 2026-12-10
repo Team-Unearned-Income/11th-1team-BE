@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.board.service.impl.BoardBackOfficeService;
 import org.example.knockin.agreement.service.impl.AgreementBackOfficeService;
 import static org.mockito.Mockito.doCallRealMethod;
 import org.example.knockin.meta.service.impl.FileUploadApplicationService;
@@ -188,7 +189,7 @@ class BackOfficeServiceImplTest {
                 NoticeBackOfficeEventListener.class, InquiryBackOfficeEventListener.class, InquiryBackOfficeService.class,
                 MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class, BackOfficeMemberQueryService.class,
                 BackOfficeMemberVerificationQueryEventListener.class, BackOfficeMemberVerificationQueryService.class, MemberReportCountQueryEventListener.class,
-                DeclarationBackOfficeEventListener.class, DeclarationBackOfficeService.class, BoardBackOfficeEventListener.class,
+                DeclarationBackOfficeEventListener.class, DeclarationBackOfficeService.class, BoardBackOfficeEventListener.class, BoardBackOfficeService.class,
                 ChatFileEventListener.class, ChatFileService.class, FileUploadEventListener.class, FileUploadApplicationService.class, BackOfficeServiceImpl.class);
         eventContext.refresh();
         backOfficeService = eventContext.getBean(BackOfficeServiceImpl.class);
