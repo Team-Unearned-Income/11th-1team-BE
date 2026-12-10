@@ -1012,7 +1012,7 @@ class ChatServiceImplTest {
                 .build();
 
         // When
-        chatService.handleMessageSend(event);
+        chatService.sendChatMessage(event);
 
         // Then
         ArgumentCaptor<Object> payloadCaptor = ArgumentCaptor.forClass(Object.class);
@@ -1136,7 +1136,7 @@ class ChatServiceImplTest {
         ChatRoomLeftEvent event = new ChatRoomLeftEvent(chatRoomId, leftAt, "상대방이 나갔습니다.");
 
         // When
-        chatService.handleChatRoomLeft(event);
+        chatService.sendRoomLeftMessage(event);
 
         // Then
         ArgumentCaptor<Object> payloadCaptor = ArgumentCaptor.forClass(Object.class);

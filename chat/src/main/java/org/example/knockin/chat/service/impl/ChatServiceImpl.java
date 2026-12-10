@@ -49,8 +49,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -193,8 +191,7 @@ public class ChatServiceImpl {
         publisher.publishEvent(event);
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void handleChatRoomLeft(ChatRoomLeftEvent event) {
+    public void sendRoomLeftMessage(ChatRoomLeftEvent event) {
         ChatSocketResponse<ChatMessageDto.Response> response = ChatSocketResponse.of(
                 EventType.SYSTEM_MESSAGE,
                 event.chatRoomId(),
@@ -204,8 +201,7 @@ public class ChatServiceImpl {
         messagingTemplate.convertAndSend("/sub/chats/" + event.chatRoomId(), response);
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void handleMessageSend(ChatRoomMessageEvent event) {
+    public void sendChatMessage(ChatRoomMessageEvent event) {
         ChatSocketResponse<ChatMessageDto.Response> response = ChatSocketResponse.of(
                 EventType.USER_MESSAGE,
                 event.chatRoomId(),
