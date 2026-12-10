@@ -1,5 +1,6 @@
 package org.example.knockin.mate.service.impl;
 
+import org.example.knockin.util.service.impl.RoommateScoreQueryService;
 import org.example.knockin.chat.service.impl.ChattingScoreQueryService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -109,7 +110,7 @@ class MyRoomMateServiceImplTest {
         eventContext.registerBean(MemberPrivacyEventListener.class,
                 () -> new MemberPrivacyEventListener(memberPrivacyService));
         eventContext.registerBean(RoommateScoreQueryEventListener.class,
-                () -> new RoommateScoreQueryEventListener(roommateScoreService));
+                () -> new RoommateScoreQueryEventListener(new RoommateScoreQueryService(roommateScoreService)));
         eventContext.refresh();
         myRoomMateService = new MyRoomMateServiceImpl(myRoommateRepository, myRoommateScoreService,
                 calendarService, houseRuleService, eventContext);

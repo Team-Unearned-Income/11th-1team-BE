@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.util.service.impl.RoommateScoreQueryService;
 import org.example.knockin.meta.service.impl.RegionQueryService;
 import org.example.knockin.room.service.impl.BoardRoomValidationService;
 import org.example.knockin.life.service.impl.BoardLifestyleQueryService;
@@ -232,7 +233,7 @@ class RoommateBoardServiceImplTest {
                 new BoardFileEventListener(new BoardFileService(fileService, fileRepository)),
                 new ChatFileEventListener(new ChatFileService(fileService, fileRepository)),
                 new MemberBoardLifestyleQueryEventListener(new BoardLifestyleQueryService(memberLifePatternService, preferenceConditionService)),
-                new RoommateScoreQueryEventListener(roommateScoreService),
+                new RoommateScoreQueryEventListener(new RoommateScoreQueryService(roommateScoreService)),
                 new MemberAuthenticationsQueryEventListener(new MemberAuthenticationsQueryService(authenticationRepository)),
                 new BoardModerationAlarmEventListener(new BoardModerationNotificationService(memberRepository, alarmService, pushNotificationService)),
                 new BoardReportEventListener(declarationService));

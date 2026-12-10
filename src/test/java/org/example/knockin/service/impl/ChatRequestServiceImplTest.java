@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.util.service.impl.RoommateScoreQueryService;
 import org.example.knockin.alarm.service.impl.ChatNotificationService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -135,7 +136,7 @@ class ChatRequestServiceImplTest {
                 new BoardChatQueryEventListener(new RoommateBoardServiceImpl(
                         roommateBoardRepository, null, null, null, null, null, null)),
                 new ChatAlarmEventListener(new ChatNotificationService(memberRepository, basicInformationService, chattingRequiredAlarmService, null)),
-                new RoommateScoreQueryEventListener(roommateScoreService),
+                new RoommateScoreQueryEventListener(new RoommateScoreQueryService(roommateScoreService)),
                 new LifeChatQueryEventListener(new LifeChatQueryService(memberLifePatternService, null, null, null, null, null)));
         chattingRequiredService = Mockito.spy(new ChattingRequiredServiceImpl(chattingRequiredRepository, events));
         chatRequestService = new ChatRequestServiceImpl(chattingRequiredService, events);
