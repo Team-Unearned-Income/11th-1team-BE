@@ -1,5 +1,7 @@
 package org.example.knockin.mate.service.impl;
 
+import org.example.knockin.chat.service.impl.ChattingScoreQueryService;
+import org.example.knockin.chat.service.impl.RoommateRequestChatService;
 import org.example.knockin.alarm.service.impl.RoommateRequestNotificationService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -140,7 +142,7 @@ class RoommateRequestServiceImplTest {
     void setUp() {
         eventContext = new AnnotationConfigApplicationContext();
         eventContext.registerBean(ChattingScoreServiceImpl.class, () -> chattingScoreService);
-        eventContext.register(ChattingScoreQueryEventListener.class);
+        eventContext.register(ChattingScoreQueryEventListener.class, ChattingScoreQueryService.class);
         BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, Mockito.mock(
                 BasicInformationFileRepository.class));
         MyRoomMateServiceImpl myRoomMateService = new MyRoomMateServiceImpl(
@@ -154,7 +156,7 @@ class RoommateRequestServiceImplTest {
                 new RoommateMatchingRequiredAlarmServiceImpl(alarmService);
         ReflectionTestUtils.setField(roommateMatchingRequiredAlarmService, "requestAlarmExpireDays", 7);
         eventContext.registerBean(RoommateRequestChatEventListener.class,
-                () -> new RoommateRequestChatEventListener(new ChatRoomMemberServiceImpl(chatRoomMemberRepository), messagingTemplate));
+                () -> new RoommateRequestChatEventListener(new RoommateRequestChatService(new ChatRoomMemberServiceImpl(chatRoomMemberRepository), messagingTemplate)));
         eventContext.registerBean(RoommateRequestAlarmEventListener.class,
                 () -> new RoommateRequestAlarmEventListener(new RoommateRequestNotificationService(memberRepository, roommateMatchingRequiredAlarmService, pushNotificationService)));
         eventContext.registerBean(MemberMateQueryEventListener.class,

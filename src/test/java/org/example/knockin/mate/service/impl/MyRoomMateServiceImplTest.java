@@ -1,5 +1,6 @@
 package org.example.knockin.mate.service.impl;
 
+import org.example.knockin.chat.service.impl.ChattingScoreQueryService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -102,7 +103,7 @@ class MyRoomMateServiceImplTest {
     void setUpEvents() {
         eventContext = new AnnotationConfigApplicationContext();
         eventContext.registerBean(ChattingScoreServiceImpl.class, () -> chattingScoreService);
-        eventContext.register(ChattingScoreQueryEventListener.class);
+        eventContext.register(ChattingScoreQueryEventListener.class, ChattingScoreQueryService.class);
         eventContext.registerBean(MemberChatQueryEventListener.class,
                 () -> new MemberChatQueryEventListener(new MemberChatQueryService(null, null, null, basicInformationService)));
         eventContext.registerBean(MemberPrivacyEventListener.class,
