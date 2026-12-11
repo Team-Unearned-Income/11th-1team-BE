@@ -8,7 +8,10 @@ import org.example.knockin.mate.entity.RoommateRequiredStatus;
 
 @Getter
 public class ChatRoommateStatusesQueryEvent extends SynchronousQueryEvent<Map<Long, ChatRoommateStatusesQueryEvent.Status>> {
-    public record Status(RoommateRequiredStatus status, boolean roommate) {}
+    public interface Status {
+        RoommateRequiredStatus status();
+        boolean roommate();
+    }
 
     private final List<Long> chatRoomIds;
 

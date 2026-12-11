@@ -12,11 +12,9 @@ public final class ChatDeletionIdsQueryEvent extends SynchronousQueryEvent<ChatD
         this.memberIds = List.copyOf(memberIds);
     }
 
-    public record Ids(List<Long> requestIds, List<Long> roomIds, List<Long> scoreIds) {
-        public Ids {
-            requestIds = List.copyOf(requestIds);
-            roomIds = List.copyOf(roomIds);
-            scoreIds = List.copyOf(scoreIds);
-        }
+    public interface Ids {
+        List<Long> requestIds();
+        List<Long> roomIds();
+        List<Long> scoreIds();
     }
 }

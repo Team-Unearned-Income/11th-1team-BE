@@ -18,6 +18,7 @@ import org.example.knockin.chat.entity.ChattingRequiredStatus;
 import org.example.knockin.chat.entity.ChattingRoom;
 import org.example.knockin.chat.repository.ChattingRoomRepository;
 import org.example.knockin.chat.repository.row.ChatRoomListRow;
+import org.example.knockin.chat.service.impl.ChattingRoomServiceImpl;
 import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.mate.entity.MyRoommate;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
@@ -29,6 +30,7 @@ import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
 import org.example.knockin.meta.entity.File;
 import org.example.knockin.meta.entity.FileType;
+import org.example.knockin.support.ChatRepositoryEventConfiguration;
 import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,9 +42,12 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({QueryDslConfig.class, org.example.knockin.support.ChatRepositoryEventConfiguration.class})
+@Import({QueryDslConfig.class, ChatRepositoryEventConfiguration.class})
 @DisplayName("채팅방 Repository")
 class ChattingRoomRepositoryTest {
+
+    @Autowired
+    private ChattingRoomServiceImpl queryService;
 
     private static final LocalDateTime CHAT_ROOM_CREATED_AT = LocalDateTime.of(2026, 6, 18, 12, 0);
 
@@ -69,7 +74,7 @@ class ChattingRoomRepositoryTest {
         entityManager.flush();
         entityManager.clear();
 
-        var rows = chattingRoomRepository.findListRowsByMemberId(viewer.getId());
+        var rows = queryService.findListRowsByMemberId(viewer.getId());
         assertThat(rows).hasSize(2);
         assertThat(findResponseByChatRoomId(rows, first.getId()).memberName()).isEqualTo("latest");
         assertThat(findResponseByChatRoomId(rows, first.getId()).memberProfileImageUrl()).isEqualTo("latest.jpg");
@@ -111,7 +116,7 @@ class ChattingRoomRepositoryTest {
         entityManager.clear();
 
         // When
-        List<ChatRoomListRow> responses = chattingRoomRepository.findListRowsByMemberId(viewer.getId());
+        List<ChatRoomListRow> responses = queryService.findListRowsByMemberId(viewer.getId());
 
         // Then
         assertThat(responses).hasSize(2);
@@ -154,7 +159,7 @@ class ChattingRoomRepositoryTest {
         entityManager.clear();
 
         // When
-        List<ChatRoomListRow> responses = chattingRoomRepository.findListRowsByMemberId(viewer.getId());
+        List<ChatRoomListRow> responses = queryService.findListRowsByMemberId(viewer.getId());
 
         // Then
         assertThat(responses).hasSize(1);
@@ -184,7 +189,7 @@ class ChattingRoomRepositoryTest {
         entityManager.clear();
 
         // When
-        List<ChatRoomListRow> responses = chattingRoomRepository.findListRowsByMemberId(viewer.getId());
+        List<ChatRoomListRow> responses = queryService.findListRowsByMemberId(viewer.getId());
 
         // Then
         assertThat(responses).hasSize(1);
@@ -221,7 +226,7 @@ class ChattingRoomRepositoryTest {
 
         // When
         ChatRoomListRow response =
-                chattingRoomRepository.findListRowsByMemberId(viewer.getId()).getFirst();
+                queryService.findListRowsByMemberId(viewer.getId()).getFirst();
 
         // Then
         assertThat(response.roommateStatus()).isEqualTo(RoommateRequiredStatus.PENDING);
@@ -254,7 +259,7 @@ class ChattingRoomRepositoryTest {
         entityManager.clear();
 
         // When
-        List<ChatRoomListRow> responses = chattingRoomRepository.findListRowsByMemberId(viewer.getId());
+        List<ChatRoomListRow> responses = queryService.findListRowsByMemberId(viewer.getId());
 
         // Then
         assertThat(responses).extracting(ChatRoomListRow::chatRoomId)
@@ -291,7 +296,7 @@ class ChattingRoomRepositoryTest {
         entityManager.clear();
 
         // When
-        List<ChatRoomListRow> responses = chattingRoomRepository.findListRowsByMemberId(viewer.getId());
+        List<ChatRoomListRow> responses = queryService.findListRowsByMemberId(viewer.getId());
 
         // Then
         assertThat(responses).isEmpty();

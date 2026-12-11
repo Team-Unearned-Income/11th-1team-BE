@@ -6,7 +6,12 @@ import org.example.knockin.global.event.SynchronousQueryEvent;
 
 @Getter
 public class RoomExtraOptionsQueryEvent extends SynchronousQueryEvent<List<RoomExtraOptionsQueryEvent.Info>> {
-    public record Info(Long id, String name, String imageUrl, boolean deleted) {}
+    public interface Info {
+        Long id();
+        String name();
+        String imageUrl();
+        boolean deleted();
+    }
     private final List<Long> optionIds;
 
     public RoomExtraOptionsQueryEvent(List<Long> optionIds) {

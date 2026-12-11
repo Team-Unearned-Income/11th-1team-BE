@@ -4,26 +4,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.example.knockin.room.entity.QOfferRoomType.offerRoomType;
-import static org.example.knockin.room.entity.QSeekerRoomType.seekerRoomType;
 import static org.example.knockin.room.entity.QRoomSeekerProfileRegion.roomSeekerProfileRegion;
+import static org.example.knockin.room.entity.QSeekerRoomType.seekerRoomType;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.ArrayList;
-import org.example.knockin.meta.event.FileDetailsQueryEvent;
-import org.example.knockin.meta.event.RegionHierarchyQueryEvent;
-import org.example.knockin.room.event.BoardRoomMetadataQueryEventListener;
-import org.example.knockin.room.event.RoomTypeCatalogQueryEvent;
-import org.example.knockin.room.event.RoomExtraOptionsQueryEvent;
-import org.example.knockin.room.repository.impl.RoomTypeRepositoryImpl;
-import org.junit.jupiter.api.BeforeEach;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.context.event.EventListener;
+import java.util.List;
 import org.example.knockin.meta.entity.File;
 import org.example.knockin.meta.entity.FileType;
 import org.example.knockin.meta.entity.Region;
+import org.example.knockin.meta.event.FileDetailsQueryEvent;
+import org.example.knockin.meta.event.RegionHierarchyQueryEvent;
+import org.example.knockin.meta.event.RoomMetadataQueryEventListener;
+import org.example.knockin.meta.repository.RoomMetadataQueryRepository;
+import org.example.knockin.meta.service.impl.RoomMetadataQueryService;
 import org.example.knockin.room.entity.OfferRoomType;
 import org.example.knockin.room.entity.RoomExtraOption;
 import org.example.knockin.room.entity.RoomExtraOptionFile;
@@ -34,24 +30,39 @@ import org.example.knockin.room.entity.RoomSeekerProfileRegion;
 import org.example.knockin.room.entity.RoomType;
 import org.example.knockin.room.entity.RoomTypeFile;
 import org.example.knockin.room.entity.SeekerRoomType;
+import org.example.knockin.room.event.BoardRoomMetadataQueryEventListener;
+import org.example.knockin.room.event.RoomExtraOptionsQueryEvent;
+import org.example.knockin.room.event.RoomTypeCatalogQueryEvent;
+import org.example.knockin.room.repository.impl.RoomTypeRepositoryImpl;
 import org.example.knockin.room.repository.row.MatchingOfferProfileRow;
 import org.example.knockin.room.repository.row.MatchingSeekerRegionRow;
+import org.example.knockin.room.service.impl.BoardRoomMetadataQueryService;
+import org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl;
+import org.example.knockin.room.service.impl.RoomOfferProfileServiceImpl;
+import org.example.knockin.room.service.impl.RoomSeekerProfileServiceImpl;
+import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.example.knockin.meta.event.RoomMetadataQueryEventListener;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.test.context.ContextConfiguration;
 
 @DataJpaTest
 @ContextConfiguration(classes = RoomProfileRepositoryTest.JpaTestConfiguration.class)
-@Import({RoomMetadataQueryEventListener.class, BoardRoomMetadataQueryEventListener.class})
+@Import({RoomExtraOptionServiceImpl.class, RoomTypeServiceImpl.class, RoomSeekerProfileServiceImpl.class, RoomOfferProfileServiceImpl.class, RoomMetadataQueryEventListener.class, RoomMetadataQueryService.class, RoomMetadataQueryRepository.class, BoardRoomMetadataQueryEventListener.class, BoardRoomMetadataQueryService.class, RoomMetadataRepository.class})
 class RoomProfileRepositoryTest {
+    @Autowired private RoomOfferProfileServiceImpl offerService;
+    @Autowired private RoomSeekerProfileServiceImpl seekerService;
+    @Autowired private RoomTypeServiceImpl typeService;
+    @Autowired private RoomExtraOptionServiceImpl optionService;
     @Autowired private EntityManager entityManager;
     @Autowired private JPAQueryFactory queryFactory;
     @Autowired private RoomProfileRepository profileRepository;
@@ -83,7 +94,7 @@ class RoomProfileRepositoryTest {
                 .containsExactly(offer.getId());
         assertThat(profileRepository.isExsitRoomProfile(10L)).isTrue();
         assertThat(profileRepository.isExsitRoomProfile(999L)).isFalse();
-        assertThat(offerRepository.findAllOfferProfileByMemberIdIn(List.of(10L)))
+        assertThat(offerService.findAllOfferProfileByMemberIdIn(List.of(10L)))
                 .extracting(MatchingOfferProfileRow::memberId, MatchingOfferProfileRow::regionName,
                         MatchingOfferProfileRow::parentRegionName, MatchingOfferProfileRow::grandParentRegionName,
                         MatchingOfferProfileRow::roomTypeName)
@@ -94,14 +105,14 @@ class RoomProfileRepositoryTest {
                     assertThat(row.minDeposit()).isEqualTo(100);
                     assertThat(row.maxMonthlyRent()).isEqualTo(80);
                 });
-        assertThat(seekerRepository.findAllSeekerRegionByMemberIdIn(List.of(20L)))
+        assertThat(seekerService.findAllSeekerRegionByMemberIdIn(List.of(20L)))
                 .extracting(MatchingSeekerRegionRow::memberId, MatchingSeekerRegionRow::regionName,
                         MatchingSeekerRegionRow::parentRegionName, MatchingSeekerRegionRow::grandParentRegionName)
                 .containsExactly(tuple(20L, "역삼동", "강남구", "서울"));
         assertThat(seekerRepository.findAllSeekerRoomTypeByMemberIdIn(List.of(20L)))
                 .singleElement().satisfies(row -> assertThat(row.roomTypeName()).isEqualTo("원룸"));
-        assertThat(offerRepository.findAllOfferProfileByMemberIdIn(List.of(20L))).isEmpty();
-        assertThat(seekerRepository.findAllSeekerRegionByMemberIdIn(List.of(10L))).isEmpty();
+        assertThat(offerService.findAllOfferProfileByMemberIdIn(List.of(20L))).isEmpty();
+        assertThat(seekerService.findAllSeekerRegionByMemberIdIn(List.of(10L))).isEmpty();
     }
 
     @Test
@@ -116,10 +127,10 @@ class RoomProfileRepositoryTest {
         entityManager.flush();
         entityManager.clear();
 
-        assertThat(typeRepository.findAllByIsDeleted(false)).extracting("id", "image")
+        assertThat(typeService.findAllByIsDeleted(false)).extracting("id", "image")
                 .containsExactlyInAnyOrder(tuple(withImage.getId(), "saved-room.png"),
                         tuple(withoutImage.getId(), null));
-        assertThat(optionRepository.findAllByIsDeleted(false)).extracting("id", "image")
+        assertThat(optionService.findAllByIsDeleted(false)).extracting("id", "image")
                 .containsExactly(tuple(option.getId(), "saved-room.png"));
         assertThat(new RoomTypeCatalogQueryEvent().publish(eventPublisher).get(withImage.getId()).imageUrl())
                 .isEqualTo("saved-room.png");
@@ -172,7 +183,7 @@ class RoomProfileRepositoryTest {
         entityManager.flush();
         entityManager.clear();
 
-        assertThat(offerRepository.findAllOfferProfileByMemberIdIn(List.of(10L, 20L, 30L)))
+        assertThat(offerService.findAllOfferProfileByMemberIdIn(List.of(10L, 20L, 30L)))
                 .extracting(MatchingOfferProfileRow::memberId, MatchingOfferProfileRow::regionName,
                         MatchingOfferProfileRow::parentRegionName, MatchingOfferProfileRow::grandParentRegionName,
                         MatchingOfferProfileRow::roomTypeName)
@@ -182,7 +193,7 @@ class RoomProfileRepositoryTest {
         assertThat(queries.regions.getFirst().getRegionIds()).containsExactlyInAnyOrder(district.getId(), -1L);
 
         queries.regions.clear();
-        assertThat(seekerRepository.findAllSeekerRegionByMemberIdIn(List.of(40L)))
+        assertThat(seekerService.findAllSeekerRegionByMemberIdIn(List.of(40L)))
                 .extracting(MatchingSeekerRegionRow::regionName, MatchingSeekerRegionRow::parentRegionName,
                         MatchingSeekerRegionRow::grandParentRegionName)
                 .containsExactlyInAnyOrder(tuple("서울", null, null), tuple("강남구", "서울", null));
@@ -208,14 +219,14 @@ class RoomProfileRepositoryTest {
         entityManager.flush();
         entityManager.clear();
 
-        assertThat(typeRepository.findAllByIsDeleted(false)).extracting("id", "image")
+        assertThat(typeService.findAllByIsDeleted(false)).extracting("id", "image")
                 .containsExactlyInAnyOrder(tuple(type.getId(), "old.png"), tuple(type.getId(), "deleted.png"),
                         tuple(missingFileType.getId(), null), tuple(noImageType.getId(), null));
         assertThat(queries.files).hasSize(1);
         assertThat(queries.files.getFirst().getFileIds())
                 .containsExactlyInAnyOrder(oldImage.getId(), deletedImage.getId(), -1L);
         queries.files.clear();
-        assertThat(optionRepository.findAllByIsDeleted(false)).extracting("id", "image")
+        assertThat(optionService.findAllByIsDeleted(false)).extracting("id", "image")
                 .containsExactlyInAnyOrder(tuple(option.getId(), "old.png"), tuple(option.getId(), "deleted.png"),
                         tuple(noImageOption.getId(), null));
         assertThat(queries.files).hasSize(1);
@@ -238,13 +249,13 @@ class RoomProfileRepositoryTest {
         RoomExtraOption option = persist(RoomExtraOption.builder().name("냉장고").build());
         entityManager.flush();
 
-        assertThat(typeRepository.findAllByIsDeleted(false)).extracting("id", "image")
+        assertThat(typeService.findAllByIsDeleted(false)).extracting("id", "image")
                 .containsExactly(tuple(type.getId(), null));
-        assertThat(optionRepository.findAllByIsDeleted(false)).extracting("id", "image")
+        assertThat(optionService.findAllByIsDeleted(false)).extracting("id", "image")
                 .containsExactly(tuple(option.getId(), null));
-        assertThat(offerRepository.findAllOfferProfileByMemberIdIn(List.of())).isEmpty();
-        assertThat(seekerRepository.findAllSeekerRegionByMemberIdIn(List.of())).isEmpty();
-        assertThat(offerRepository.findAllOfferProfileByMemberIdIn(List.of(999L))).isEmpty();
+        assertThat(offerService.findAllOfferProfileByMemberIdIn(List.of())).isEmpty();
+        assertThat(seekerService.findAllSeekerRegionByMemberIdIn(List.of())).isEmpty();
+        assertThat(offerService.findAllOfferProfileByMemberIdIn(List.of(999L))).isEmpty();
         assertThat(queries.files).isEmpty();
         assertThat(queries.regions).isEmpty();
     }
@@ -255,12 +266,12 @@ class RoomProfileRepositoryTest {
         RoomType type = persist(RoomType.builder().name("원룸").build());
         persist(RoomTypeFile.builder().roomType(type).fileId(image.getId()).build());
         entityManager.flush();
-        RoomTypeRepositoryImpl missingListener = new RoomTypeRepositoryImpl(queryFactory, event -> {});
+        var missingListener = new RoomTypeServiceImpl(event -> {}, typeRepository, null, null, null);
         assertThatThrownBy(() -> missingListener.findAllByIsDeleted(false))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("FileDetailsQueryEvent");
 
         IllegalStateException failure = new IllegalStateException("파일 조회 실패");
-        RoomTypeRepositoryImpl failingListener = new RoomTypeRepositoryImpl(queryFactory, event -> { throw failure; });
+        var failingListener = new RoomTypeServiceImpl(event -> { throw failure; }, typeRepository, null, null, null);
         assertThatThrownBy(() -> failingListener.findAllByIsDeleted(false)).isSameAs(failure);
     }
 

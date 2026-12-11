@@ -11,11 +11,13 @@ import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
 import org.example.knockin.chat.repository.ChattingRequiredRepository;
 import org.example.knockin.chat.repository.row.ChatRequestListRow;
+import org.example.knockin.chat.service.impl.ChattingRequiredServiceImpl;
 import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.member.entity.BasicInformation;
 import org.example.knockin.member.entity.Gender;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.support.ChatRepositoryEventConfiguration;
 import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,9 +28,12 @@ import org.springframework.test.context.ActiveProfiles;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({QueryDslConfig.class, org.example.knockin.support.ChatRepositoryEventConfiguration.class})
+@Import({QueryDslConfig.class, ChatRepositoryEventConfiguration.class})
 @DisplayName("채팅 요청 리포지토리")
 class ChattingRequiredRepositoryTest {
+
+    @Autowired
+    private ChattingRequiredServiceImpl queryService;
 
     private static final LocalDateTime OLDER_REQUEST_CREATED_AT = LocalDateTime.of(2026, 6, 23, 10, 0);
     private static final LocalDateTime LATEST_REQUEST_CREATED_AT = LocalDateTime.of(2026, 6, 23, 11, 0);
@@ -108,7 +113,7 @@ class ChattingRequiredRepositoryTest {
         entityManager.clear();
 
         // When
-        List<ChatRequestListRow> rows = chattingRequiredRepository.findAllPendingByRequesteeId(requestee.getId());
+        List<ChatRequestListRow> rows = queryService.findAllPendingByRequesteeId(requestee.getId());
 
         // Then
         assertThat(rows).hasSize(2);

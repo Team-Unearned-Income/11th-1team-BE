@@ -9,14 +9,10 @@ import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeight
 
 @Getter
 public class MemberBoardLifestyleQueryEvent extends SynchronousQueryEvent<MemberBoardLifestyleQueryEvent.Details> {
-    public record Details(List<MatchingLifestyleRow> lifestyles,
-                          List<MatchingPreferenceConditionRow> conditions,
-                          List<MatchingPreferenceConditionWeightRow> weights) {
-        public Details {
-            lifestyles = List.copyOf(lifestyles);
-            conditions = List.copyOf(conditions);
-            weights = List.copyOf(weights);
-        }
+    public interface Details {
+        List<MatchingLifestyleRow> lifestyles();
+        List<MatchingPreferenceConditionRow> conditions();
+        List<MatchingPreferenceConditionWeightRow> weights();
     }
     private final Long memberId;
     private final boolean editForm;

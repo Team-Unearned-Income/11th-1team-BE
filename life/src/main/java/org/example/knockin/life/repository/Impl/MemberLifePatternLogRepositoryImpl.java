@@ -21,6 +21,16 @@ public class MemberLifePatternLogRepositoryImpl implements MemberLifePatternLogR
     private final JPAQueryFactory jpaQueryFactory;
 
     @Override
+    public List<Long> findDegreeIdsByMemberId(Long memberId) {
+        return jpaQueryFactory
+                .select(memberLifePatternLog.memberLifePatternLogDegree.id)
+                .distinct()
+                .from(memberLifePatternLog)
+                .where(memberLifePatternLog.memberId.eq(memberId))
+                .fetch();
+    }
+
+    @Override
     public List<MemberLifePatternLog> findLatestLogsWithFetchByMemberId(Long memberId) {
         QMemberLifePatternLog subLog = new QMemberLifePatternLog("subLog");
         QMemberLifePatternLogDegree subDegree = new QMemberLifePatternLogDegree("subDegree");

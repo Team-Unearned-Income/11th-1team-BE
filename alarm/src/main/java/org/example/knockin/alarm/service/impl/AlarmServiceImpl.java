@@ -50,6 +50,16 @@ public class AlarmServiceImpl {
 
     @Transactional
     public void sendToClient(Long memberId, String eventName, Alarm alarm) {
+        saveAndSendToClient(memberId, eventName, alarm);
+    }
+
+    // AFTER_COMMIT에서는 기존 트랜잭션이 종료되었으므로 새 트랜잭션에서 알림을 저장한다.
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void sendToClientAfterCommit(Long memberId, String eventName, Alarm alarm) {
+        saveAndSendToClient(memberId, eventName, alarm);
+    }
+
+    private void saveAndSendToClient(Long memberId, String eventName, Alarm alarm) {
         alarmRepository.save(alarm);
         SseEmitter sseEmitter = sseEmitterMap.get(memberId);
         if (sseEmitter == null) return;

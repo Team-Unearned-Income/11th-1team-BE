@@ -3,6 +3,7 @@ package org.example.knockin.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -18,6 +19,8 @@ import org.example.knockin.meta.event.BoardFileEventListener;
 import org.example.knockin.meta.event.ChatFileEventListener;
 import org.example.knockin.meta.repository.FileRepository;
 import org.example.knockin.meta.service.FileService;
+import org.example.knockin.meta.service.impl.BoardFileService;
+import org.example.knockin.meta.service.impl.ChatFileService;
 import org.example.knockin.support.ChatEventTestPublisher;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -48,7 +52,7 @@ class RoommateBoardFileServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        events = new ChatEventTestPublisher(new BoardFileEventListener(fileService, fileRepository), new ChatFileEventListener(fileService, fileRepository));
+        events = new ChatEventTestPublisher(new BoardFileEventListener(new BoardFileService(fileService, fileRepository)), new ChatFileEventListener(new ChatFileService(fileService, fileRepository)));
         roommateBoardFileService = new RoommateBoardFileServiceImpl(roommateBoardFileRepository, events);
     }
 
@@ -62,8 +66,8 @@ class RoommateBoardFileServiceImplTest {
     void saveAllUploadsFilesAndSavesBoardFilesInOrder() throws IOException {
         // Given
         RoommateBoard board = RoommateBoard.builder().id(1L).build();
-        MultipartFile thumbnailPart = org.mockito.Mockito.mock(MultipartFile.class);
-        MultipartFile roomPart = org.mockito.Mockito.mock(MultipartFile.class);
+        MultipartFile thumbnailPart = Mockito.mock(MultipartFile.class);
+        MultipartFile roomPart = Mockito.mock(MultipartFile.class);
         File thumbnailFile = createFile("thumbnail.jpg");
         File roomFile = createFile("room.jpg");
         when(fileService.save(thumbnailPart, FileType.ROOMMATE_BOARD_IMAGE)).thenReturn(thumbnailFile);
@@ -107,17 +111,18 @@ class RoommateBoardFileServiceImplTest {
     }
 
     @Test
-    @DisplayName("게시글 파일 상세 조회는 게시글 ID로 Repository에 위임한다")
-    void findFileDetailDtoByBoardIdDelegatesToRepository() {
+    @DisplayName("게시글 파일이 없으면 빈 목록을 반환하고 파일 정보를 조회하지 않는다")
+    void findFileDetailDtoByBoardIdSkipsMetadataLookupWhenEmpty() {
         // Given
         Long boardId = 1L;
-        when(roommateBoardFileRepository.getFileDetailDtoByBoardId(boardId)).thenReturn(List.of());
+        when(roommateBoardFileRepository.findFileRowsByBoardId(boardId)).thenReturn(List.of());
 
         // When
-        roommateBoardFileService.findFileDetailDtoByBoardId(boardId);
+        assertThat(roommateBoardFileService.findFileDetailDtoByBoardId(boardId)).isEmpty();
 
         // Then
-        verify(roommateBoardFileRepository).getFileDetailDtoByBoardId(boardId);
+        verify(roommateBoardFileRepository).findFileRowsByBoardId(boardId);
+        verifyNoInteractions(fileRepository, fileService);
     }
 
     @Test
@@ -125,7 +130,7 @@ class RoommateBoardFileServiceImplTest {
     void saveStoresBoardFileWithUploadedFile() throws IOException {
         // Given
         RoommateBoard board = RoommateBoard.builder().id(1L).build();
-        MultipartFile multipartFile = org.mockito.Mockito.mock(MultipartFile.class);
+        MultipartFile multipartFile = Mockito.mock(MultipartFile.class);
         File savedFile = createFile("room.jpg");
         when(fileService.save(multipartFile, FileType.ROOMMATE_BOARD_IMAGE)).thenReturn(savedFile);
         when(roommateBoardFileRepository.save(any(RoommateBoardFile.class)))

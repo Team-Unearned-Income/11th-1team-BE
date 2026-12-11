@@ -8,12 +8,9 @@ import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeight
 
 @Getter
 public class MatchingPreferencesQueryEvent extends SynchronousQueryEvent<MatchingPreferencesQueryEvent.Details> {
-    public record Details(List<MatchingPreferenceConditionRow> conditions,
-                          List<MatchingPreferenceConditionWeightRow> weights) {
-        public Details {
-            conditions = List.copyOf(conditions);
-            weights = List.copyOf(weights);
-        }
+    public interface Details {
+        List<MatchingPreferenceConditionRow> conditions();
+        List<MatchingPreferenceConditionWeightRow> weights();
     }
 
     private final List<Long> memberIds;

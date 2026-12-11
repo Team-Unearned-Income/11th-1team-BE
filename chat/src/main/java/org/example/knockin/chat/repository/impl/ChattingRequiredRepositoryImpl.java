@@ -7,25 +7,18 @@ import static org.example.knockin.chat.entity.QChattingRoom.chattingRoom;
 import static org.example.knockin.chat.entity.QChattingScore.chattingScore;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.board.event.MemberBoardIdsQueryEvent;
 import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
 import org.example.knockin.chat.repository.ChattingRequiredRepositoryCustom;
-import org.example.knockin.chat.repository.row.ChatRequestListRow;
-import org.example.knockin.member.event.ExistingMemberIdsQueryEvent;
-import org.example.knockin.member.event.MemberChatProfilesQueryEvent;
-import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
 public class ChattingRequiredRepositoryImpl implements ChattingRequiredRepositoryCustom {
     private final JPAQueryFactory jpaQueryFactory;
-    private final ApplicationEventPublisher publisher;
 
     @Override
     public List<Long> findIdsForMembers(List<Long> memberIds) {
@@ -50,10 +43,9 @@ public class ChattingRequiredRepositoryImpl implements ChattingRequiredRepositor
     }
 
     @Override
-    public void deleteForMembers(List<Long> memberIds) {
+    public void deleteForMembers(List<Long> memberIds, List<Long> boardIds) {
         if (memberIds.isEmpty()) return;
 
-        List<Long> boardIds = new MemberBoardIdsQueryEvent(memberIds).publish(publisher);
         if (!boardIds.isEmpty()) {
             jpaQueryFactory.update(chattingRequired).setNull(chattingRequired.roommateBoardId)
                     .where(chattingRequired.roommateBoardId.in(boardIds)).execute();
@@ -92,21 +84,11 @@ public class ChattingRequiredRepositoryImpl implements ChattingRequiredRepositor
     }
 
     @Override
-    public List<ChatRequestListRow> findAllPendingByRequesteeId(Long requesteeId) {
+    public List<ChattingRequired> findPendingByRequesteeId(Long requesteeId) {
         List<ChattingRequired> requests = jpaQueryFactory.selectFrom(chattingRequired)
                 .where(chattingRequired.requesteeId.eq(requesteeId),
                         chattingRequired.status.eq(ChattingRequiredStatus.PENDING))
                 .orderBy(chattingRequired.createdAt.desc(), chattingRequired.id.desc()).fetch();
-        if (requests.isEmpty()) return List.of();
-        List<Long> requesterIds = requests.stream().map(ChattingRequired::getRequesterId).distinct().toList();
-        Set<Long> existingIds = new HashSet<>(new ExistingMemberIdsQueryEvent(requesterIds).publish(publisher));
-        Map<Long, ChattingRoomBasicInfoRow> profiles = new MemberChatProfilesQueryEvent(requesterIds).publish(publisher).stream()
-                .collect(Collectors.toMap(ChattingRoomBasicInfoRow::memberId, profile -> profile));
-        return requests.stream().filter(request -> existingIds.contains(request.getRequesterId())).map(request -> {
-            ChattingRoomBasicInfoRow profile = profiles.get(request.getRequesterId());
-            return new ChatRequestListRow(request.getId(), request.getStatus(), request.getRequesterId(),
-                    profile == null ? null : profile.name(), profile == null ? null : profile.birth(),
-                    profile == null ? null : profile.gender(), request.getCreatedAt());
-        }).toList();
+        return requests;
     }
 }

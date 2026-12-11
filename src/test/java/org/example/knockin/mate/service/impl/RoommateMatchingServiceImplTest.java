@@ -1,5 +1,7 @@
 package org.example.knockin.mate.service.impl;
 
+import org.example.knockin.util.service.impl.RoommateScoreQueryService;
+import org.example.knockin.room.service.impl.MatchingRoomProfilesQueryService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -10,50 +12,52 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
-import org.example.knockin.member.event.MemberMateQueryEventListener;
-import org.example.knockin.member.event.MemberChatQueryEventListener;
-import org.example.knockin.member.event.MemberInterestEventListener;
-import org.example.knockin.life.event.LifeChatQueryEventListener;
-import org.example.knockin.life.event.MatchingPreferencesQueryEventListener;
-import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.example.knockin.declaration.service.impl.DeclarationServiceImpl;
-import org.example.knockin.util.dto.Compatibility;
-import org.example.knockin.util.dto.MatchDetailDto;
-import org.example.knockin.util.dto.MatchDto;
-import org.example.knockin.util.dto.MatchListDto;
 import org.example.knockin.declaration.dto.MemberReportDto;
-import org.example.knockin.verification.entity.AuthenticationType;
-import org.example.knockin.life.service.impl.MemberLifePatternService;
-import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
-import org.example.knockin.life.entity.LifePatternType;
-import org.example.knockin.mate.service.impl.RoommateMatchingServiceImpl;
-import org.example.knockin.member.entity.Gender;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.declaration.entity.MemberDeclaration;
-import org.example.knockin.member.entity.MemberInterest;
-import org.example.knockin.member.service.impl.MemberInterestServiceImpl;
-import org.example.knockin.room.entity.RoomProfileType;
+import org.example.knockin.declaration.event.MemberReportRequestedEvent;
+import org.example.knockin.declaration.event.MemberReportRequestedEventListener;
+import org.example.knockin.declaration.repository.MemberDeclarationRepository;
+import org.example.knockin.declaration.service.DeclarationService;
+import org.example.knockin.declaration.service.impl.DeclarationServiceImpl;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.CommonErrorCode;
 import org.example.knockin.global.exception.MemberErrorCode;
 import org.example.knockin.global.util.DateUtils;
-import org.example.knockin.verification.repository.AuthenticationRepository;
-import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
+import org.example.knockin.life.entity.LifePatternType;
+import org.example.knockin.life.event.LifeChatQueryEventListener;
+import org.example.knockin.life.event.MatchingPreferencesQueryEventListener;
 import org.example.knockin.life.repository.MemberLifePatternRepository;
 import org.example.knockin.life.repository.PreferenceConditionRepository;
 import org.example.knockin.life.repository.PreferenceConditionWeightRepository;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeightRow;
-import org.example.knockin.declaration.repository.MemberDeclarationRepository;
+import org.example.knockin.life.service.impl.LifeChatQueryService;
+import org.example.knockin.life.service.impl.MatchingPreferencesQueryService;
+import org.example.knockin.life.service.impl.MemberLifePatternService;
+import org.example.knockin.life.service.impl.PreferenceConditionServiceImpl;
+import org.example.knockin.mate.service.impl.RoommateMatchingServiceImpl;
+import org.example.knockin.member.entity.Gender;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.entity.MemberInterest;
+import org.example.knockin.member.event.MemberChatQueryEventListener;
+import org.example.knockin.member.event.MemberInterestEventListener;
+import org.example.knockin.member.event.MemberMateQueryEventListener;
 import org.example.knockin.member.repository.MemberInterestRepository;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.row.MatchingBasicInfoRow;
+import org.example.knockin.member.service.impl.MemberChatQueryService;
+import org.example.knockin.member.service.impl.MemberInterestQueryService;
+import org.example.knockin.member.service.impl.MemberInterestServiceImpl;
+import org.example.knockin.member.service.impl.MemberMateQueryService;
+import org.example.knockin.room.entity.RoomProfileType;
+import org.example.knockin.room.event.MatchingRoomProfilesQueryEvent;
+import org.example.knockin.room.event.MatchingRoomProfilesQueryEventListener;
 import org.example.knockin.room.repository.RoomOfferProfileRepository;
 import org.example.knockin.room.repository.RoomSeekerProfileRepository;
 import org.example.knockin.room.repository.row.MatchingOfferProfileRow;
@@ -62,24 +66,28 @@ import org.example.knockin.room.repository.row.MatchingSeekerRegionRow;
 import org.example.knockin.room.repository.row.MatchingSeekerRoomTypeRow;
 import org.example.knockin.room.service.impl.RoomOfferProfileServiceImpl;
 import org.example.knockin.room.service.impl.RoomSeekerProfileServiceImpl;
+import org.example.knockin.util.dto.Compatibility;
+import org.example.knockin.util.dto.MatchDetailDto;
+import org.example.knockin.util.dto.MatchDto;
+import org.example.knockin.util.dto.MatchListDto;
+import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import org.example.knockin.util.service.RoommateScoreService;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.AfterEach;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.example.knockin.room.event.MatchingRoomProfilesQueryEvent;
-import org.example.knockin.verification.event.MemberAuthenticationsQueryEvent;
+import org.example.knockin.verification.entity.AuthenticationType;
 import org.example.knockin.verification.event.MemberAuthenticationTypesQueryEvent;
-import org.example.knockin.declaration.event.MemberReportRequestedEvent;
-import org.example.knockin.room.event.MatchingRoomProfilesQueryEventListener;
+import org.example.knockin.verification.event.MemberAuthenticationsQueryEvent;
 import org.example.knockin.verification.event.MemberAuthenticationsQueryEventListener;
-import org.example.knockin.declaration.event.MemberReportRequestedEventListener;
-import org.example.knockin.declaration.service.DeclarationService;
+import org.example.knockin.verification.repository.AuthenticationRepository;
+import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
+import org.example.knockin.verification.service.impl.MemberAuthenticationsQueryService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.data.domain.Slice;
 
 @ExtendWith(MockitoExtension.class)
@@ -96,10 +104,10 @@ class RoommateMatchingServiceImplTest {
     private MemberDeclarationRepository memberDeclarationRepository;
 
     @Mock
-    private RoomSeekerProfileRepository roomSeekerProfileRepository;
+    private RoomSeekerProfileServiceImpl roomSeekerProfileService;
 
     @Mock
-    private RoomOfferProfileRepository roomOfferProfileRepository;
+    private RoomOfferProfileServiceImpl roomOfferProfileService;
 
     @Mock
     private MemberLifePatternRepository memberLifePatternRepository;
@@ -138,26 +146,26 @@ class RoommateMatchingServiceImplTest {
         );
         eventContext = new AnnotationConfigApplicationContext();
         eventContext.registerBean(RoomSeekerProfileServiceImpl.class,
-                () -> new RoomSeekerProfileServiceImpl(roomSeekerProfileRepository));
+                () -> roomSeekerProfileService);
         eventContext.registerBean(RoomOfferProfileServiceImpl.class,
-                () -> new RoomOfferProfileServiceImpl(roomOfferProfileRepository));
+                () -> roomOfferProfileService);
         eventContext.registerBean(AuthenticationRepository.class, () -> authenticationRepository);
         eventContext.registerBean(DeclarationService.class,
                 () -> new DeclarationServiceImpl(memberDeclarationRepository, null));
-        eventContext.register(MatchingRoomProfilesQueryEventListener.class,
-                MemberAuthenticationsQueryEventListener.class, MemberReportRequestedEventListener.class);
+        eventContext.register(MatchingRoomProfilesQueryEventListener.class, MatchingRoomProfilesQueryService.class,
+                MemberAuthenticationsQueryEventListener.class, MemberAuthenticationsQueryService.class, MemberReportRequestedEventListener.class);
         eventContext.registerBean(MemberMateQueryEventListener.class,
-                () -> new MemberMateQueryEventListener(memberRepository, null));
+                () -> new MemberMateQueryEventListener(new MemberMateQueryService(memberRepository, null)));
         eventContext.registerBean(MemberChatQueryEventListener.class,
-                () -> new MemberChatQueryEventListener(memberRepository, null, null, null));
+                () -> new MemberChatQueryEventListener(new MemberChatQueryService(memberRepository, null, null, null)));
         eventContext.registerBean(MemberInterestEventListener.class,
-                () -> new MemberInterestEventListener(memberRepository, new MemberInterestServiceImpl(memberInterestRepository)));
+                () -> new MemberInterestEventListener(new MemberInterestQueryService(memberRepository, new MemberInterestServiceImpl(memberInterestRepository))));
         eventContext.registerBean(LifeChatQueryEventListener.class,
-                () -> new LifeChatQueryEventListener(memberLifePatternService, null, null, null, null, null, null));
+                () -> new LifeChatQueryEventListener(new LifeChatQueryService(memberLifePatternService, null, null, null, null, null)));
         eventContext.registerBean(MatchingPreferencesQueryEventListener.class,
-                () -> new MatchingPreferencesQueryEventListener(preferenceConditionService, null, null, null, null));
+                () -> new MatchingPreferencesQueryEventListener(new MatchingPreferencesQueryService(preferenceConditionService, null, null, null, null)));
         eventContext.registerBean(RoommateScoreQueryEventListener.class,
-                () -> new RoommateScoreQueryEventListener(roommateScoreService));
+                () -> new RoommateScoreQueryEventListener(new RoommateScoreQueryService(roommateScoreService)));
         eventContext.refresh();
 
         roommateMatchingService = new RoommateMatchingServiceImpl(eventContext);
@@ -385,13 +393,13 @@ class RoommateMatchingServiceImplTest {
                         new MatchingBasicInfoRow(2L, "seeker-profile.png", "시커", seekerBirth, Gender.FEMALE, 102L, RoomProfileType.SEEKER),
                         new MatchingBasicInfoRow(3L, "next-profile.png", "다음", LocalDate.of(2001, 3, 3), Gender.MALE, 103L, RoomProfileType.OFFER)
                 ));
-        when(roomOfferProfileRepository.findAllOfferProfileByMemberIdIn(List.of(1L, 2L)))
+        when(roomOfferProfileService.findAllOfferProfileByMemberIdIn(List.of(1L, 2L)))
                 .thenReturn(List.of(new MatchingOfferProfileRow(1L, 500, 45, "역삼동", "강남구", "서울특별시", "원룸")));
-        when(roomSeekerProfileRepository.findAllSeekerProfileByMemberIdIn(List.of(1L, 2L)))
+        when(roomSeekerProfileService.findAllSeekerProfileByMemberIdIn(List.of(1L, 2L)))
                 .thenReturn(List.of(new MatchingSeekerProfileRow(2L, 300, 1000, 30, 70)));
-        when(roomSeekerProfileRepository.findAllSeekerRegionByMemberIdIn(List.of(1L, 2L)))
+        when(roomSeekerProfileService.findAllSeekerRegionByMemberIdIn(List.of(1L, 2L)))
                 .thenReturn(List.of(new MatchingSeekerRegionRow(2L, "성수동", "성동구", "서울특별시")));
-        when(roomSeekerProfileRepository.findAllSeekerRoomTypeByMemberIdIn(List.of(1L, 2L)))
+        when(roomSeekerProfileService.findAllSeekerRoomTypeByMemberIdIn(List.of(1L, 2L)))
                 .thenReturn(List.of(new MatchingSeekerRoomTypeRow(2L, "투룸")));
         when(memberLifePatternRepository.findAllLifestyleByMemberIdIn(List.of(1L, 2L)))
                 .thenReturn(List.of(
@@ -460,8 +468,8 @@ class RoommateMatchingServiceImplTest {
         assertThat(seeker.getAuthentications()).containsExactly(AuthenticationType.COMPANY);
 
         verify(memberRepository).findMatchingBasicRow(List.of(99L, viewerId), 3, null, viewerId);
-        verify(roomOfferProfileRepository).findAllOfferProfileByMemberIdIn(List.of(1L, 2L));
-        verify(roomSeekerProfileRepository).findAllSeekerProfileByMemberIdIn(List.of(1L, 2L));
+        verify(roomOfferProfileService).findAllOfferProfileByMemberIdIn(List.of(1L, 2L));
+        verify(roomSeekerProfileService).findAllSeekerProfileByMemberIdIn(List.of(1L, 2L));
         verify(authenticationRepository).findAcceptedByMemberIds(List.of(1L, 2L));
     }
 
@@ -483,8 +491,8 @@ class RoommateMatchingServiceImplTest {
         assertThat(response.hasNext()).isFalse();
         verify(memberRepository).findMatchingBasicRow(List.of(viewerId), 21, null, viewerId);
         verifyNoInteractions(
-                roomOfferProfileRepository,
-                roomSeekerProfileRepository,
+                roomOfferProfileService,
+                roomSeekerProfileService,
                 memberLifePatternRepository,
                 preferenceConditionRepository,
                 preferenceConditionWeightRepository,
@@ -509,11 +517,11 @@ class RoommateMatchingServiceImplTest {
                         101L,
                         RoomProfileType.OFFER
                 )));
-        when(roomOfferProfileRepository.findAllOfferProfileByMemberIdIn(List.of(1L)))
+        when(roomOfferProfileService.findAllOfferProfileByMemberIdIn(List.of(1L)))
                 .thenReturn(List.of(new MatchingOfferProfileRow(1L, 500, 45, "역삼동", "강남구", "서울특별시", "원룸")));
-        when(roomSeekerProfileRepository.findAllSeekerProfileByMemberIdIn(List.of(1L))).thenReturn(List.of());
-        when(roomSeekerProfileRepository.findAllSeekerRegionByMemberIdIn(List.of(1L))).thenReturn(List.of());
-        when(roomSeekerProfileRepository.findAllSeekerRoomTypeByMemberIdIn(List.of(1L))).thenReturn(List.of());
+        when(roomSeekerProfileService.findAllSeekerProfileByMemberIdIn(List.of(1L))).thenReturn(List.of());
+        when(roomSeekerProfileService.findAllSeekerRegionByMemberIdIn(List.of(1L))).thenReturn(List.of());
+        when(roomSeekerProfileService.findAllSeekerRoomTypeByMemberIdIn(List.of(1L))).thenReturn(List.of());
         when(memberLifePatternRepository.findAllLifestyleByMemberIdIn(List.of(1L))).thenReturn(List.of());
         when(preferenceConditionRepository.findAllPreferenceConditionByMemberIdIn(List.of(1L))).thenReturn(List.of());
         when(preferenceConditionWeightRepository.findAllPreferenceConditionWeightByMemberIdIn(List.of(1L))).thenReturn(List.of());
@@ -581,7 +589,7 @@ class RoommateMatchingServiceImplTest {
                 )));
         when(authenticationRepository.getAcceptedAuthenticationTypeByMemberId(targetMemberId))
                 .thenReturn(List.of(AuthenticationType.STUDENT));
-        when(roomOfferProfileRepository.findAllOfferProfileByMemberIdIn(List.of(targetMemberId)))
+        when(roomOfferProfileService.findAllOfferProfileByMemberIdIn(List.of(targetMemberId)))
                 .thenReturn(List.of(new MatchingOfferProfileRow(targetMemberId, 500, 45, "역삼동", "강남구", "서울특별시", "원룸")));
         when(memberLifePatternRepository.findAllLifestyleByMemberIdIn(List.of(targetMemberId)))
                 .thenReturn(List.of(new MatchingLifestyleRow(
@@ -621,7 +629,7 @@ class RoommateMatchingServiceImplTest {
         assertThat(response.getAuthentications()).containsExactly(AuthenticationType.STUDENT);
         assertThat(response.getCompatibility().getTotalScore()).isEqualTo(87);
         assertThat(response.isMine()).isFalse();
-        verifyNoInteractions(roomSeekerProfileRepository);
+        verifyNoInteractions(roomSeekerProfileService);
     }
 
     @Test
@@ -642,11 +650,11 @@ class RoommateMatchingServiceImplTest {
                         RoomProfileType.SEEKER
                 )));
         when(authenticationRepository.getAcceptedAuthenticationTypeByMemberId(targetMemberId)).thenReturn(List.of());
-        when(roomSeekerProfileRepository.findAllSeekerProfileByMemberIdIn(List.of(targetMemberId)))
+        when(roomSeekerProfileService.findAllSeekerProfileByMemberIdIn(List.of(targetMemberId)))
                 .thenReturn(List.of(new MatchingSeekerProfileRow(targetMemberId, 300, 1000, 30, 70)));
-        when(roomSeekerProfileRepository.findAllSeekerRegionByMemberIdIn(List.of(targetMemberId)))
+        when(roomSeekerProfileService.findAllSeekerRegionByMemberIdIn(List.of(targetMemberId)))
                 .thenReturn(List.of(new MatchingSeekerRegionRow(targetMemberId, "성수동", "성동구", "서울특별시")));
-        when(roomSeekerProfileRepository.findAllSeekerRoomTypeByMemberIdIn(List.of(targetMemberId)))
+        when(roomSeekerProfileService.findAllSeekerRoomTypeByMemberIdIn(List.of(targetMemberId)))
                 .thenReturn(List.of(new MatchingSeekerRoomTypeRow(targetMemberId, "투룸")));
         when(memberLifePatternRepository.findAllLifestyleByMemberIdIn(List.of(targetMemberId))).thenReturn(List.of());
         when(preferenceConditionRepository.findAllPreferenceConditionByMemberIdIn(List.of(targetMemberId))).thenReturn(List.of());
@@ -670,7 +678,7 @@ class RoommateMatchingServiceImplTest {
         assertThat(response.getSeekerProfile().getRegionFullNames()).containsExactly("서울특별시 성동구 성수동");
         assertThat(response.getAuthentications()).isEmpty();
         assertThat(response.isMine()).isFalse();
-        verifyNoInteractions(roomOfferProfileRepository);
+        verifyNoInteractions(roomOfferProfileService);
         verify(memberInterestRepository, never())
                 .existsBySenderIdAndReceiverIdAndIsDeletedIsFalse(any(), any());
     }
@@ -692,7 +700,7 @@ class RoommateMatchingServiceImplTest {
                 )));
         when(authenticationRepository.getAcceptedAuthenticationTypeByMemberId(memberId))
                 .thenReturn(List.of());
-        when(roomOfferProfileRepository.findAllOfferProfileByMemberIdIn(List.of(memberId)))
+        when(roomOfferProfileService.findAllOfferProfileByMemberIdIn(List.of(memberId)))
                 .thenReturn(List.of());
         when(memberLifePatternRepository.findAllLifestyleByMemberIdIn(List.of(memberId)))
                 .thenReturn(List.of());
@@ -721,8 +729,8 @@ class RoommateMatchingServiceImplTest {
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(MemberErrorCode.MEMBER_NOT_FOUND));
         verifyNoInteractions(
                 authenticationRepository,
-                roomOfferProfileRepository,
-                roomSeekerProfileRepository,
+                roomOfferProfileService,
+                roomSeekerProfileService,
                 memberLifePatternRepository,
                 preferenceConditionRepository,
                 preferenceConditionWeightRepository,

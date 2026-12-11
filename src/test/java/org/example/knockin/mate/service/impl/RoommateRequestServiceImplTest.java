@@ -1,5 +1,8 @@
 package org.example.knockin.mate.service.impl;
 
+import org.example.knockin.chat.service.impl.ChattingScoreQueryService;
+import org.example.knockin.chat.service.impl.RoommateRequestChatService;
+import org.example.knockin.alarm.service.impl.RoommateRequestNotificationService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,69 +14,71 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
-import org.example.knockin.member.event.MemberMateQueryEventListener;
-import org.example.knockin.member.event.MemberPrivacyEventListener;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
-import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
-import org.example.knockin.chat.dto.ChatSocketResponse;
-import org.example.knockin.chat.service.impl.ChatRoomMemberServiceImpl;
-import org.example.knockin.chat.service.impl.ChattingScoreServiceImpl;
-import org.example.knockin.chat.dto.EventType;
-import org.example.knockin.mate.dto.RoommateRequestDto;
-import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredInfo;
-import org.example.knockin.mate.dto.RoommateRequestListDto;
 import org.example.knockin.alarm.entity.AlarmSettingType;
 import org.example.knockin.alarm.entity.AlarmType;
+import org.example.knockin.alarm.entity.RoommateMatchingRequiredAlarm;
+import org.example.knockin.alarm.event.RoommateRequestAlarmEvent;
+import org.example.knockin.alarm.event.RoommateRequestAlarmEventListener;
+import org.example.knockin.alarm.repository.RoommateMatchingRequiredAlarmRepository;
+import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
+import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
+import org.example.knockin.alarm.service.impl.RoommateMatchingRequiredAlarmServiceImpl;
+import org.example.knockin.chat.dto.ChatSocketResponse;
+import org.example.knockin.chat.dto.EventType;
 import org.example.knockin.chat.entity.ChatRoomMember;
 import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRoom;
+import org.example.knockin.chat.event.ChatRoomPartnerQueryEvent;
+import org.example.knockin.chat.event.ChattingScoreQueryEventListener;
+import org.example.knockin.chat.event.RoommateRequestChatEventListener;
+import org.example.knockin.chat.event.RoommateRequestMessageEvent;
+import org.example.knockin.chat.exception.ChattingErrorCode;
+import org.example.knockin.chat.repository.ChatRoomMemberRepository;
+import org.example.knockin.chat.service.impl.ChatRoomMemberServiceImpl;
+import org.example.knockin.chat.service.impl.ChattingScoreServiceImpl;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.MemberErrorCode;
+import org.example.knockin.global.exception.RequiredErrorCode;
+import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredInfo;
+import org.example.knockin.mate.dto.RoommateRequestDto;
+import org.example.knockin.mate.dto.RoommateRequestListDto;
+import org.example.knockin.mate.entity.MyRoommate;
+import org.example.knockin.mate.entity.RoommateMatchingRequired;
+import org.example.knockin.mate.entity.RoommateRequiredStatus;
+import org.example.knockin.mate.repository.MyRoommateRepository;
+import org.example.knockin.mate.repository.RoommateMatchingRequiredRepository;
+import org.example.knockin.mate.service.impl.MyRoomMateServiceImpl;
+import org.example.knockin.mate.service.impl.MyRoommateScoreServiceImpl;
+import org.example.knockin.mate.service.impl.RoommateMatchingRequiredServiceImpl;
+import org.example.knockin.mate.service.impl.RoommateRequestServiceImpl;
 import org.example.knockin.member.entity.BasicInformation;
 import org.example.knockin.member.entity.Gender;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberPrivacy;
 import org.example.knockin.member.entity.MemberPrivacyType;
-import org.example.knockin.mate.entity.MyRoommate;
-import org.example.knockin.mate.entity.RoommateMatchingRequired;
-import org.example.knockin.alarm.entity.RoommateMatchingRequiredAlarm;
-import org.example.knockin.mate.entity.RoommateRequiredStatus;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.MemberErrorCode;
-import org.example.knockin.global.exception.RequiredErrorCode;
-import org.example.knockin.chat.repository.ChatRoomMemberRepository;
-import org.example.knockin.alarm.service.impl.RoommateMatchingRequiredAlarmServiceImpl;
-import org.example.knockin.mate.service.impl.RoommateMatchingRequiredServiceImpl;
-import org.example.knockin.mate.service.impl.RoommateRequestServiceImpl;
+import org.example.knockin.member.event.MemberMateQueryEventListener;
+import org.example.knockin.member.event.MemberPrivacyEventListener;
 import org.example.knockin.member.repository.BasicInformationFileRepository;
 import org.example.knockin.member.repository.BasicInformationRepository;
-import org.example.knockin.mate.repository.MyRoommateRepository;
-import org.example.knockin.alarm.repository.RoommateMatchingRequiredAlarmRepository;
-import org.example.knockin.mate.repository.RoommateMatchingRequiredRepository;
-import org.example.knockin.mate.service.impl.MyRoomMateServiceImpl;
-import org.example.knockin.mate.service.impl.MyRoommateScoreServiceImpl;
+import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
+import org.example.knockin.member.service.impl.MemberMateQueryService;
 import org.example.knockin.member.service.impl.MemberPrivacyServiceImpl;
 import org.example.knockin.util.service.RoommateScoreService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.example.knockin.chat.event.ChattingScoreQueryEventListener;
-import org.example.knockin.chat.event.RoommateRequestChatEventListener;
-import org.example.knockin.chat.exception.ChattingErrorCode;
-import org.example.knockin.alarm.event.RoommateRequestAlarmEventListener;
-import org.example.knockin.member.repository.MemberRepository;
-import org.example.knockin.chat.event.ChatRoomPartnerQueryEvent;
-import org.example.knockin.alarm.event.RoommateRequestAlarmEvent;
-import org.example.knockin.chat.event.RoommateRequestMessageEvent;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -137,8 +142,8 @@ class RoommateRequestServiceImplTest {
     void setUp() {
         eventContext = new AnnotationConfigApplicationContext();
         eventContext.registerBean(ChattingScoreServiceImpl.class, () -> chattingScoreService);
-        eventContext.register(ChattingScoreQueryEventListener.class);
-        BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, org.mockito.Mockito.mock(
+        eventContext.register(ChattingScoreQueryEventListener.class, ChattingScoreQueryService.class);
+        BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, Mockito.mock(
                 BasicInformationFileRepository.class));
         MyRoomMateServiceImpl myRoomMateService = new MyRoomMateServiceImpl(
                 myRoommateRepository,
@@ -151,11 +156,11 @@ class RoommateRequestServiceImplTest {
                 new RoommateMatchingRequiredAlarmServiceImpl(alarmService);
         ReflectionTestUtils.setField(roommateMatchingRequiredAlarmService, "requestAlarmExpireDays", 7);
         eventContext.registerBean(RoommateRequestChatEventListener.class,
-                () -> new RoommateRequestChatEventListener(new ChatRoomMemberServiceImpl(chatRoomMemberRepository), messagingTemplate));
+                () -> new RoommateRequestChatEventListener(new RoommateRequestChatService(new ChatRoomMemberServiceImpl(chatRoomMemberRepository), messagingTemplate)));
         eventContext.registerBean(RoommateRequestAlarmEventListener.class,
-                () -> new RoommateRequestAlarmEventListener(memberRepository, roommateMatchingRequiredAlarmService, pushNotificationService));
+                () -> new RoommateRequestAlarmEventListener(new RoommateRequestNotificationService(memberRepository, roommateMatchingRequiredAlarmService, pushNotificationService)));
         eventContext.registerBean(MemberMateQueryEventListener.class,
-                () -> new MemberMateQueryEventListener(memberRepository, basicInformationService));
+                () -> new MemberMateQueryEventListener(new MemberMateQueryService(memberRepository, basicInformationService)));
         eventContext.registerBean(MemberPrivacyEventListener.class,
                 () -> new MemberPrivacyEventListener(memberPrivacyService));
         eventContext.refresh();
@@ -708,7 +713,7 @@ class RoommateRequestServiceImplTest {
     void messageFailurePropagatesSynchronously() {
         IllegalStateException failure = new IllegalStateException("전송 실패");
         Thread caller = Thread.currentThread();
-        org.mockito.Mockito.doAnswer(invocation -> {
+        Mockito.doAnswer(invocation -> {
             assertThat(Thread.currentThread()).isSameAs(caller);
             throw failure;
         }).when(messagingTemplate).convertAndSend(eq("/sub/chats/10"), any(ChatSocketResponse.class));

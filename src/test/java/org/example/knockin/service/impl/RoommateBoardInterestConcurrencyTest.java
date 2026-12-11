@@ -1,7 +1,5 @@
 package org.example.knockin.service.impl;
 
-import org.example.knockin.support.IsolatedExternalServices;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -11,25 +9,28 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import org.example.knockin.verification.entity.LoginProviderType;
+import java.util.stream.IntStream;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.entity.RoommateBoardInterest;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.entity.MemberRole;
-import org.example.knockin.meta.entity.Region;
-import org.example.knockin.room.entity.RoomType;
 import org.example.knockin.board.repository.RoommateBoardInterestRepository;
 import org.example.knockin.board.repository.RoommateBoardRepository;
-import org.example.knockin.member.repository.MemberRepository;
-import org.example.knockin.meta.repository.RegionRepository;
-import org.example.knockin.room.repository.RoomTypeRepository;
 import org.example.knockin.board.service.RoommateBoardService;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.meta.entity.Region;
+import org.example.knockin.meta.repository.RegionRepository;
+import org.example.knockin.room.entity.RoomType;
+import org.example.knockin.room.repository.RoomTypeRepository;
+import org.example.knockin.support.IsolatedExternalServices;
+import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -97,7 +98,7 @@ class RoommateBoardInterestConcurrencyTest {
         CountDownLatch readyLatch = new CountDownLatch(threadCount);
         CountDownLatch startLatch = new CountDownLatch(1);
 
-        List<Callable<ToggleResult>> tasks = java.util.stream.IntStream.range(0, threadCount)
+        List<Callable<ToggleResult>> tasks = IntStream.range(0, threadCount)
                 .mapToObj(i -> (Callable<ToggleResult>) () -> {
                     readyLatch.countDown();
                     startLatch.await();
@@ -175,7 +176,7 @@ class RoommateBoardInterestConcurrencyTest {
         markdown.append("| request | success | elapsed ms | exception |\n");
         markdown.append("|---:|:---:|---:|---|\n");
         report.results().stream()
-                .sorted(java.util.Comparator.comparingInt(ToggleResult::requestIndex))
+                .sorted(Comparator.comparingInt(ToggleResult::requestIndex))
                 .forEach(result -> markdown.append("| ")
                         .append(result.requestIndex())
                         .append(" | ")

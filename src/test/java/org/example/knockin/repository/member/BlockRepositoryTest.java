@@ -6,15 +6,16 @@ import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.assertj.core.groups.Tuple;
 import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.member.dto.BlockListDto;
-import org.example.knockin.verification.entity.LoginProviderType;
 import org.example.knockin.member.entity.BasicInformation;
 import org.example.knockin.member.entity.Block;
 import org.example.knockin.member.entity.Gender;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
 import org.example.knockin.member.repository.BlockRepository;
+import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,12 +73,12 @@ class BlockRepositoryTest {
                         BlockListDto.Response.Block::getCreateAt
                 )
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple(
+                        Tuple.tuple(
                                 secondBlocked.getId(),
                                 "두번째회원",
                                 newerBlockedAt
                         ),
-                        org.assertj.core.groups.Tuple.tuple(
+                        Tuple.tuple(
                                 firstBlocked.getId(),
                                 "최신이름",
                                 olderBlockedAt

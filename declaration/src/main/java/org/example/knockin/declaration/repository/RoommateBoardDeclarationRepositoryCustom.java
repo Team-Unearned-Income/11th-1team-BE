@@ -10,5 +10,7 @@ public interface RoommateBoardDeclarationRepositoryCustom {
     List<BoReportWaitListDto.Response.ReportInfo> findReportWaitList(Pageable pageable);
     List<BoReportDoneListDto.Response.ReportInfo> findReportDoneList(Pageable pageable);
 
+    void deleteByBoardIds(List<Long> boardIds);
+
     void deleteByMemberIds(List<Long> memberIds);
 }

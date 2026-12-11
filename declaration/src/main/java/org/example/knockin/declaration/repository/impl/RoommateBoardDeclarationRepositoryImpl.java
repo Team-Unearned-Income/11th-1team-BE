@@ -71,4 +71,9 @@ public class RoommateBoardDeclarationRepositoryImpl implements RoommateBoardDecl
         jpaQueryFactory.delete(roommateBoardDeclaration)
                 .where(roommateBoardDeclaration.memberId.in(memberIds)).execute();
     }
+    @Override
+    public void deleteByBoardIds(List<Long> boardIds) {
+        jpaQueryFactory.delete(roommateBoardDeclaration)
+                .where(roommateBoardDeclaration.roommateBoardId.in(boardIds)).execute();
+    }
 }

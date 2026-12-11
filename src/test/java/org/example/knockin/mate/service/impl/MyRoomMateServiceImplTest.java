@@ -1,5 +1,7 @@
 package org.example.knockin.mate.service.impl;
 
+import org.example.knockin.util.service.impl.RoommateScoreQueryService;
+import org.example.knockin.chat.service.impl.ChattingScoreQueryService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,13 +13,19 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
-import org.example.knockin.member.event.MemberChatQueryEventListener;
-import org.example.knockin.member.event.MemberPrivacyEventListener;
-import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.example.knockin.chat.entity.ChattingRequired;
+import org.example.knockin.chat.entity.ChattingRoom;
+import org.example.knockin.chat.entity.ChattingScore;
+import org.example.knockin.chat.event.ChattingScoreQueryEventListener;
 import org.example.knockin.chat.service.impl.ChattingScoreServiceImpl;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.CommonErrorCode;
+import org.example.knockin.global.exception.MemberErrorCode;
+import org.example.knockin.global.exception.MyRoommateErrorCode;
+import org.example.knockin.global.util.DateUtils;
 import org.example.knockin.mate.dto.CalendarDto;
 import org.example.knockin.mate.dto.CalendarEditDto;
 import org.example.knockin.mate.dto.HouseRuleDto;
@@ -25,46 +33,42 @@ import org.example.knockin.mate.dto.HouseRuleListDto;
 import org.example.knockin.mate.dto.MyRoommateCardDto;
 import org.example.knockin.mate.dto.MyRoommateCalendarDetailDto;
 import org.example.knockin.mate.dto.MyRoommateDailyCalendarListDto;
+import org.example.knockin.mate.dto.MyRoommateDto;
 import org.example.knockin.mate.dto.MyRoommateMonthlyCalendarListDto;
+import org.example.knockin.mate.dto.RepeatCalendarDto;
 import org.example.knockin.mate.dto.RepeatCalendarModifyDto;
 import org.example.knockin.mate.dto.RepeatCalendarModifyType;
-import org.example.knockin.chat.entity.ChattingRequired;
-import org.example.knockin.chat.entity.ChattingRoom;
-import org.example.knockin.chat.entity.ChattingScore;
-import org.example.knockin.member.entity.Gender;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.entity.MemberPrivacy;
-import org.example.knockin.member.entity.MemberPrivacyType;
-import org.example.knockin.mate.dto.MyRoommateDto;
-import org.example.knockin.mate.dto.RepeatCalendarDto;
 import org.example.knockin.mate.entity.MyRoommate;
 import org.example.knockin.mate.entity.RepeatType;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.entity.RoommateRequiredStatus;
 import org.example.knockin.mate.entity.RoommateScore;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.CommonErrorCode;
-import org.example.knockin.global.exception.MemberErrorCode;
-import org.example.knockin.global.exception.MyRoommateErrorCode;
-import org.example.knockin.global.util.DateUtils;
+import org.example.knockin.mate.repository.MyRoommateRepository;
 import org.example.knockin.mate.service.impl.CalendarServiceImpl;
 import org.example.knockin.mate.service.impl.HouseRuleServiceImpl;
-import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
-import org.example.knockin.mate.repository.MyRoommateRepository;
 import org.example.knockin.mate.service.impl.MyRoomMateServiceImpl;
 import org.example.knockin.mate.service.impl.MyRoommateScoreServiceImpl;
+import org.example.knockin.member.entity.Gender;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.entity.MemberPrivacy;
+import org.example.knockin.member.entity.MemberPrivacyType;
+import org.example.knockin.member.event.MemberChatQueryEventListener;
+import org.example.knockin.member.event.MemberPrivacyEventListener;
+import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
+import org.example.knockin.member.service.impl.MemberChatQueryService;
 import org.example.knockin.member.service.impl.MemberPrivacyServiceImpl;
+import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import org.example.knockin.util.service.RoommateScoreService;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.example.knockin.chat.event.ChattingScoreQueryEventListener;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("내 룸메이트 서비스")
@@ -101,13 +105,13 @@ class MyRoomMateServiceImplTest {
     void setUpEvents() {
         eventContext = new AnnotationConfigApplicationContext();
         eventContext.registerBean(ChattingScoreServiceImpl.class, () -> chattingScoreService);
-        eventContext.register(ChattingScoreQueryEventListener.class);
+        eventContext.register(ChattingScoreQueryEventListener.class, ChattingScoreQueryService.class);
         eventContext.registerBean(MemberChatQueryEventListener.class,
-                () -> new MemberChatQueryEventListener(null, null, null, basicInformationService));
+                () -> new MemberChatQueryEventListener(new MemberChatQueryService(null, null, null, basicInformationService)));
         eventContext.registerBean(MemberPrivacyEventListener.class,
                 () -> new MemberPrivacyEventListener(memberPrivacyService));
         eventContext.registerBean(RoommateScoreQueryEventListener.class,
-                () -> new RoommateScoreQueryEventListener(roommateScoreService));
+                () -> new RoommateScoreQueryEventListener(new RoommateScoreQueryService(roommateScoreService)));
         eventContext.refresh();
         myRoomMateService = new MyRoomMateServiceImpl(myRoommateRepository, myRoommateScoreService,
                 calendarService, houseRuleService, eventContext);
@@ -152,7 +156,7 @@ class MyRoomMateServiceImplTest {
         // Then
         assertThat(savedMyRoommate.getRoommateMatchingRequired()).isSameAs(matchingRequired);
         verify(chattingScoreService).findByChattingRoomId(100L);
-        verify(myRoommateScoreService).saveAll(org.mockito.ArgumentMatchers.argThat(roommateScores ->
+        verify(myRoommateScoreService).saveAll(ArgumentMatchers.argThat(roommateScores ->
                 roommateScores.size() == 2
                         && roommateScores.stream().allMatch(score -> score.getMyRoommate() == savedMyRoommate)
                         && roommateScores.get(0).getChattingScoreId().equals(requesterScore.getId())

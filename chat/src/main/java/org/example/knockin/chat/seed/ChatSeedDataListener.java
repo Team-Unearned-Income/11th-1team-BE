@@ -39,10 +39,10 @@ public class ChatSeedDataListener {
 
     @EventListener
     public void handle(SeedDataEvents.CreateChats event) {
-        var members = event.getMembers();
-        var boardId = event.getBoardId();
-        var chatFileId = event.getChatFileId();
-        var degrees = event.getDegrees();
+        SeedDataEvents.Members members = event.getMembers();
+        Long boardId = event.getBoardId();
+        Long chatFileId = event.getChatFileId();
+        SeedDataEvents.LifeDegreeIds degrees = event.getDegrees();
 
         ChattingRequired chatReq = ChattingRequired.builder()
                 .requesterId(members.secondUserId())
@@ -85,11 +85,11 @@ public class ChatSeedDataListener {
 
     @EventListener
     public void handle(SeedDataEvents.CreateLoadChats event) {
-        var memberIds = event.getMemberIds();
-        var boardIds = event.getBoardIds();
-        var supportMemberId = event.getSupportMemberId();
-        var chatFileId = event.getChatFileId();
-        var degrees = event.getDegrees();
+        List<Long> memberIds = event.getMemberIds();
+        List<Long> boardIds = event.getBoardIds();
+        Long supportMemberId = event.getSupportMemberId();
+        Long chatFileId = event.getChatFileId();
+        List<SeedDataEvents.LifeDegreeIds> degrees = event.getDegrees();
 
         int recordCount = memberIds.size();
 
@@ -139,7 +139,7 @@ public class ChatSeedDataListener {
         List<ChattingScore> chattingScores = new ArrayList<>(recordCount);
 
         for (int i = 0; i < recordCount; i++) {
-            var row = degrees.get(i);
+            SeedDataEvents.LifeDegreeIds row = degrees.get(i);
             chattingScores.add(ChattingScore.builder().chattingRequired(chattingRequirements.get(i))
                     .memberLifePatternLogDegreeId(row.memberPatternId())
                     .preferenceConditionLogDegreeId(row.preferenceId())
