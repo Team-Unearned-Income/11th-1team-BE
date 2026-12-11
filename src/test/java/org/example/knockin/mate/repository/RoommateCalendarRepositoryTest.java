@@ -21,6 +21,8 @@ import org.example.knockin.mate.entity.RepeatRoommateCalendar;
 import org.example.knockin.mate.entity.RepeatType;
 import org.example.knockin.mate.entity.RoommateCalendar;
 import org.example.knockin.mate.entity.RoommateCalendarCategory;
+import org.example.knockin.mate.entity.RoommateCalendarCategoryColor;
+import org.example.knockin.mate.entity.RoommateCalendarColor;
 import org.example.knockin.mate.entity.RoommateCalendarMember;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.entity.RoommateRequiredStatus;
@@ -135,6 +137,54 @@ class RoommateCalendarRepositoryTest {
                 );
     }
 
+    @Test
+    @DisplayName("상세 조회는 활성 관계의 일정만 반환하고 해당 관계의 색상을 사용한다")
+    void findDetailScopesCalendarAndColorToActiveRelationship() {
+        Member owner = persistMember("detail-owner", "작성자");
+        Member roommate = persistMember("detail-roommate", "룸메이트");
+        Member otherOwner = persistMember("detail-other-owner", "다른 작성자");
+        Member otherRoommate = persistMember("detail-other-roommate", "다른 룸메이트");
+        MyRoommate relationship = persistMyRoommate(owner, roommate);
+        MyRoommate otherRelationship = persistMyRoommate(otherOwner, otherRoommate);
+        RoommateCalendarCategory sharedCategory = persistCategory("청소");
+        RoommateCalendarCategory legacyCategory = persistCategory("기타");
+        LocalDateTime start = LocalDateTime.of(2026, 7, 12, 9, 0);
+        LocalDateTime end = start.plusHours(1);
+        RoommateCalendar calendar = persistCalendar(relationship, owner, sharedCategory, "청소", "거실", start, end);
+        RoommateCalendar legacyCalendar = persistCalendar(relationship, owner, legacyCategory, "장보기", "저녁 재료", start, end);
+        RoommateCalendar deletedCalendar = persistCalendar(relationship, owner, sharedCategory, "삭제 일정", "메모", start, end);
+        RoommateCalendar otherCalendar = persistCalendar(otherRelationship, otherOwner, sharedCategory, "다른 관계의 일정", "메모", start, end);
+        RepeatRoommateCalendar repeat = persistRepeatCalendar(calendar, null, RepeatType.WEEKLY);
+        persistCategoryColor(relationship, sharedCategory, "#0000FF");
+        persistCategoryColor(otherRelationship, sharedCategory, "#FF0000");
+        persistCategoryColor(otherRelationship, legacyCategory, "#00FF00");
+        deletedCalendar.softDelete();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(roommateCalendarRepository.findDetail(relationship.getId(), calendar.getId()))
+                .hasValueSatisfying(detail -> {
+                    assertThat(detail.categoryColor()).isEqualTo("#0000FF");
+                    assertThat(detail.repeatCalendarId()).isEqualTo(repeat.getId());
+                    assertThat(detail.repeatEndDate()).isNull();
+                    assertThat(detail.repeatType()).isEqualTo(RepeatType.WEEKLY);
+                });
+        assertThat(roommateCalendarRepository.findDetail(relationship.getId(), legacyCalendar.getId()))
+                .hasValueSatisfying(detail -> assertThat(detail.categoryColor()).isNull());
+        assertThat(roommateCalendarRepository.findDetail(relationship.getId(), otherCalendar.getId())).isEmpty();
+        assertThat(roommateCalendarRepository.findDetail(otherRelationship.getId(), otherCalendar.getId())).isPresent();
+        assertThat(roommateCalendarRepository.findDetail(relationship.getId(), deletedCalendar.getId())).isEmpty();
+
+        entityManager.find(MyRoommate.class, otherRelationship.getId()).softDelete();
+        entityManager.flush();
+        assertThat(roommateCalendarRepository.findDetail(otherRelationship.getId(), otherCalendar.getId())).isEmpty();
+
+        LocalDateTime nextOccurrence = start.plusWeeks(1).toLocalDate().atStartOfDay();
+        assertThat(roommateCalendarRepository.findDailyCalendarList(relationship.getId(), nextOccurrence, nextOccurrence.plusDays(1)))
+                .extracting(DailyCalendarRow::calendarId)
+                .containsExactly(calendar.getId());
+    }
+
     private Member persistMember(String providerId, String name) {
         Member member = Member.builder()
                 .providerType(LoginProviderType.KAKAO)
@@ -189,6 +239,16 @@ class RoommateCalendarRepositoryTest {
                 .build();
         entityManager.persist(category);
         return category;
+    }
+
+    private void persistCategoryColor(MyRoommate myRoommate, RoommateCalendarCategory category, String colorCode) {
+        RoommateCalendarColor color = RoommateCalendarColor.builder().color(colorCode).build();
+        entityManager.persist(color);
+        entityManager.persist(RoommateCalendarCategoryColor.builder()
+                .myRoommate(myRoommate)
+                .roommateCalendarCategory(category)
+                .roommateCalendarColor(color)
+                .build());
     }
 
     private RoommateCalendar persistCalendar(

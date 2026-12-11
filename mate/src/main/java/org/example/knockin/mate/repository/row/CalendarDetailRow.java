@@ -10,9 +10,15 @@ public record CalendarDetailRow(
         LocalDateTime startDate,
         LocalDateTime endDate,
         Long memberId,
+        Long repeatCalendarId,
+        LocalDateTime repeatEndDate,
         RepeatType repeatType,
         Long categoryId,
         String categoryName,
         String categoryColor
 ) {
+
+    public boolean isRepeat() {
+        return repeatCalendarId != null;
+    }
 }

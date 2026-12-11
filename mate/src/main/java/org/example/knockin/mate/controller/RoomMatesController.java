@@ -113,12 +113,18 @@ public class RoomMatesController {
     }
 
     @GetMapping("/me/calendar/{id}")
-    @Operation(summary = "내 룸메이트 캘린더 상세 조회")
+    @Operation(
+            summary = "내 룸메이트 캘린더 상세 조회",
+            description = "반복 회차를 조회할 때는 목록에서 받은 회차 시작일의 year, month, day를 함께 지정합니다. 생략하면 첫 회차를 조회합니다."
+    )
     public CommonResponse<MyRoommateCalendarDetailDto.Response> findMyRoomMateCalendar(
             @PathVariable Long id,
-            @AuthenticationPrincipal PrincipalDetails details
+            @AuthenticationPrincipal PrincipalDetails details,
+            @RequestParam(required = false) Integer year,
+            @RequestParam(required = false) Integer month,
+            @RequestParam(required = false) Integer day
     ) {
-        MyRoommateCalendarDetailDto.Response response = myRoomMateService.findCalendarDetail(details.getMemberId(), id);
+        MyRoommateCalendarDetailDto.Response response = myRoomMateService.findCalendarDetail(details.getMemberId(), id, year, month, day);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 

@@ -12,6 +12,7 @@ import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.mate.entity.QRepeatRoommateCalendar;
 import org.example.knockin.mate.entity.QRoommateCalendarCategoryColor;
@@ -100,18 +101,17 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
 
         BooleanExpression repeatCalendarRange = repeatRoommateCalendar.id.isNotNull()
                 .and(roommateCalendar.startDate.lt(to))
-                .and(repeatRoommateCalendar.endDate.gt(from));
+                .and(repeatRoommateCalendar.endDate.isNull().or(repeatRoommateCalendar.endDate.goe(from)));
 
         return basicCalendarRange.or(repeatCalendarRange);
     }
 
-
     @Override
-    public CalendarDetailRow findDetail(Long calendarId) {
+    public Optional<CalendarDetailRow> findDetail(Long myRoommateId, Long calendarId) {
         QRoommateCalendarCategoryColor latestCategoryColor = new QRoommateCalendarCategoryColor("latestCategoryColor");
         QRepeatRoommateCalendar latestRepeat = new QRepeatRoommateCalendar("latestRepeat");
 
-        return jpaQueryFactory
+        CalendarDetailRow detail = jpaQueryFactory
                 .select(Projections.constructor(
                         CalendarDetailRow.class,
                         roommateCalendar.id,
@@ -120,6 +120,8 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
                         roommateCalendar.startDate,
                         roommateCalendar.endDate,
                         roommateCalendar.memberId,
+                        repeatRoommateCalendar.id,
+                        repeatRoommateCalendar.endDate,
                         repeatRoommateCalendar.repeatType,
                         roommateCalendarCategory.id,
                         roommateCalendarCategory.name,
@@ -132,9 +134,12 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
                         JPAExpressions
                                 .select(latestCategoryColor.id.max())
                                 .from(latestCategoryColor)
-                                .where(latestCategoryColor.roommateCalendarCategory.eq(roommateCalendarCategory))
+                                .where(
+                                        latestCategoryColor.roommateCalendarCategory.eq(roommateCalendarCategory),
+                                        latestCategoryColor.myRoommate.id.eq(myRoommateId)
+                                )
                 ))
-                .join(roommateCalendarCategoryColor.roommateCalendarColor, roommateCalendarColor)
+                .leftJoin(roommateCalendarCategoryColor.roommateCalendarColor, roommateCalendarColor)
                 .leftJoin(repeatRoommateCalendar)
                 .on(repeatRoommateCalendar.id.eq(
                         JPAExpressions
@@ -142,7 +147,13 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
                                 .from(latestRepeat)
                                 .where(latestRepeat.roommateCalendar.eq(roommateCalendar))
                 ))
-                .where(roommateCalendar.id.eq(calendarId))
-                .fetch();
+                .where(
+                        roommateCalendar.id.eq(calendarId),
+                        roommateCalendar.myRoommate.id.eq(myRoommateId),
+                        roommateCalendar.myRoommate.isDeleted.isFalse(),
+                        roommateCalendar.isDeleted.isFalse()
+                )
+                .fetchOne();
+        return Optional.ofNullable(detail);
     }
 }

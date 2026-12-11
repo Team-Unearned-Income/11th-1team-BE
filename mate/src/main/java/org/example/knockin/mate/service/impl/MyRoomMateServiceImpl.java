@@ -23,6 +23,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -185,9 +187,22 @@ public class MyRoomMateServiceImpl {
         return calendarService.findMyMonthlyList(myRoommate, year, month);
     }
 
-    @Transactional
-    public MyRoommateCalendarDetailDto.Response findCalendarDetail(Long requesterId, Long calendarId) {
-        return calendarService.findCalendarDetail(requesterId, calendarId);
+    @Transactional(readOnly = true)
+    public MyRoommateCalendarDetailDto.Response findCalendarDetail(Long requesterId, Long calendarId, Integer year, Integer month, Integer day) {
+        LocalDate occurrenceDate = parseOccurrenceDate(year, month, day);
+        MyRoommate myRoommate = findWithRequiredAndMembersByMemberId(requesterId);
+        return calendarService.findCalendarDetail(requesterId, myRoommate.getId(), calendarId, occurrenceDate);
+    }
+
+    private LocalDate parseOccurrenceDate(Integer year, Integer month, Integer day) {
+        if (year == null && month == null && day == null) return null;
+        if (year == null || month == null || day == null) throw new BusinessException(CommonErrorCode.BAD_REQUEST);
+
+        try {
+            return LocalDate.of(year, month, day);
+        } catch (DateTimeException e) {
+            throw new BusinessException(CommonErrorCode.BAD_REQUEST);
+        }
     }
 
     public List<String> findCategoryNames() {

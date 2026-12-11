@@ -40,8 +40,9 @@ public class RoommateCalendarServiceImpl {
                 .orElseThrow(() -> new BusinessException(MyRoommateErrorCode.CALENDER_NOT_FOUND));
     }
 
-    public CalendarDetailRow findDetail(Long calendarId) {
-        return roommateCalendarRepository.findDetail(calendarId);
+    public CalendarDetailRow findDetailOrThrow(Long myRoommateId, Long calendarId) {
+        return roommateCalendarRepository.findDetail(myRoommateId, calendarId)
+                .orElseThrow(() -> new BusinessException(MyRoommateErrorCode.CALENDER_NOT_FOUND));
     }
 
     public List<DailyCalendarRow> findDailyCalendarList(Long myRoommateId, LocalDateTime from, LocalDateTime to) {
