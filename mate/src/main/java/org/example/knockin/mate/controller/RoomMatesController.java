@@ -89,7 +89,7 @@ public class RoomMatesController {
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
-    @GetMapping(value = "/me/calendar", params = "!day")
+    @GetMapping(value = "/me/calendar/monthly")
     @Operation(summary = "내 룸메이트 캘린더 월별 목록 조회")
     public CommonResponse<MyRoommateMonthlyCalendarListDto.Response> findMyRoomMateCalendarList(
             @AuthenticationPrincipal PrincipalDetails details,
@@ -100,7 +100,7 @@ public class RoomMatesController {
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
-    @GetMapping(value = "/me/calendar", params = "day")
+    @GetMapping(value = "/me/calendar/daily")
     @Operation(summary = "내 룸메이트 캘린더 일별 목록 조회")
     public CommonResponse<MyRoommateDailyCalendarListDto.Response> findDailyCalendarList(
             @AuthenticationPrincipal PrincipalDetails details,
