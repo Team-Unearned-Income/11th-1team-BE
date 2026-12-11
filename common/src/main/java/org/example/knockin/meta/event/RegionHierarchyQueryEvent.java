@@ -7,7 +7,12 @@ import org.example.knockin.global.event.SynchronousQueryEvent;
 
 @Getter
 public class RegionHierarchyQueryEvent extends SynchronousQueryEvent<Map<Long, RegionHierarchyQueryEvent.Info>> {
-    public record Info(Long id, String name, String parentName, String grandParentName) {}
+    public interface Info {
+        Long id();
+        String name();
+        String parentName();
+        String grandParentName();
+    }
 
     private final List<Long> regionIds;
 

@@ -1,5 +1,9 @@
 package org.example.knockin.global.auth.service;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.knockin.global.auth.dto.MemberPrincipalDto;
@@ -22,10 +26,6 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
-import java.util.Map;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -46,7 +46,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 idToken = userRequest.getAccessToken().getTokenValue();
             }
 
-            oAuth2UserAttributes = new java.util.HashMap<>(decodeJwtPayload(idToken));
+            oAuth2UserAttributes = new HashMap<>(decodeJwtPayload(idToken));
 
             Map<String, Object> additionalParams = userRequest.getAdditionalParameters();
             if (additionalParams != null) {

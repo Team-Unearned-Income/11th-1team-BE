@@ -3,6 +3,8 @@ package org.example.knockin.board.service.impl;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.board.dto.BoardDetailDto.Response.FileDetailDto;
 import org.example.knockin.board.dto.BoardPreSignedDto;
@@ -10,9 +12,11 @@ import org.example.knockin.board.dto.BoardPreSignedModifyDto;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.entity.RoommateBoardFile;
 import org.example.knockin.board.repository.RoommateBoardFileRepository;
+import org.example.knockin.board.repository.row.BoardFileRow;
 import org.example.knockin.board.repository.row.BoardThumbnailRow;
 import org.example.knockin.meta.event.BoardImageSaveEvent;
 import org.example.knockin.meta.event.BoardPresignedImageSaveEvent;
+import org.example.knockin.meta.event.FileDetailsQueryEvent;
 import org.example.knockin.meta.event.FileNamesQueryEvent;
 import org.example.knockin.meta.event.FileSoftDeleteEvent;
 import org.springframework.context.ApplicationEventPublisher;
@@ -69,11 +73,33 @@ public class RoommateBoardFileServiceImpl {
     }
 
     public List<FileDetailDto> findFileDetailDtoByBoardId(Long boardId) {
-        return roommateBoardFileRepository.getFileDetailDtoByBoardId(boardId);
+        List<BoardFileRow> rows = roommateBoardFileRepository.findFileRowsByBoardId(boardId);
+        Map<Long, FileDetailsQueryEvent.Info> files = findFiles(rows);
+        return rows.stream()
+                .filter(row -> isActive(files, row.fileId()))
+                .limit(10)
+                .map(row -> new FileDetailDto(row.boardFileId(), files.get(row.fileId()).savedFileName()))
+                .toList();
     }
 
     public List<BoardThumbnailRow> findThumbnailsByBoardIds(List<Long> boardIds) {
-        return roommateBoardFileRepository.findThumbnailsByBoardIds(boardIds);
+        List<BoardFileRow> rows = roommateBoardFileRepository.findThumbnailRowsByBoardIds(boardIds);
+        Map<Long, FileDetailsQueryEvent.Info> files = findFiles(rows);
+        return rows.stream()
+                .filter(row -> isActive(files, row.fileId()))
+                .map(row -> new BoardThumbnailRow(row.boardId(), files.get(row.fileId()).savedFileName()))
+                .toList();
+    }
+
+    private Map<Long, FileDetailsQueryEvent.Info> findFiles(List<BoardFileRow> rows) {
+        List<Long> ids = rows.stream().map(BoardFileRow::fileId)
+                .filter(Objects::nonNull).distinct().toList();
+        return ids.isEmpty() ? Map.of() : new FileDetailsQueryEvent(ids).publish(eventPublisher);
+    }
+
+    private boolean isActive(Map<Long, FileDetailsQueryEvent.Info> files, Long id) {
+        FileDetailsQueryEvent.Info file = id == null ? null : files.get(id);
+        return file != null && Boolean.FALSE.equals(file.deleted());
     }
 
     public List<RoommateBoardFile> findAllByRoommateBoard(RoommateBoard roommateBoard) {

@@ -1,39 +1,41 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.life.dto.MatchingPreferencesDto;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
-
-import java.util.List;
-import java.util.ArrayList;
-import java.util.HashMap;
-import org.springframework.context.ApplicationEventPublisher;
-import org.example.knockin.life.event.MatchingLifestylesQueryEvent;
-import org.example.knockin.life.event.MatchingPreferencesQueryEvent;
-import org.example.knockin.life.event.LifePatternInformationValuesQueryEvent;
-import org.example.knockin.util.service.impl.ScaleScoreCalc;
-import org.example.knockin.util.service.impl.BooleanScoreCalc;
-import java.util.Map;
-import java.util.Optional;
-import org.example.knockin.global.exception.AuthErrorCode;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.member.repository.MemberRepository;
-import org.example.knockin.util.service.impl.JavaRoommateScoreV2Service;
-import org.example.knockin.util.service.impl.SingleChoiceScoreCalc;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import org.example.knockin.util.dto.Compatibility;
+import static org.mockito.Mockito.when;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.assertj.core.groups.Tuple;
+import org.example.knockin.global.exception.AuthErrorCode;
+import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.life.entity.LifePatternType;
-import org.example.knockin.util.service.impl.JavaRoommateScoreService;
-import org.example.knockin.util.service.impl.RoommateScorePolicy;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.life.event.LifePatternInformationValuesQueryEvent;
+import org.example.knockin.life.event.MatchingLifestylesQueryEvent;
+import org.example.knockin.life.event.MatchingPreferencesQueryEvent;
 import org.example.knockin.life.repository.row.LifePatternInformationValueRow;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeightRow;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.entity.MemberRole;
+import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.util.dto.Compatibility;
+import org.example.knockin.util.service.impl.BooleanScoreCalc;
+import org.example.knockin.util.service.impl.JavaRoommateScoreService;
+import org.example.knockin.util.service.impl.JavaRoommateScoreV2Service;
+import org.example.knockin.util.service.impl.RoommateScorePolicy;
+import org.example.knockin.util.service.impl.ScaleScoreCalc;
+import org.example.knockin.util.service.impl.SingleChoiceScoreCalc;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 @DisplayName("룸메이트 궁합 점수 서비스")
 class RoommateScoreServiceTest {
@@ -104,9 +106,9 @@ class RoommateScoreServiceTest {
         assertThat(scores.get(targetId).getLifeStyleInfo())
                 .extracting(Compatibility.LifeStyleInfo::getName, Compatibility.LifeStyleInfo::getPercent)
                 .containsExactlyInAnyOrder(
-                        org.assertj.core.groups.Tuple.tuple("청결 민감도", 75),
-                        org.assertj.core.groups.Tuple.tuple("흡연", 100),
-                        org.assertj.core.groups.Tuple.tuple("반려동물", 100)
+                        Tuple.tuple("청결 민감도", 75),
+                        Tuple.tuple("흡연", 100),
+                        Tuple.tuple("반려동물", 100)
                 );
         assertThat(simpleScores).containsEntry(targetId, 90);
     }
@@ -138,7 +140,7 @@ class RoommateScoreServiceTest {
         assertThat(scores.get(targetId).getTotalScore()).isEqualTo(100);
         assertThat(scores.get(targetId).getLifeStyleInfo())
                 .extracting(Compatibility.LifeStyleInfo::getName, Compatibility.LifeStyleInfo::getPercent)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("아침형 인간", 100));
+                .containsExactly(Tuple.tuple("아침형 인간", 100));
     }
 
     @Test
@@ -203,7 +205,7 @@ class RoommateScoreServiceTest {
         snapshotLifestyles.put(2L, List.of(
                 lifestyle(2L, 21L, 101L, 1002L, "흡연", "SMOKING", LifePatternType.SINGLE_CHOICE),
                 lifestyle(2L, 22L, 102L, 2001L, "반려동물", "YES", LifePatternType.SINGLE_CHOICE)));
-        snapshotPreferences.put(1L, new MatchingPreferencesQueryEvent.Details(List.of(
+        snapshotPreferences.put(1L, new MatchingPreferencesDto(List.of(
                 condition(1L, 31L, 101L, 1001L, "흡연", "NON_SMOKING", LifePatternType.SINGLE_CHOICE),
                 condition(1L, 32L, 101L, 1002L, "흡연", "SMOKING", LifePatternType.SINGLE_CHOICE)),
                 List.of(new MatchingPreferenceConditionWeightRow(1L, 41L, 101L, "흡연", null))));
@@ -341,18 +343,18 @@ class RoommateScoreServiceTest {
         } else if (event instanceof MatchingLifestylesQueryEvent.ForScore query) {
             query.complete(lifestyleResults.getOrDefault(query.getMemberIds(), List.of()));
         } else if (event instanceof MatchingPreferencesQueryEvent query) {
-            query.complete(new MatchingPreferencesQueryEvent.Details(
+            query.complete(new MatchingPreferencesDto(
                     conditionResults.getOrDefault(query.getMemberIds(), List.of()),
                     weightResults.getOrDefault(query.getMemberIds(), List.of())));
         } else if (event instanceof MatchingPreferencesQueryEvent.ForScore query) {
-            query.complete(new MatchingPreferencesQueryEvent.Details(
+            query.complete(new MatchingPreferencesDto(
                     conditionResults.getOrDefault(List.of(query.getMemberId()), List.of()),
                     weightResults.getOrDefault(List.of(query.getMemberId()), List.of())));
         } else if (event instanceof MatchingLifestylesQueryEvent.Snapshot query) {
             query.complete(snapshotLifestyles.getOrDefault(query.getMemberId(), List.of()));
         } else if (event instanceof MatchingPreferencesQueryEvent.Snapshot query) {
             query.complete(snapshotPreferences.getOrDefault(query.getMemberId(),
-                    new MatchingPreferencesQueryEvent.Details(List.of(), List.of())));
+                    new MatchingPreferencesDto(List.of(), List.of())));
         } else if (event instanceof LifePatternInformationValuesQueryEvent query) {
             query.complete(valueResults.getOrDefault(query.getLifePatternIds(), List.of()));
         } else {

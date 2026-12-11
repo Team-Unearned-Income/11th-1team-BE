@@ -1,11 +1,11 @@
 package org.example.knockin.room.repository;
 
+import java.util.List;
 import org.example.knockin.room.dto.MetaRoomTypesDto;
 import org.example.knockin.room.entity.RoomType;
-
-import java.util.List;
+import org.example.knockin.room.repository.row.RoomMetadataRow;
 
 public interface RoomTypeRepositoryCustom {
     List<RoomType> findByRoomTypes(List<Long> roomTypes);
-    List<MetaRoomTypesDto.Response.RoomTypeItem> findAllByIsDeleted(Boolean isDeleted);
+    List<RoomMetadataRow> findMetadataRowsByIsDeleted(Boolean isDeleted);
 }

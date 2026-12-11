@@ -1,5 +1,7 @@
 package org.example.knockin.alarm.service.impl;
 
+import org.example.knockin.meta.dto.BoNoticeDto;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.meta.dto.BoNoticeDetailDto;
 import org.example.knockin.meta.dto.BoNoticeListDto;
@@ -21,6 +23,29 @@ public class NotificationServiceImpl {
     @Transactional
     public Notification saveNotification(Notification notification) {
         return notificationRepository.save(notification);
+    }
+
+    @Transactional
+    public BoNoticeDto.Response saveNotice(BoNoticeDto.Request request, Long memberId) {
+        saveNotification(Notification.builder().memberId(memberId).title(request.getTitle())
+                .contents(request.getContents()).build());
+        return BoNoticeDto.Response.builder().updatedAt(LocalDateTime.now()).build();
+    }
+
+    @Transactional
+    public BoNoticeDto.Response modifyNotice(Long id, BoNoticeDto.Request request, Long memberId) {
+        findNotificationById(id).modifyNotification(request, memberId);
+        return BoNoticeDto.Response.builder().updatedAt(LocalDateTime.now()).build();
+    }
+
+    @Transactional
+    public BoNoticeDto.Response deleteNotice(Long id, Long memberId) {
+        findNotificationById(id).deleteNotification(memberId);
+        return BoNoticeDto.Response.builder().updatedAt(LocalDateTime.now()).build();
+    }
+
+    public BoNoticeListDto.Response findNoticeListForBackOffice(Pageable pageable) {
+        return BoNoticeListDto.Response.builder().notices(findBoNotificationList(pageable)).build();
     }
 
     public List<BoNoticeListDto.Response.NoticeItem> findBoNotificationList(Pageable pageable) {

@@ -1,5 +1,24 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.verification.service.impl.VerificationBackOfficeService;
+import org.example.knockin.board.service.impl.BoardBackOfficeService;
+import org.example.knockin.agreement.service.impl.AgreementBackOfficeService;
+import static org.mockito.Mockito.doCallRealMethod;
+import org.example.knockin.meta.service.impl.FileUploadApplicationService;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 import org.example.knockin.agreement.dto.BoTermsDetailDto;
 import org.example.knockin.agreement.dto.BoTermsDto;
 import org.example.knockin.agreement.dto.BoTermsListDto;
@@ -8,30 +27,13 @@ import org.example.knockin.agreement.dto.BoTypeTermsListDto;
 import org.example.knockin.agreement.event.AgreementBackOfficeEventListener;
 import org.example.knockin.agreement.service.AgreementService;
 import org.example.knockin.agreement.service.impl.AgreementServiceImpl;
+import org.example.knockin.alarm.entity.Notification;
 import org.example.knockin.alarm.event.NoticeBackOfficeEventListener;
-import org.example.knockin.util.event.BackOfficeMemberQueryEventListener;
-import org.example.knockin.verification.event.BackOfficeMemberVerificationQueryEventListener;
-import org.example.knockin.verification.repository.BackOfficeMemberQueryRepository;
+import org.example.knockin.alarm.service.impl.NotificationServiceImpl;
 import org.example.knockin.board.dto.BoBoardDeleteDto;
 import org.example.knockin.board.dto.BoBoardDetailDto;
 import org.example.knockin.board.dto.BoBoardListDto;
 import org.example.knockin.board.event.BoardBackOfficeEventListener;
-import org.example.knockin.member.dto.BoMemberAuthDto;
-import org.example.knockin.member.dto.BoMemberCancelDto;
-import org.example.knockin.member.dto.BoMemberDetailDto;
-import org.example.knockin.member.dto.BoMemberListDto;
-import org.example.knockin.meta.dto.BoNoticeDetailDto;
-import org.example.knockin.meta.dto.BoNoticeDto;
-import org.example.knockin.meta.dto.BoNoticeListDto;
-import org.example.knockin.alarm.service.impl.NotificationServiceImpl;
-import org.example.knockin.util.service.impl.BackOfficeServiceImpl;
-import org.example.knockin.verification.dto.BoVerificationApproveListDto;
-import org.example.knockin.verification.dto.BoVerificationCancelListDto;
-import org.example.knockin.verification.dto.BoVerificationDto;
-import org.example.knockin.verification.dto.BoVerificationWaitingDetailDto;
-import org.example.knockin.verification.dto.BoVerificationWaitingListDto;
-import org.example.knockin.verification.event.VerificationBackOfficeEventListener;
-import org.example.knockin.verification.service.impl.AuthenticationServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
 import org.example.knockin.declaration.dto.BoReportDoneListDto;
 import org.example.knockin.declaration.dto.BoReportHiddenDto;
@@ -42,38 +44,69 @@ import org.example.knockin.declaration.event.DeclarationBackOfficeEventListener;
 import org.example.knockin.declaration.event.MemberReportCountQueryEventListener;
 import org.example.knockin.declaration.repository.MemberDeclarationRepository;
 import org.example.knockin.declaration.service.DeclarationService;
-import org.example.knockin.alarm.entity.Notification;
+import org.example.knockin.declaration.service.impl.DeclarationBackOfficeService;
+import org.example.knockin.global.exception.AuthErrorCode;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.DeclarationErrorCode;
+import org.example.knockin.global.util.ReportType;
 import org.example.knockin.inquiry.dto.BoInquiryDetailDto;
 import org.example.knockin.inquiry.dto.BoInquiryListDto;
 import org.example.knockin.inquiry.dto.BoInquiryReplyDto;
 import org.example.knockin.inquiry.entity.Inquiry;
 import org.example.knockin.inquiry.entity.InquiryComment;
 import org.example.knockin.inquiry.event.InquiryBackOfficeEventListener;
-import org.example.knockin.life.service.impl.LifeStyleServiceImpl;
+import org.example.knockin.inquiry.service.impl.InquiryBackOfficeService;
+import org.example.knockin.inquiry.service.impl.InquiryServiceImpl;
 import org.example.knockin.life.dto.BoLifeStylePatternDetailDto;
 import org.example.knockin.life.dto.BoLifeStylePatternDto;
 import org.example.knockin.life.dto.BoLifeStylePatternListDto;
 import org.example.knockin.life.entity.LifePatternType;
 import org.example.knockin.life.event.LifeBackOfficeEventListener;
+import org.example.knockin.life.service.impl.LifeBackOfficeService;
+import org.example.knockin.life.service.impl.LifeStyleServiceImpl;
+import org.example.knockin.member.dto.BoMemberAuthDto;
+import org.example.knockin.member.dto.BoMemberCancelDto;
+import org.example.knockin.member.dto.BoMemberDetailDto;
+import org.example.knockin.member.dto.BoMemberListDto;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
 import org.example.knockin.member.entity.MemberState;
 import org.example.knockin.member.entity.State;
 import org.example.knockin.member.event.MemberBackOfficeEventListener;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
+import org.example.knockin.meta.dto.BoNoticeDetailDto;
+import org.example.knockin.meta.dto.BoNoticeDto;
+import org.example.knockin.meta.dto.BoNoticeListDto;
+import org.example.knockin.meta.entity.File;
+import org.example.knockin.meta.event.ChatFileEventListener;
+import org.example.knockin.meta.event.FileUploadEventListener;
+import org.example.knockin.meta.repository.FileRepository;
+import org.example.knockin.meta.service.FileService;
+import org.example.knockin.meta.service.impl.ChatFileService;
 import org.example.knockin.room.dto.BoRoomTypeDetailDto;
 import org.example.knockin.room.dto.BoRoomTypeDto;
 import org.example.knockin.room.dto.BoRoomTypeListDto;
+import org.example.knockin.room.entity.RoomExtraOption;
+import org.example.knockin.room.entity.RoomExtraOptionFile;
 import org.example.knockin.room.entity.RoomType;
+import org.example.knockin.room.entity.RoomTypeFile;
 import org.example.knockin.room.event.RoomBackOfficeEventListener;
-import org.example.knockin.global.exception.AuthErrorCode;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.DeclarationErrorCode;
-import org.example.knockin.global.util.ReportType;
-import org.example.knockin.inquiry.service.impl.InquiryServiceImpl;
+import org.example.knockin.room.service.impl.RoomBackOfficeService;
+import org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl;
 import org.example.knockin.room.service.impl.RoomTypeServiceImpl;
-import org.example.knockin.meta.event.ChatFileEventListener;
-import org.example.knockin.meta.event.FileUploadEventListener;
+import org.example.knockin.util.event.BackOfficeMemberQueryEventListener;
+import org.example.knockin.util.service.impl.BackOfficeMemberQueryService;
+import org.example.knockin.util.service.impl.BackOfficeServiceImpl;
+import org.example.knockin.verification.dto.BoVerificationApproveListDto;
+import org.example.knockin.verification.dto.BoVerificationCancelListDto;
+import org.example.knockin.verification.dto.BoVerificationDto;
+import org.example.knockin.verification.dto.BoVerificationWaitingDetailDto;
+import org.example.knockin.verification.dto.BoVerificationWaitingListDto;
+import org.example.knockin.verification.event.BackOfficeMemberVerificationQueryEventListener;
+import org.example.knockin.verification.event.VerificationBackOfficeEventListener;
+import org.example.knockin.verification.repository.BackOfficeMemberQueryRepository;
+import org.example.knockin.verification.service.impl.AuthenticationServiceImpl;
+import org.example.knockin.verification.service.impl.BackOfficeMemberVerificationQueryService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -85,28 +118,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-
-import org.example.knockin.meta.service.FileService;
-import org.example.knockin.meta.repository.FileRepository;
-import org.example.knockin.meta.entity.File;
-import org.example.knockin.room.entity.RoomTypeFile;
-import org.example.knockin.room.entity.RoomExtraOptionFile;
-import org.example.knockin.room.entity.RoomExtraOption;
-import org.example.knockin.room.service.impl.RoomExtraOptionServiceImpl;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("관리자 백오피스 서비스 테스트")
@@ -174,13 +185,13 @@ class BackOfficeServiceImplTest {
         eventContext.registerBean(RoommateBoardServiceImpl.class, () -> roommateBoardService);
         eventContext.registerBean(FileRepository.class, () -> fileRepository);
         eventContext.registerBean(FileService.class, () -> fileService);
-        eventContext.register(AgreementBackOfficeEventListener.class, RoomBackOfficeEventListener.class,
-                LifeBackOfficeEventListener.class, VerificationBackOfficeEventListener.class,
-                NoticeBackOfficeEventListener.class, InquiryBackOfficeEventListener.class,
-                MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class,
-                BackOfficeMemberVerificationQueryEventListener.class, MemberReportCountQueryEventListener.class,
-                DeclarationBackOfficeEventListener.class, BoardBackOfficeEventListener.class,
-                ChatFileEventListener.class, FileUploadEventListener.class, BackOfficeServiceImpl.class);
+        eventContext.register(AgreementBackOfficeEventListener.class, AgreementBackOfficeService.class, RoomBackOfficeEventListener.class, RoomBackOfficeService.class,
+                LifeBackOfficeEventListener.class, LifeBackOfficeService.class, VerificationBackOfficeEventListener.class, VerificationBackOfficeService.class,
+                NoticeBackOfficeEventListener.class, InquiryBackOfficeEventListener.class, InquiryBackOfficeService.class,
+                MemberBackOfficeEventListener.class, BackOfficeMemberQueryEventListener.class, BackOfficeMemberQueryService.class,
+                BackOfficeMemberVerificationQueryEventListener.class, BackOfficeMemberVerificationQueryService.class, MemberReportCountQueryEventListener.class,
+                DeclarationBackOfficeEventListener.class, DeclarationBackOfficeService.class, BoardBackOfficeEventListener.class, BoardBackOfficeService.class,
+                ChatFileEventListener.class, ChatFileService.class, FileUploadEventListener.class, FileUploadApplicationService.class, BackOfficeServiceImpl.class);
         eventContext.refresh();
         backOfficeService = eventContext.getBean(BackOfficeServiceImpl.class);
     }
@@ -601,6 +612,7 @@ class BackOfficeServiceImplTest {
     @Test
     @DisplayName("공지사항 등록 성공 테스트 (saveNotice)")
     void saveNoticeSuccessTest() {
+        doCallRealMethod().when(notificationService).saveNotice(any(), any());
         // given
         Long memberId = 1L;
         BoNoticeDto.Request request = new BoNoticeDto.Request("공지 제목", "공지 내용");
@@ -622,6 +634,7 @@ class BackOfficeServiceImplTest {
     @Test
     @DisplayName("공지사항 목록 조회 성공 테스트 (findNoticeList)")
     void findNoticeListSuccessTest() {
+        doCallRealMethod().when(notificationService).findNoticeListForBackOffice(any());
         // given
         Pageable pageable = PageRequest.of(0, 10);
         BoNoticeListDto.Response.NoticeItem item = BoNoticeListDto.Response.NoticeItem.builder()
@@ -665,6 +678,7 @@ class BackOfficeServiceImplTest {
     @Test
     @DisplayName("공지사항 수정 성공 테스트 (modifyNotice)")
     void modifyNoticeSuccessTest() {
+        doCallRealMethod().when(notificationService).modifyNotice(any(), any(), any());
         // given
         Long id = 1L;
         Long memberId = 2L;
@@ -692,6 +706,7 @@ class BackOfficeServiceImplTest {
     @Test
     @DisplayName("공지사항 삭제 성공 테스트 (deleteNotice)")
     void deleteNoticeSuccessTest() {
+        doCallRealMethod().when(notificationService).deleteNotice(any(), any());
         // given
         Long id = 1L;
         Long memberId = 2L;
@@ -789,7 +804,7 @@ class BackOfficeServiceImplTest {
 
         given(memberService.findById(id)).willReturn(Optional.of(member));
         given(backOfficeMemberQueryRepository.findBackOfficeMember(id)).willReturn(expected);
-        given(memberDeclarationRepository.countByReportedId(id)).willReturn(2L);
+        given(declarationService.countMemberReports(id)).willReturn(2);
 
         // when
         BoMemberDetailDto.Response response = backOfficeService.findMember(id);

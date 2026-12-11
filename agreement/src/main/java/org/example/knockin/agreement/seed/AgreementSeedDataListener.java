@@ -58,8 +58,8 @@ public class AgreementSeedDataListener {
 
     @EventListener
     public void handle(SeedDataEvents.CreateMemberAgreements event) {
-        var members = event.getMembers();
-        var agreements = event.getAgreements();
+        SeedDataEvents.Members members = event.getMembers();
+        SeedDataEvents.AgreementIds agreements = event.getAgreements();
 
         AgreementLog termsLog1 = agreementLogRepository.getReferenceById(agreements.termsLogId());
         AgreementLog privacyLog = agreementLogRepository.getReferenceById(agreements.privacyLogId());
@@ -76,7 +76,7 @@ public class AgreementSeedDataListener {
 
     @EventListener
     public void handle(SeedDataEvents.CreateLoadAgreements event) {
-        var memberIds = event.getMemberIds();
+        List<Long> memberIds = event.getMemberIds();
 
         int recordCount = memberIds.size();
 

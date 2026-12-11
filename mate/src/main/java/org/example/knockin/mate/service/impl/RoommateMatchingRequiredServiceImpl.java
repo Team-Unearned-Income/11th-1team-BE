@@ -3,6 +3,7 @@ package org.example.knockin.mate.service.impl;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.example.knockin.mate.dto.DeletionIds;
 import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredInfo;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
@@ -57,5 +58,11 @@ public class RoommateMatchingRequiredServiceImpl {
 
     public Page<RoommateMatchingRequired> findMyRequiredList(Long memberId,  Pageable pageable) {
         return roommateMatchingRequiredRepository.findMyRequiredList(memberId, pageable);
+    }
+
+    @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
+    public DeletionIds findDeletionIdsForMembers(List<Long> memberIds, List<Long> chatRoomIds) {
+        List<Long> requestIds = roommateMatchingRequiredRepository.findMatchingRequestIdsForMembers(memberIds, chatRoomIds);
+        return new DeletionIds(requestIds, roommateMatchingRequiredRepository.findCalendarIdsForMembers(memberIds, requestIds));
     }
 }

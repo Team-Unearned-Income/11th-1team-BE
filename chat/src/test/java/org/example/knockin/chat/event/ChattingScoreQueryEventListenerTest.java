@@ -1,5 +1,7 @@
 package org.example.knockin.chat.event;
 
+import org.example.knockin.chat.dto.ChattingScoreDto;
+import org.example.knockin.chat.service.impl.ChattingScoreQueryService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -23,7 +25,7 @@ class ChattingScoreQueryEventListenerTest {
         chattingScoreService = mock(ChattingScoreServiceImpl.class);
         context = new AnnotationConfigApplicationContext();
         context.registerBean(ChattingScoreServiceImpl.class, () -> chattingScoreService);
-        context.register(ChattingScoreQueryEventListener.class);
+        context.register(ChattingScoreQueryEventListener.class, ChattingScoreQueryService.class);
         context.refresh();
     }
 
@@ -43,7 +45,7 @@ class ChattingScoreQueryEventListenerTest {
 
         context.publishEvent(event);
 
-        assertThat(event.getResult()).contains(new ChattingScoreQueryEvent.Score(203L, 92));
+        assertThat(event.getResult()).contains(new ChattingScoreDto(203L, 92));
     }
 
     @Test

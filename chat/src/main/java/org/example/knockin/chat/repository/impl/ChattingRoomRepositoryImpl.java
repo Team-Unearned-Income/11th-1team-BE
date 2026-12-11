@@ -6,29 +6,21 @@ import static org.example.knockin.chat.entity.QChattingRoom.chattingRoom;
 import com.querydsl.core.Tuple;
 import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
-
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.chat.entity.QChatRoomMember;
 import org.example.knockin.chat.entity.QChatRoomMessage;
 import org.example.knockin.chat.repository.ChattingRoomRepositoryCustom;
-import org.example.knockin.chat.repository.row.ChatRoomListRow;
-import org.example.knockin.mate.event.ChatRoommateStatusesQueryEvent;
-import org.example.knockin.member.event.ExistingMemberIdsQueryEvent;
-import org.example.knockin.member.event.MemberChatProfilesQueryEvent;
-import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
-import org.springframework.context.ApplicationEventPublisher;
+import org.example.knockin.chat.repository.row.ChatRoomSourceRow;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
 public class ChattingRoomRepositoryImpl implements ChattingRoomRepositoryCustom {
     private final JPAQueryFactory jpaQueryFactory;
-    private final ApplicationEventPublisher publisher;
 
     @Override
-    public List<ChatRoomListRow> findListRowsByMemberId(Long memberId) {
+    public List<ChatRoomSourceRow> findSourceRowsByMemberId(Long memberId) {
         QChatRoomMember viewerRoomMember = new QChatRoomMember("viewerRoomMember");
         QChatRoomMember opponentRoomMember = new QChatRoomMember("opponentRoomMember");
         QChatRoomMessage latestMessage = new QChatRoomMessage("latestMessage");
@@ -45,26 +37,9 @@ public class ChattingRoomRepositoryImpl implements ChattingRoomRepositoryCustom 
                         .from(latestMessageSub).where(latestMessageSub.chattingRoom.eq(chattingRoom))))
                 .orderBy(latestMessage.createdAt.coalesce(chattingRoom.createdAt).desc(), chattingRoom.id.desc())
                 .fetch();
-        if (rows.isEmpty()) return List.of();
-
-        List<Long> opponentIds = rows.stream().map(row -> row.get(opponentRoomMember.memberId)).distinct().toList();
-        List<Long> memberIds = new ArrayList<>(opponentIds);
-        memberIds.add(memberId);
-        Set<Long> existingIds = new HashSet<>(new ExistingMemberIdsQueryEvent(memberIds).publish(publisher));
-        if (!existingIds.contains(memberId)) return List.of();
-        Map<Long, ChattingRoomBasicInfoRow> profiles = new MemberChatProfilesQueryEvent(opponentIds).publish(publisher).stream()
-                .collect(Collectors.toMap(ChattingRoomBasicInfoRow::memberId, profile -> profile));
-        Map<Long, ChatRoommateStatusesQueryEvent.Status> statuses = new ChatRoommateStatusesQueryEvent(rows.stream().map(row -> row.get(chattingRoom.id)).toList()).publish(publisher);
-        return rows.stream().filter(row -> existingIds.contains(row.get(opponentRoomMember.memberId))).map(row -> {
-            Long roomId = row.get(chattingRoom.id);
-            Long opponentId = row.get(opponentRoomMember.memberId);
-            ChattingRoomBasicInfoRow profile = profiles.get(opponentId);
-            ChatRoommateStatusesQueryEvent.Status status = statuses.get(roomId);
-            return new ChatRoomListRow(roomId, opponentId, profile == null ? null : profile.name(),
-                    profile == null ? null : profile.profileImageUrl(), row.get(chattingRoom.createdAt),
-                    status == null ? null : status.status(), status != null && status.roommate(),
-                    row.get(latestMessage.contents), row.get(latestMessage.createdAt));
-        }).toList();
+        return rows.stream().map(row -> new ChatRoomSourceRow(row.get(chattingRoom.id),
+                row.get(opponentRoomMember.memberId), row.get(chattingRoom.createdAt),
+                row.get(latestMessage.contents), row.get(latestMessage.createdAt))).toList();
     }
 
     @Override

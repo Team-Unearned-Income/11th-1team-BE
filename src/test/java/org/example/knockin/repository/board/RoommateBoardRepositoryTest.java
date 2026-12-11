@@ -3,20 +3,19 @@ package org.example.knockin.repository.board;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import jakarta.persistence.EntityManager;
 import com.querydsl.jpa.impl.JPAQueryFactory;
-import org.example.knockin.board.dto.BoBoardListDto;
-import org.example.knockin.board.repository.impl.RoommateBoardRepositoryImpl;
-import org.example.knockin.meta.event.RegionIdsQueryEvent;
-import org.springframework.context.ApplicationEventPublisher;
+import jakarta.persistence.EntityManager;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import org.example.knockin.board.dto.BoardDetailDto;
+import org.assertj.core.groups.Tuple;
+import org.example.knockin.board.dto.BoBoardListDto;
 import org.example.knockin.board.dto.BoardDetailDto.Response.RoomExtraOptionInfo;
+import org.example.knockin.board.dto.BoardDetailDto;
 import org.example.knockin.board.dto.BoardListDto;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.entity.RoommateBoardFile;
@@ -31,6 +30,10 @@ import org.example.knockin.board.repository.row.BoardBaseRow;
 import org.example.knockin.board.repository.row.BoardInterestCountRow;
 import org.example.knockin.board.repository.row.BoardThumbnailRow;
 import org.example.knockin.board.repository.row.EditFormRow;
+import org.example.knockin.board.repository.row.MyRoommateBoardRow;
+import org.example.knockin.board.service.impl.RoommateBoardFileServiceImpl;
+import org.example.knockin.board.service.impl.RoommateBoardOptionServiceImpl;
+import org.example.knockin.board.service.impl.RoommateBoardQueryService;
 import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.life.entity.LifePattern;
 import org.example.knockin.life.entity.LifePatternFile;
@@ -56,10 +59,20 @@ import org.example.knockin.member.entity.State;
 import org.example.knockin.meta.entity.File;
 import org.example.knockin.meta.entity.FileType;
 import org.example.knockin.meta.entity.Region;
+import org.example.knockin.meta.event.RegionIdsQueryEvent;
+import org.example.knockin.meta.event.RegionIdsQueryEventListener;
+import org.example.knockin.meta.event.RoomMetadataQueryEventListener;
+import org.example.knockin.meta.repository.RegionLookupRepository;
+import org.example.knockin.meta.repository.RoomMetadataQueryRepository;
+import org.example.knockin.meta.service.impl.RegionLookupService;
+import org.example.knockin.meta.service.impl.RoomMetadataQueryService;
 import org.example.knockin.room.entity.RoomExtraOption;
 import org.example.knockin.room.entity.RoomExtraOptionFile;
 import org.example.knockin.room.entity.RoomType;
 import org.example.knockin.room.entity.RoomTypeFile;
+import org.example.knockin.room.event.BoardRoomMetadataQueryEventListener;
+import org.example.knockin.room.repository.RoomMetadataRepository;
+import org.example.knockin.room.service.impl.BoardRoomMetadataQueryService;
 import org.example.knockin.verification.entity.Authentication;
 import org.example.knockin.verification.entity.AuthenticationType;
 import org.example.knockin.verification.entity.LoginProviderType;
@@ -72,6 +85,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
@@ -81,14 +95,17 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({QueryDslConfig.class, org.example.knockin.room.event.BoardRoomMetadataQueryEventListener.class,
-        org.example.knockin.meta.event.RoomMetadataQueryEventListener.class,
-        org.example.knockin.meta.event.RegionIdsQueryEventListener.class})
+@Import({QueryDslConfig.class, RoommateBoardQueryService.class, BoardRoomMetadataQueryEventListener.class, BoardRoomMetadataQueryService.class, RoomMetadataRepository.class, RoomMetadataQueryService.class, RoomMetadataQueryRepository.class,
+        RoomMetadataQueryEventListener.class, RoomMetadataQueryService.class, RoomMetadataQueryRepository.class,
+        RegionIdsQueryEventListener.class, RegionLookupService.class, RegionLookupRepository.class})
 @DisplayName("룸메이트 게시글 Repository")
 class RoommateBoardRepositoryTest {
 
     @Autowired
     private RoommateBoardRepository roommateBoardRepository;
+
+    @Autowired
+    private RoommateBoardQueryService roommateBoardQueryService;
 
     @Autowired
     private RoommateBoardFileRepository roommateBoardFileRepository;
@@ -134,18 +151,18 @@ class RoommateBoardRepositoryTest {
         request.setKeyword("  sTuDiO  ");
         var page = PageRequest.of(0, 1);
 
-        var firstSlice = roommateBoardRepository.search(request, page, cutoff, null);
-        var secondSlice = roommateBoardRepository.search(request, page.next(), cutoff, null);
+        var firstSlice = roommateBoardQueryService.search(request, page, cutoff, null);
+        var secondSlice = roommateBoardQueryService.search(request, page.next(), cutoff, null);
         assertThat(firstSlice.getContent()).extracting(BoardBaseRow::boardId).containsExactly(second.getId());
         assertThat(firstSlice.hasNext()).isTrue();
         assertThat(secondSlice.getContent()).extracting(BoardBaseRow::boardId).containsExactly(first.getId());
         assertThat(secondSlice.hasNext()).isFalse();
         assertThat(firstSlice.getContent().getFirst().roomTypeName()).isEqualTo("Studio");
-        assertThat(roommateBoardRepository.getBasicInfo(missing.getId())).isEmpty();
-        assertThat(roommateBoardRepository.getEditRow(missing.getId())).isEmpty();
-        var ownBoards = roommateBoardRepository.findMyBoardList(PageRequest.of(0, 20), writer.getId());
+        assertThat(roommateBoardQueryService.getBasicInfo(missing.getId())).isEmpty();
+        assertThat(roommateBoardQueryService.getEditRow(missing.getId())).isEmpty();
+        var ownBoards = roommateBoardQueryService.findMyBoardList(PageRequest.of(0, 20), writer.getId());
         assertThat(ownBoards.getTotalElements()).isEqualTo(2);
-        assertThat(ownBoards.getContent()).extracting(org.example.knockin.board.repository.row.MyRoommateBoardRow::getRoomTypeName)
+        assertThat(ownBoards.getContent()).extracting(MyRoommateBoardRow::getRoomTypeName)
                 .containsExactly("Studio", "Studio");
     }
 
@@ -167,7 +184,7 @@ class RoommateBoardRepositoryTest {
         PageRequest pageable = PageRequest.of(0, 20);
 
         // When
-        Slice<BoardBaseRow> result = roommateBoardRepository.search(request, pageable, visibleEndDate, null);
+        Slice<BoardBaseRow> result = roommateBoardQueryService.search(request, pageable, visibleEndDate, null);
 
         // Then
         assertThat(result.getContent()).hasSize(2);
@@ -195,7 +212,7 @@ class RoommateBoardRepositoryTest {
         PageRequest pageable = PageRequest.of(0, 20);
 
         // When
-        Slice<BoardBaseRow> result = roommateBoardRepository.search(request, pageable, visibleEndDate, null);
+        Slice<BoardBaseRow> result = roommateBoardQueryService.search(request, pageable, visibleEndDate, null);
 
         // Then
         assertThat(result.getContent())
@@ -221,7 +238,7 @@ class RoommateBoardRepositoryTest {
         PageRequest pageable = PageRequest.of(1, 20);
 
         // When
-        Slice<BoardBaseRow> result = roommateBoardRepository.search(request, pageable, visibleEndDate, null);
+        Slice<BoardBaseRow> result = roommateBoardQueryService.search(request, pageable, visibleEndDate, null);
 
         // Then
         assertThat(result.getContent()).isEmpty();
@@ -247,7 +264,7 @@ class RoommateBoardRepositoryTest {
         PageRequest pageable = PageRequest.of(0, 20);
 
         // When
-        Slice<BoardBaseRow> result = roommateBoardRepository.search(
+        Slice<BoardBaseRow> result = roommateBoardQueryService.search(
                 defaultRequest(), pageable, visibleEndDate, null);
 
         // Then
@@ -279,9 +296,9 @@ class RoommateBoardRepositoryTest {
         BoardListDto.Request request = defaultRequest();
 
         // When
-        Slice<BoardBaseRow> first = roommateBoardRepository.search(request, firstPage, visibleEndDate, null);
-        Slice<BoardBaseRow> second = roommateBoardRepository.search(request, firstPage.next(), visibleEndDate, null);
-        Slice<BoardBaseRow> third = roommateBoardRepository.search(request, firstPage.next().next(), visibleEndDate, null);
+        Slice<BoardBaseRow> first = roommateBoardQueryService.search(request, firstPage, visibleEndDate, null);
+        Slice<BoardBaseRow> second = roommateBoardQueryService.search(request, firstPage.next(), visibleEndDate, null);
+        Slice<BoardBaseRow> third = roommateBoardQueryService.search(request, firstPage.next().next(), visibleEndDate, null);
 
         // Then
         assertThat(first.getContent()).extracting(BoardBaseRow::boardId)
@@ -336,8 +353,8 @@ class RoommateBoardRepositoryTest {
         PageRequest pageable = PageRequest.of(0, 20);
 
         // When
-        Slice<BoardBaseRow> femaleResult = roommateBoardRepository.search(femaleRequest, pageable, visibleEndDate, null);
-        Slice<BoardBaseRow> maleResult = roommateBoardRepository.search(maleRequest, pageable, visibleEndDate, null);
+        Slice<BoardBaseRow> femaleResult = roommateBoardQueryService.search(femaleRequest, pageable, visibleEndDate, null);
+        Slice<BoardBaseRow> maleResult = roommateBoardQueryService.search(maleRequest, pageable, visibleEndDate, null);
 
         // Then
         assertThat(femaleResult.getContent())
@@ -376,27 +393,27 @@ class RoommateBoardRepositoryTest {
 
         // When & Then
         request.setKeyword("햇살");
-        assertThat(roommateBoardRepository.search(request, pageable, visibleEndDate, null).getContent())
+        assertThat(roommateBoardQueryService.search(request, pageable, visibleEndDate, null).getContent())
                 .extracting(BoardBaseRow::title)
                 .containsExactly("햇살 좋은 집");
 
         request.setKeyword("강남구");
-        assertThat(roommateBoardRepository.search(request, pageable, visibleEndDate, null).getContent())
+        assertThat(roommateBoardQueryService.search(request, pageable, visibleEndDate, null).getContent())
                 .extracting(BoardBaseRow::title)
                 .containsExactly("햇살 좋은 집");
 
         request.setKeyword("오피스");
-        assertThat(roommateBoardRepository.search(request, pageable, visibleEndDate, null).getContent())
+        assertThat(roommateBoardQueryService.search(request, pageable, visibleEndDate, null).getContent())
                 .extracting(BoardBaseRow::title)
                 .containsExactly("조용한 방");
 
         request.setKeyword("  해운대  ");
-        assertThat(roommateBoardRepository.search(request, pageable, visibleEndDate, null).getContent())
+        assertThat(roommateBoardQueryService.search(request, pageable, visibleEndDate, null).getContent())
                 .extracting(BoardBaseRow::title)
                 .containsExactly("조용한 방");
 
         request.setKeyword("   ");
-        assertThat(roommateBoardRepository.search(request, pageable, visibleEndDate, null).getContent())
+        assertThat(roommateBoardQueryService.search(request, pageable, visibleEndDate, null).getContent())
                 .extracting(BoardBaseRow::title)
                 .containsExactlyInAnyOrder("햇살 좋은 집", "조용한 방");
     }
@@ -432,7 +449,7 @@ class RoommateBoardRepositoryTest {
         request.setLikedOnly(true);
 
         // When
-        Slice<BoardBaseRow> result = roommateBoardRepository.search(
+        Slice<BoardBaseRow> result = roommateBoardQueryService.search(
                 request,
                 PageRequest.of(0, 20),
                 visibleEndDate,
@@ -516,7 +533,7 @@ class RoommateBoardRepositoryTest {
         entityManager.clear();
 
         // When
-        Slice<BoardBaseRow> result = roommateBoardRepository.search(
+        Slice<BoardBaseRow> result = roommateBoardQueryService.search(
                 defaultRequest(),
                 PageRequest.of(0, 3),
                 visibleEndDate,
@@ -548,7 +565,7 @@ class RoommateBoardRepositoryTest {
         entityManager.clear();
 
         // When
-        Slice<BoardBaseRow> result = roommateBoardRepository.search(
+        Slice<BoardBaseRow> result = roommateBoardQueryService.search(
                 defaultRequest(), PageRequest.of(0, 20), visibleEndDate, null);
 
         // Then
@@ -572,7 +589,7 @@ class RoommateBoardRepositoryTest {
         entityManager.clear();
 
         // When
-        Slice<BoardBaseRow> result = roommateBoardRepository.search(
+        Slice<BoardBaseRow> result = roommateBoardQueryService.search(
                 defaultRequest(),
                 PageRequest.of(0, 20),
                 visibleEndDate,
@@ -610,7 +627,7 @@ class RoommateBoardRepositoryTest {
         entityManager.clear();
 
         // When
-        BasicInfoRow row = roommateBoardRepository.getBasicInfo(board.getId()).orElseThrow();
+        BasicInfoRow row = roommateBoardQueryService.getBasicInfo(board.getId()).orElseThrow();
 
         // Then
         assertThat(row.boardId()).isEqualTo(board.getId());
@@ -637,7 +654,7 @@ class RoommateBoardRepositoryTest {
     @DisplayName("상세 기본 정보 조회는 대상 게시글이 없으면 빈 Optional을 반환한다")
     void getBasicInfoReturnsEmptyWhenBoardDoesNotExist() {
         // When & Then
-        assertThat(roommateBoardRepository.getBasicInfo(999L)).isEmpty();
+        assertThat(roommateBoardQueryService.getBasicInfo(999L)).isEmpty();
     }
 
     @Test
@@ -656,7 +673,7 @@ class RoommateBoardRepositoryTest {
         entityManager.clear();
 
         // When
-        EditFormRow row = roommateBoardRepository.getEditRow(board.getId()).orElseThrow();
+        EditFormRow row = roommateBoardQueryService.getEditRow(board.getId()).orElseThrow();
 
         // Then
         assertThat(row.title()).isEqualTo("수정 게시글");
@@ -688,7 +705,7 @@ class RoommateBoardRepositoryTest {
         entityManager.clear();
 
         // When & Then
-        assertThat(roommateBoardRepository.getEditRow(board.getId())).isEmpty();
+        assertThat(roommateBoardQueryService.getEditRow(board.getId())).isEmpty();
     }
 
     @Test
@@ -709,7 +726,7 @@ class RoommateBoardRepositoryTest {
 
         // When
         List<BoardDetailDto.Response.FileDetailDto> images =
-                roommateBoardFileRepository.getFileDetailDtoByBoardId(board.getId());
+                new RoommateBoardFileServiceImpl(roommateBoardFileRepository, eventPublisher).findFileDetailDtoByBoardId(board.getId());
 
         // Then
         assertThat(images).hasSize(10);
@@ -741,15 +758,15 @@ class RoommateBoardRepositoryTest {
         entityManager.clear();
 
         // When
-        List<BoardThumbnailRow> rows = roommateBoardFileRepository.findThumbnailsByBoardIds(
+        List<BoardThumbnailRow> rows = new RoommateBoardFileServiceImpl(roommateBoardFileRepository, eventPublisher).findThumbnailsByBoardIds(
                 List.of(firstBoard.getId(), secondBoard.getId()));
 
         // Then
         assertThat(rows)
                 .extracting(BoardThumbnailRow::boardId, BoardThumbnailRow::imageUrl)
                 .containsExactlyInAnyOrder(
-                        org.assertj.core.groups.Tuple.tuple(firstBoard.getId(), "first-thumbnail.jpg"),
-                        org.assertj.core.groups.Tuple.tuple(secondBoard.getId(), "second-thumbnail.jpg")
+                        Tuple.tuple(firstBoard.getId(), "first-thumbnail.jpg"),
+                        Tuple.tuple(secondBoard.getId(), "second-thumbnail.jpg")
                 );
     }
 
@@ -767,14 +784,18 @@ class RoommateBoardRepositoryTest {
         RoomExtraOption deletedOption = persistRoomExtraOption("삭제된 옵션");
         ReflectionTestUtils.setField(deletedOption, "isDeleted", true);
         persistRoommateBoardOption(board, deletedOption);
+        entityManager.persist(RoommateBoardOption.builder().roommateBoard(board).roomExtraOptionId(-1L).build());
         entityManager.flush();
         entityManager.clear();
 
         // When
-        List<RoomExtraOptionInfo> optionInfos =
-                roommateBoardOptionRepository.getExtraOptionsByBoardId(board.getId());
+        var optionService = new RoommateBoardOptionServiceImpl(eventPublisher, roommateBoardOptionRepository);
+        List<RoomExtraOptionInfo> optionInfos = optionService.findExtraOptionsByBoardId(board.getId());
 
         // Then
+        assertThat(roommateBoardOptionRepository.findByBoardId(board.getId())).hasSize(3);
+        assertThat(optionService.findWithRoomExtraOptionByBoardId(board.getId()))
+                .extracting(RoommateBoardOption::getRoomExtraOptionId).containsExactly(activeOption.getId());
         assertThat(optionInfos).singleElement()
                 .satisfies(optionInfo -> {
                     assertThat(optionInfo.getExtraOptionId()).isEqualTo(activeOption.getId());
@@ -820,8 +841,8 @@ class RoommateBoardRepositoryTest {
         assertThat(matchingRows)
                 .extracting(MatchingLifestyleRow::name, MatchingLifestyleRow::imageUrl)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple("방문객", "visitor.png"),
-                        org.assertj.core.groups.Tuple.tuple("취침", "sleep.png")
+                        Tuple.tuple("방문객", "visitor.png"),
+                        Tuple.tuple("취침", "sleep.png")
                 );
     }
 
@@ -891,8 +912,8 @@ class RoommateBoardRepositoryTest {
                 .extracting(MatchingPreferenceConditionWeightRow::name,
                         MatchingPreferenceConditionWeightRow::imageUrl)
                 .containsExactlyInAnyOrder(
-                        org.assertj.core.groups.Tuple.tuple("취침", "sleep.png"),
-                        org.assertj.core.groups.Tuple.tuple("소음", "noise.png")
+                        Tuple.tuple("취침", "sleep.png"),
+                        Tuple.tuple("소음", "noise.png")
                 );
     }
 
@@ -942,8 +963,8 @@ class RoommateBoardRepositoryTest {
         assertThat(rows)
                 .extracting(MemberAuthenticationRow::memberId, MemberAuthenticationRow::type)
                 .containsExactlyInAnyOrder(
-                        org.assertj.core.groups.Tuple.tuple(firstMember.getId(), AuthenticationType.STUDENT),
-                        org.assertj.core.groups.Tuple.tuple(secondMember.getId(), AuthenticationType.COMPANY)
+                        Tuple.tuple(firstMember.getId(), AuthenticationType.STUDENT),
+                        Tuple.tuple(secondMember.getId(), AuthenticationType.COMPANY)
                 );
     }
 
@@ -1011,19 +1032,19 @@ class RoommateBoardRepositoryTest {
 
         for (Long regionId : List.of(city.getId(), district.getId(), town.getId())) {
             BoardListDto.Request request = defaultRequest();
-            request.setRegionIds(java.util.Arrays.asList(regionId, null, regionId));
+            request.setRegionIds(Arrays.asList(regionId, null, regionId));
             request.setKeyword("  sEoUL  ");
-            var firstPage = roommateBoardRepository.search(request, PageRequest.of(0, 1), cutoff, null);
-            var secondPage = roommateBoardRepository.search(request, PageRequest.of(1, 1), cutoff, null);
+            var firstPage = roommateBoardQueryService.search(request, PageRequest.of(0, 1), cutoff, null);
+            var secondPage = roommateBoardQueryService.search(request, PageRequest.of(1, 1), cutoff, null);
             assertThat(firstPage.getContent()).extracting(BoardBaseRow::boardId).containsExactly(second.getId());
             assertThat(firstPage.hasNext()).isTrue();
             assertThat(secondPage.getContent()).extracting(BoardBaseRow::boardId).containsExactly(first.getId());
             assertThat(secondPage.hasNext()).isFalse();
             assertThat(firstPage.getContent().getFirst().grandParentRegionName()).isEqualTo("Seoul");
         }
-        assertThat(roommateBoardRepository.getBasicInfo(missing.getId())).isEmpty();
-        assertThat(roommateBoardRepository.getEditRow(missing.getId())).isEmpty();
-        var ownBoards = roommateBoardRepository.findMyBoardList(PageRequest.of(0, 1), writer.getId());
+        assertThat(roommateBoardQueryService.getBasicInfo(missing.getId())).isEmpty();
+        assertThat(roommateBoardQueryService.getEditRow(missing.getId())).isEmpty();
+        var ownBoards = roommateBoardQueryService.findMyBoardList(PageRequest.of(0, 1), writer.getId());
         assertThat(ownBoards.getTotalElements()).isEqualTo(3);
         assertThat(ownBoards.getContent()).extracting("boardId").doesNotContain(missing.getId());
     }
@@ -1045,13 +1066,13 @@ class RoommateBoardRepositoryTest {
         entityManager.flush();
         entityManager.clear();
 
-        var images = roommateBoardFileRepository.getFileDetailDtoByBoardId(board.getId());
+        var images = new RoommateBoardFileServiceImpl(roommateBoardFileRepository, eventPublisher).findFileDetailDtoByBoardId(board.getId());
         assertThat(images).hasSize(10);
         assertThat(images.getFirst().getUrl()).isEqualTo("active-thumbnail.jpg");
         assertThat(images).extracting(BoardDetailDto.Response.FileDetailDto::getUrl)
                 .containsExactly("active-thumbnail.jpg", "active-0.jpg", "active-1.jpg", "active-2.jpg",
                         "active-3.jpg", "active-4.jpg", "active-5.jpg", "active-6.jpg", "active-7.jpg", "active-8.jpg");
-        assertThat(roommateBoardFileRepository.findThumbnailsByBoardIds(List.of(board.getId())))
+        assertThat(new RoommateBoardFileServiceImpl(roommateBoardFileRepository, eventPublisher).findThumbnailsByBoardIds(List.of(board.getId())))
                 .extracting(BoardThumbnailRow::imageUrl).containsExactly("active-thumbnail.jpg");
     }
 
@@ -1069,13 +1090,13 @@ class RoommateBoardRepositoryTest {
         entityManager.flush();
         entityManager.clear();
 
-        var list = roommateBoardRepository.search(defaultRequest(), PageRequest.of(0, 10), null, null);
+        var list = roommateBoardQueryService.search(defaultRequest(), PageRequest.of(0, 10), null, null);
         assertThat(list.getContent()).singleElement().satisfies(row -> {
             assertThat(row.memberName()).isEqualTo("작성자");
             assertThat(row.memberProfileImageUrl()).isNull();
         });
-        assertThat(roommateBoardRepository.getBasicInfo(board.getId()).orElseThrow().memberProfileImageUrl()).isNull();
-        assertThat(roommateBoardRepository.findMyBoardList(PageRequest.of(0, 10), writer.getId()).getContent())
+        assertThat(roommateBoardQueryService.getBasicInfo(board.getId()).orElseThrow().memberProfileImageUrl()).isNull();
+        assertThat(roommateBoardQueryService.findMyBoardList(PageRequest.of(0, 10), writer.getId()).getContent())
                 .singleElement().satisfies(row -> assertThat(row.getMemberProfileImageUrl()).isNull());
     }
 
@@ -1096,34 +1117,34 @@ class RoommateBoardRepositoryTest {
         entityManager.flush();
         entityManager.clear();
 
-        var rows = roommateBoardRepository.findBackOfficeBoardList(PageRequest.of(0, 10), new BoBoardListDto.Request(null, null));
+        var rows = roommateBoardQueryService.findBackOfficeBoardList(PageRequest.of(0, 10), new BoBoardListDto.Request(null, null));
         assertThat(rows).extracting(BoBoardListDto.Response.BoardInfo::getRegion)
                 .containsExactlyInAnyOrder("Seoul Gangnam Yeoksam", "  ");
-        assertThat(roommateBoardRepository.findBackOfficeBoardList(PageRequest.of(0, 10), new BoBoardListDto.Request("Seoul", null)))
+        assertThat(roommateBoardQueryService.findBackOfficeBoardList(PageRequest.of(0, 10), new BoBoardListDto.Request("Seoul", null)))
                 .extracting(BoBoardListDto.Response.BoardInfo::getId).containsExactly(board.getId());
-        assertThat(roommateBoardRepository.findBackOfficeBoardList(PageRequest.of(0, 10), new BoBoardListDto.Request("seoul", null)))
+        assertThat(roommateBoardQueryService.findBackOfficeBoardList(PageRequest.of(0, 10), new BoBoardListDto.Request("seoul", null)))
                 .isEmpty();
-        var detail = roommateBoardRepository.findBackOffcieBoard(board.getId());
+        var detail = roommateBoardQueryService.findBackOffcieBoard(board.getId());
         assertThat(detail.getThumbnailImage()).isEqualTo("deleted-thumbnail.jpg");
         assertThat(detail.getRegion()).isEqualTo("Seoul Gangnam Yeoksam");
         assertThat(detail.getDeposit()).isEqualTo(1000L);
         assertThat(detail.getMonthlyRent()).isEqualTo(50L);
-        var missingDetail = roommateBoardRepository.findBackOffcieBoard(missing.getId());
+        var missingDetail = roommateBoardQueryService.findBackOffcieBoard(missing.getId());
         assertThat(missingDetail.getRegion()).isEqualTo("  ");
         assertThat(missingDetail.getThumbnailImage()).isNull();
         assertThat(missingDetail.isComeableDateNegotiable()).isFalse();
-        assertThat(roommateBoardRepository.findBackOffcieBoard(-1L)).isNull();
+        assertThat(roommateBoardQueryService.findBackOffcieBoard(-1L)).isNull();
     }
 
     @Test
     void missingOrFailingRegionListenerDoesNotSilentlyBroadenSearch() {
-        RoommateBoardRepositoryImpl missing = new RoommateBoardRepositoryImpl(queryFactory, event -> {
+        RoommateBoardQueryService missing = new RoommateBoardQueryService(roommateBoardRepository, event -> {
             if (!(event instanceof RegionIdsQueryEvent)) eventPublisher.publishEvent(event);
         });
         assertThatThrownBy(() -> missing.search(defaultRequest(), PageRequest.of(0, 10), null, null))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("RegionIdsQueryEvent");
         IllegalStateException failure = new IllegalStateException("지역 조회 실패");
-        RoommateBoardRepositoryImpl failing = new RoommateBoardRepositoryImpl(queryFactory, event -> {
+        RoommateBoardQueryService failing = new RoommateBoardQueryService(roommateBoardRepository, event -> {
             if (event instanceof RegionIdsQueryEvent) throw failure;
             eventPublisher.publishEvent(event);
         });

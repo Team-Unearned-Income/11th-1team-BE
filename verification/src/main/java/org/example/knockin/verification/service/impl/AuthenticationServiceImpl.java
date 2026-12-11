@@ -1,27 +1,34 @@
 package org.example.knockin.verification.service.impl;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.verification.dto.MyVerificationListDto;
+import org.example.knockin.agreement.event.VerificationDeleteEvent;
+import org.example.knockin.agreement.event.VerificationSaveEvent;
+import org.example.knockin.global.exception.AuthenticationErrorCode;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.EmailErrorCode;
 import org.example.knockin.verification.dto.BoVerificationApproveListDto;
 import org.example.knockin.verification.dto.BoVerificationCancelListDto;
 import org.example.knockin.verification.dto.BoVerificationWaitingDetailDto;
 import org.example.knockin.verification.dto.BoVerificationWaitingListDto;
 import org.example.knockin.verification.dto.EmailConfirmDto;
 import org.example.knockin.verification.dto.EmailSendDto;
+import org.example.knockin.verification.dto.MyVerificationListDto;
 import org.example.knockin.verification.entity.ApproveType;
 import org.example.knockin.verification.entity.Authentication;
 import org.example.knockin.verification.entity.AuthenticationApprove;
 import org.example.knockin.verification.entity.AuthenticationType;
-import org.example.knockin.global.exception.AuthenticationErrorCode;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.EmailErrorCode;
 import org.example.knockin.verification.repository.AuthenticationApproveRepository;
 import org.example.knockin.verification.repository.AuthenticationRepository;
 import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
 import org.example.knockin.verification.service.AuthenticationService;
 import org.example.knockin.verification.service.MailSendService;
-import org.example.knockin.agreement.event.VerificationDeleteEvent;
-import org.example.knockin.agreement.event.VerificationSaveEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
@@ -30,13 +37,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
-
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -121,7 +121,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     @Override
     public String generateAuthCode() {
-        return String.format("%06d", java.util.concurrent.ThreadLocalRandom.current().nextInt(1000000));
+        return String.format("%06d", ThreadLocalRandom.current().nextInt(1000000));
     }
 
     @Override

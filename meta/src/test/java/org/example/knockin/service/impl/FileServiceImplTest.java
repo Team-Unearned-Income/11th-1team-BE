@@ -11,10 +11,10 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.util.List;
-import org.example.knockin.meta.entity.File;
-import org.example.knockin.meta.entity.FileType;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.FileErrorCode;
+import org.example.knockin.meta.entity.File;
+import org.example.knockin.meta.entity.FileType;
 import org.example.knockin.meta.repository.FileRepository;
 import org.example.knockin.meta.service.FileUploadService;
 import org.example.knockin.meta.service.impl.FileServiceImpl;
@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -93,7 +94,7 @@ class FileServiceImplTest {
     }
 
     private MultipartFile mockMultipartFile(String originalFileName) {
-        MultipartFile file = org.mockito.Mockito.mock(MultipartFile.class);
+        MultipartFile file = Mockito.mock(MultipartFile.class);
         when(file.getOriginalFilename()).thenReturn(originalFileName);
         return file;
     }

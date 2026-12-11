@@ -11,13 +11,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
-import org.example.knockin.member.event.MemberMateQueryEventListener;
-import org.example.knockin.support.ChatEventTestPublisher;
-import org.junit.jupiter.api.AfterEach;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.MyRoommateErrorCode;
 import org.example.knockin.mate.dto.CalendarDto;
 import org.example.knockin.mate.dto.CalendarEditDto;
 import org.example.knockin.mate.dto.MyRoommateDailyCalendarListDto;
@@ -25,7 +24,6 @@ import org.example.knockin.mate.dto.MyRoommateMonthlyCalendarListDto;
 import org.example.knockin.mate.dto.RepeatCalendarDto;
 import org.example.knockin.mate.dto.RepeatCalendarModifyDto;
 import org.example.knockin.mate.dto.RepeatCalendarModifyType;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.mate.entity.ExcludeRoommateCalendar;
 import org.example.knockin.mate.entity.MyRoommate;
 import org.example.knockin.mate.entity.RepeatRoommateCalendar;
@@ -36,12 +34,6 @@ import org.example.knockin.mate.entity.RoommateCalendarMember;
 import org.example.knockin.mate.entity.RoommateCalendarMemberId;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.entity.RoommateRequiredStatus;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.MyRoommateErrorCode;
-import org.example.knockin.mate.service.impl.CalendarServiceImpl;
-import org.example.knockin.mate.service.impl.ExcludeRoommateCalendarServiceImpl;
-import org.example.knockin.member.repository.MemberRepository;
-import org.example.knockin.member.repository.row.MemberWithNameRow;
 import org.example.knockin.mate.repository.ExcludeRoommateCalendarRepository;
 import org.example.knockin.mate.repository.RepeatRoommateCalendarRepository;
 import org.example.knockin.mate.repository.RoommateCalendarCategoryRepository;
@@ -51,10 +43,19 @@ import org.example.knockin.mate.repository.row.DailyCalendarMemberRow;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
 import org.example.knockin.mate.repository.row.RepeatCalendarExcludeRow;
+import org.example.knockin.mate.service.impl.CalendarServiceImpl;
+import org.example.knockin.mate.service.impl.ExcludeRoommateCalendarServiceImpl;
 import org.example.knockin.mate.service.impl.RepeatRoommateCalendarServiceImpl;
 import org.example.knockin.mate.service.impl.RoommateCalendarCategoryServiceImpl;
 import org.example.knockin.mate.service.impl.RoommateCalendarMemberServiceImpl;
 import org.example.knockin.mate.service.impl.RoommateCalendarServiceImpl;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.event.MemberMateQueryEventListener;
+import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.member.repository.row.MemberWithNameRow;
+import org.example.knockin.member.service.impl.MemberMateQueryService;
+import org.example.knockin.support.ChatEventTestPublisher;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -95,7 +96,7 @@ class CalendarServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        eventPublisher = new ChatEventTestPublisher(new MemberMateQueryEventListener(memberRepository, null));
+        eventPublisher = new ChatEventTestPublisher(new MemberMateQueryEventListener(new MemberMateQueryService(memberRepository, null)));
         calendarService = new CalendarServiceImpl(
                 new RoommateCalendarCategoryServiceImpl(roommateCalendarCategoryRepository),
                 new RoommateCalendarServiceImpl(roommateCalendarRepository),
