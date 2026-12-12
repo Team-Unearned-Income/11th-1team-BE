@@ -383,8 +383,8 @@ class CalendarServiceImplTest {
     }
 
     @Test
-    @DisplayName("특정일 일정 조회 시 일반 일정과 반복 일정 발생분을 담당자와 함께 반환한다")
-    void findDailyListReturnsBasicAndRepeatOccurrenceWithMembers() {
+    @DisplayName("특정일 일정 조회 시 일반 일정과 반복 회차의 담당자 및 카테고리를 반환한다")
+    void findDailyListReturnsBasicAndRepeatOccurrenceWithMembersAndCategories() {
         // Given
         Long requesterId = 1L;
         Long requesteeId = 2L;
@@ -394,10 +394,11 @@ class CalendarServiceImplTest {
         DailyCalendarRow basicCalendar = dailyCalendarRow(
                 100L,
                 "장보기",
-                "저녁 재료 사오기",
                 LocalDateTime.of(2026, 7, 12, 9, 0),
                 LocalDateTime.of(2026, 7, 12, 10, 0),
+                20L,
                 "생활",
+                null,
                 null,
                 null,
                 null
@@ -405,10 +406,11 @@ class CalendarServiceImplTest {
         DailyCalendarRow repeatCalendar = dailyCalendarRow(
                 200L,
                 "청소",
-                "거실 청소",
                 LocalDateTime.of(2026, 7, 5, 14, 0),
                 LocalDateTime.of(2026, 7, 5, 16, 0),
+                21L,
                 "청소",
+                "#0000FF",
                 300L,
                 LocalDateTime.of(2026, 7, 26, 16, 0),
                 RepeatType.WEEKLY
@@ -438,6 +440,12 @@ class CalendarServiceImplTest {
                         tuple(100L, LocalDateTime.of(2026, 7, 12, 9, 0), LocalDateTime.of(2026, 7, 12, 10, 0), null),
                         tuple(200L, LocalDateTime.of(2026, 7, 12, 14, 0), LocalDateTime.of(2026, 7, 12, 16, 0), RepeatType.WEEKLY)
                 );
+        assertThat(response.getCalendars())
+                .extracting(MyRoommateDailyCalendarListDto.CalendarItem::getCalendarCategory)
+                .extracting(MyRoommateDailyCalendarListDto.CalendarCategory::getCategoryId,
+                        MyRoommateDailyCalendarListDto.CalendarCategory::getName,
+                        MyRoommateDailyCalendarListDto.CalendarCategory::getColor)
+                .containsExactly(tuple(20L, "생활", null), tuple(21L, "청소", "#0000FF"));
         assertThat(response.getCalendars().get(1).getCalendarMembers())
                 .extracting(MyRoommateDailyCalendarListDto.CalendarMember::getMemberId, MyRoommateDailyCalendarListDto.CalendarMember::getName)
                 .containsExactly(
@@ -460,10 +468,11 @@ class CalendarServiceImplTest {
         DailyCalendarRow replacementCalendar = dailyCalendarRow(
                 201L,
                 "수정된 청소",
-                "욕실 청소",
                 LocalDateTime.of(2026, 7, 12, 12, 0),
                 LocalDateTime.of(2026, 7, 12, 13, 0),
+                21L,
                 "청소",
+                "#0000FF",
                 null,
                 null,
                 null
@@ -471,10 +480,11 @@ class CalendarServiceImplTest {
         DailyCalendarRow repeatCalendar = dailyCalendarRow(
                 200L,
                 "청소",
-                "거실 청소",
                 LocalDateTime.of(2026, 7, 5, 14, 0),
                 LocalDateTime.of(2026, 7, 5, 16, 0),
+                21L,
                 "청소",
+                "#0000FF",
                 300L,
                 LocalDateTime.of(2026, 7, 26, 16, 0),
                 RepeatType.WEEKLY
@@ -512,10 +522,11 @@ class CalendarServiceImplTest {
         DailyCalendarRow repeatCalendar = dailyCalendarRow(
                 200L,
                 "여행",
-                "연속 일정",
                 LocalDateTime.of(2026, 7, 5, 14, 0),
                 LocalDateTime.of(2026, 7, 7, 16, 0),
+                22L,
                 "기타",
+                null,
                 300L,
                 LocalDateTime.of(2026, 7, 26, 16, 0),
                 RepeatType.WEEKLY
@@ -1268,10 +1279,11 @@ class CalendarServiceImplTest {
     private DailyCalendarRow dailyCalendarRow(
             Long calendarId,
             String title,
-            String contents,
             LocalDateTime startDate,
             LocalDateTime endDate,
+            Long categoryId,
             String categoryName,
+            String categoryColor,
             Long repeatCalendarId,
             LocalDateTime repeatEndDate,
             RepeatType repeatType
@@ -1279,10 +1291,11 @@ class CalendarServiceImplTest {
         return new DailyCalendarRow(
                 calendarId,
                 title,
-                contents,
                 startDate,
                 endDate,
+                categoryId,
                 categoryName,
+                categoryColor,
                 repeatCalendarId,
                 repeatEndDate,
                 repeatType

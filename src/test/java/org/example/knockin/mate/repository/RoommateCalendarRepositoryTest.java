@@ -138,8 +138,8 @@ class RoommateCalendarRepositoryTest {
     }
 
     @Test
-    @DisplayName("상세 조회는 활성 관계의 일정만 반환하고 해당 관계의 색상을 사용한다")
-    void findDetailScopesCalendarAndColorToActiveRelationship() {
+    @DisplayName("상세 및 일별 조회는 해당 룸메이트 관계의 일정과 카테고리 색상을 반환한다")
+    void findDetailAndDailyListScopeCalendarAndColorToRelationship() {
         Member owner = persistMember("detail-owner", "작성자");
         Member roommate = persistMember("detail-roommate", "룸메이트");
         Member otherOwner = persistMember("detail-other-owner", "다른 작성자");
@@ -174,6 +174,15 @@ class RoommateCalendarRepositoryTest {
         assertThat(roommateCalendarRepository.findDetail(relationship.getId(), otherCalendar.getId())).isEmpty();
         assertThat(roommateCalendarRepository.findDetail(otherRelationship.getId(), otherCalendar.getId())).isPresent();
         assertThat(roommateCalendarRepository.findDetail(relationship.getId(), deletedCalendar.getId())).isEmpty();
+
+        LocalDateTime dayStart = start.toLocalDate().atStartOfDay();
+        assertThat(roommateCalendarRepository.findDailyCalendarList(relationship.getId(), dayStart, dayStart.plusDays(1)))
+                .extracting(DailyCalendarRow::calendarId, DailyCalendarRow::categoryId,
+                        DailyCalendarRow::categoryName, DailyCalendarRow::categoryColor)
+                .containsExactly(
+                        tuple(calendar.getId(), sharedCategory.getId(), "청소", "#0000FF"),
+                        tuple(legacyCalendar.getId(), legacyCategory.getId(), "기타", null)
+                );
 
         entityManager.find(MyRoommate.class, otherRelationship.getId()).softDelete();
         entityManager.flush();
