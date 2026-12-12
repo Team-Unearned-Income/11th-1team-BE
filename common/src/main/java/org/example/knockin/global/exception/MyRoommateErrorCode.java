@@ -17,7 +17,7 @@ public enum MyRoommateErrorCode implements ErrorCode {
     CALENDER_CATEGORY_NOT_FOUND(19007, HttpStatus.NOT_FOUND, "캘린더 카테고리 조회에 실패하였습니다."),
     CALENDER_CATEGORY_COLOR_NOT_FOUND(19008, HttpStatus.NOT_FOUND, "캘린더 카테고리 색상 조회에 실패하였습니다."),
     CALENDER_COLOR_NOT_FOUND(19009, HttpStatus.NOT_FOUND, "캘린더 색상 조회에 실패하였습니다."),
-    CALENDER_COLOR_DUPLICATED(19009, HttpStatus.BAD_REQUEST, "이미 사용 중인 캘린더 색상 입니다."),
+    CALENDER_COLOR_DUPLICATED(19010, HttpStatus.BAD_REQUEST, "이미 사용 중인 캘린더 색상 입니다."),
     ;
 
     private final Integer no;

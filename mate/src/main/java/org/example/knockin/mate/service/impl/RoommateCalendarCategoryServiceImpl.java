@@ -21,7 +21,7 @@ public class RoommateCalendarCategoryServiceImpl {
     }
 
     public RoommateCalendarCategory findByIdOrThrowElse(Long id) {
-        return roommateCalendarCategoryRepository.findById(id)
+        return roommateCalendarCategoryRepository.findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new BusinessException(MyRoommateErrorCode.CALENDER_CATEGORY_NOT_FOUND));
     }
 }

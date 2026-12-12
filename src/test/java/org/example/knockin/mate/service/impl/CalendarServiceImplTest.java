@@ -123,7 +123,7 @@ class CalendarServiceImplTest {
                 category.getId(),
                 List.of(requesterId, requesteeId)
         );
-        given(roommateCalendarCategoryRepository.findById(category.getId())).willReturn(Optional.of(category));
+        given(roommateCalendarCategoryRepository.findByIdAndIsDeletedFalse(category.getId())).willReturn(Optional.of(category));
         given(roommateCalendarRepository.save(any(RoommateCalendar.class)))
                 .willAnswer(invocation -> savedCalendar(100L, invocation.getArgument(0)));
 
@@ -169,7 +169,7 @@ class CalendarServiceImplTest {
         Long nonRoommateMemberId = 999L;
         MyRoommate myRoommate = myRoommate(10L, requesterId, requesteeId);
         RoommateCalendarCategory category = RoommateCalendarCategory.builder().id(20L).name("생활").build();
-        given(roommateCalendarCategoryRepository.findById(category.getId())).willReturn(Optional.of(category));
+        given(roommateCalendarCategoryRepository.findByIdAndIsDeletedFalse(category.getId())).willReturn(Optional.of(category));
 
         // When & Then
         assertThatThrownBy(() -> calendarService.saveBasic(requesterId, myRoommate, calendarSaveRequest(
@@ -202,7 +202,7 @@ class CalendarServiceImplTest {
                 RepeatType.WEEKLY,
                 List.of(requesterId, requesteeId)
         );
-        given(roommateCalendarCategoryRepository.findById(category.getId())).willReturn(Optional.of(category));
+        given(roommateCalendarCategoryRepository.findByIdAndIsDeletedFalse(category.getId())).willReturn(Optional.of(category));
         given(roommateCalendarRepository.save(any(RoommateCalendar.class)))
                 .willAnswer(invocation -> savedCalendar(200L, invocation.getArgument(0)));
 
@@ -250,7 +250,7 @@ class CalendarServiceImplTest {
         Long nonRoommateMemberId = 999L;
         MyRoommate myRoommate = myRoommate(10L, requesterId, requesteeId);
         RoommateCalendarCategory category = RoommateCalendarCategory.builder().id(20L).name("청소").build();
-        given(roommateCalendarCategoryRepository.findById(category.getId())).willReturn(Optional.of(category));
+        given(roommateCalendarCategoryRepository.findByIdAndIsDeletedFalse(category.getId())).willReturn(Optional.of(category));
 
         // When & Then
         assertThatThrownBy(() -> calendarService.saveRepeat(requesterId, myRoommate, repeatCalendarRequest(
@@ -396,7 +396,7 @@ class CalendarServiceImplTest {
                 100L,
                 "장보기",
                 LocalDateTime.of(2026, 7, 12, 9, 0),
-                LocalDateTime.of(2026, 7, 12, 10, 0),
+                LocalDateTime.of(2026, 7, 12, 9, 0),
                 20L,
                 "생활",
                 null,

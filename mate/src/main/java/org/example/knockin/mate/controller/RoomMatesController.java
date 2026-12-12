@@ -134,6 +134,18 @@ public class RoomMatesController {
         return CommonResponse.status(HttpStatus.OK).body(CalendarCategoryDto.Response.builder().categoryNames(myRoomMateService.findCategoryNames()).build());
     }
 
+    @PostMapping("/me/calendar/categories")
+    @Operation(summary = "캘린더 타입 추가")
+    public CommonResponse<CalendarSaveCategoryDto.Response> createCalendarType(@Valid @RequestBody CalendarSaveCategoryDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
+        return CommonResponse.status(HttpStatus.OK).body(myRoomMateService.createCalendarType(request, principalDetails.getMemberId()));
+    }
+
+    @DeleteMapping("/me/calendar/categories/{id}")
+    @Operation(summary = "캘린더 타입 삭제")
+    public CommonResponse<CalendarDeleteCategoryDto.Response> createCalendarType(@PathVariable Long id) {
+        return CommonResponse.status(HttpStatus.OK).body(myRoomMateService.deleteCalendarType(id));
+    }
+
     @GetMapping("/me/calendar/edit")
     @Operation(summary = "캘린더 편집 폼 조회")
     public CommonResponse<CalendarEditDto.Response> findCalendarEditForm(

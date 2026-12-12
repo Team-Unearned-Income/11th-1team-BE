@@ -20,6 +20,7 @@ import org.example.knockin.mate.entity.RoommateScore;
 import org.example.knockin.mate.repository.MyRoommateRepository;
 import org.example.knockin.member.entity.MemberPrivacyType;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +38,7 @@ public class MyRoomMateServiceImpl {
     private final MyRoommateScoreServiceImpl myRoommateScoreService;
     private final CalendarServiceImpl calendarService;
     private final HouseRuleServiceImpl houseRuleService;
+    private final RoommateCategoryServiceImpl roommateCategoryService;
     private final ApplicationEventPublisher eventPublisher;
 
     public boolean isExistRoomMate(Long memberId) {
@@ -234,5 +236,17 @@ public class MyRoomMateServiceImpl {
     @Transactional
     public CalendarDto.Response deleteCalendar(Long memberId, Long calendarId) {
         return calendarService.delete(memberId, calendarId);
+    }
+
+    @Transactional
+    public CalendarSaveCategoryDto.Response createCalendarType(CalendarSaveCategoryDto.Request request, Long memberId) {
+        roommateCategoryService.save(request, findWithRequiredByMemberId(memberId));
+        return CalendarSaveCategoryDto.Response.builder().updatedAt(LocalDateTime.now()).build();
+    }
+
+    @Transactional
+    public CalendarDeleteCategoryDto.Response deleteCalendarType(Long categoryId) {
+        roommateCategoryService.delete(categoryId);
+        return CalendarDeleteCategoryDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 }
