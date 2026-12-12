@@ -8,4 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface RoommateCalendarMemberRepository extends JpaRepository<RoommateCalendarMember, RoommateCalendarMemberId>, RoommateCalendarMemberRepositoryCustom {
     List<RoommateCalendarMember> findByRoommateCalendar(RoommateCalendar roommateCalendar);
+
+    List<RoommateCalendarMember> findByRoommateCalendarId(Long roommateCalendarId);
 }

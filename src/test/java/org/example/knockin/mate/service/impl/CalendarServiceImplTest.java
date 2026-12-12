@@ -19,6 +19,7 @@ import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.MyRoommateErrorCode;
 import org.example.knockin.mate.dto.CalendarDto;
 import org.example.knockin.mate.dto.CalendarEditDto;
+import org.example.knockin.mate.dto.MyRoommateCalendarDetailDto;
 import org.example.knockin.mate.dto.MyRoommateDailyCalendarListDto;
 import org.example.knockin.mate.dto.MyRoommateMonthlyCalendarListDto;
 import org.example.knockin.mate.dto.RepeatCalendarDto;
@@ -39,6 +40,7 @@ import org.example.knockin.mate.repository.RepeatRoommateCalendarRepository;
 import org.example.knockin.mate.repository.RoommateCalendarCategoryRepository;
 import org.example.knockin.mate.repository.RoommateCalendarMemberRepository;
 import org.example.knockin.mate.repository.RoommateCalendarRepository;
+import org.example.knockin.mate.repository.row.CalendarDetailRow;
 import org.example.knockin.mate.repository.row.DailyCalendarMemberRow;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
@@ -265,6 +267,89 @@ class CalendarServiceImplTest {
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(MyRoommateErrorCode.CALENDER_ACCESS_DENIED));
         verify(roommateCalendarMemberRepository, never()).saveAll(any());
         verify(repeatRoommateCalendarRepository, never()).save(any(RepeatRoommateCalendar.class));
+    }
+
+    @Test
+    @DisplayName("작성자가 일반 일정의 상세 정보와 수정 권한을 조회한다")
+    void findCalendarDetailReturnsBasicCalendarForOwner() {
+        Long calendarId = 100L;
+        LocalDateTime start = LocalDateTime.of(2026, 7, 12, 9, 0);
+        LocalDateTime end = start.plusHours(1);
+        CalendarDetailRow row = new CalendarDetailRow(calendarId, "장보기", "저녁 재료", start, end,
+                1L, null, null, null, 20L, "생활", null);
+        RoommateCalendar calendar = RoommateCalendar.builder().id(calendarId).build();
+        given(roommateCalendarRepository.findDetail(10L, calendarId)).willReturn(Optional.of(row));
+        given(roommateCalendarMemberRepository.findByRoommateCalendarId(calendarId))
+                .willReturn(List.of(RoommateCalendarMember.of(calendar, 2L)));
+        given(memberRepository.findAllWithNameRowById(List.of(2L)))
+                .willReturn(List.of(new MemberWithNameRow(2L, "룸메이트")));
+
+        MyRoommateCalendarDetailDto.Response response = calendarService.findCalendarDetail(1L, 10L, calendarId, null);
+
+        assertThat(response.getPermission()).isTrue();
+        assertThat(response.getCalendarBasicInfo().getCalendarId()).isEqualTo(calendarId);
+        assertThat(response.getCalendarBasicInfo().getContents()).isEqualTo("저녁 재료");
+        assertThat(response.getCalendarBasicInfo().getStartDate()).isEqualTo(start);
+        assertThat(response.getCalendarBasicInfo().getEndDate()).isEqualTo(end);
+        assertThat(response.getCalendarBasicInfo().getRepeatType()).isNull();
+        assertThat(response.getCalendarMembers()).extracting(
+                MyRoommateCalendarDetailDto.CalendarMember::getMemberId,
+                MyRoommateCalendarDetailDto.CalendarMember::getName
+        ).containsExactly(tuple(2L, "룸메이트"));
+        assertThat(response.getCalendarCategory().getCategoryId()).isEqualTo(20L);
+        assertThat(response.getCalendarCategory().getColor()).isNull();
+    }
+
+    @Test
+    @DisplayName("룸메이트에게 선택된 무기한 월간 반복 회차를 읽기 전용으로 반환한다")
+    void findCalendarDetailReturnsSelectedRepeatOccurrenceForRoommate() {
+        LocalDateTime start = LocalDateTime.of(2026, 1, 31, 23, 0);
+        CalendarDetailRow row = new CalendarDetailRow(100L, "청소", "공용 공간", start, start.plusHours(2),
+                1L, 300L, null, RepeatType.MONTHLY, 20L, "생활", "#FFFFFF");
+        given(roommateCalendarRepository.findDetail(10L, 100L)).willReturn(Optional.of(row));
+
+        MyRoommateCalendarDetailDto.Response response = calendarService.findCalendarDetail(2L, 10L, 100L, LocalDate.of(2026, 3, 31));
+
+        assertThat(response.getPermission()).isFalse();
+        assertThat(response.getCalendarBasicInfo().getStartDate()).isEqualTo(LocalDateTime.of(2026, 3, 31, 23, 0));
+        assertThat(response.getCalendarBasicInfo().getEndDate()).isEqualTo(LocalDateTime.of(2026, 4, 1, 1, 0));
+        assertThat(response.getCalendarBasicInfo().getRepeatType()).isEqualTo(RepeatType.MONTHLY);
+        assertThat(response.getCalendarCategory().getColor()).isEqualTo("#FFFFFF");
+        assertThat(calendarService.findCalendarDetail(2L, 10L, 100L, null).getCalendarBasicInfo().getStartDate())
+                .isEqualTo(start);
+        assertThatThrownBy(() -> calendarService.findCalendarDetail(2L, 10L, 100L, LocalDate.of(2026, 2, 28)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(MyRoommateErrorCode.CALENDER_NOT_FOUND));
+    }
+
+    @Test
+    @DisplayName("삭제한 반복 회차와 종료일 뒤의 회차는 상세 조회할 수 없다")
+    void findCalendarDetailRejectsExcludedAndExpiredOccurrences() {
+        LocalDateTime start = LocalDateTime.of(2026, 7, 5, 9, 0);
+        LocalDateTime excluded = start.plusWeeks(1);
+        CalendarDetailRow row = new CalendarDetailRow(100L, "청소", "공용 공간", start, start.plusHours(1),
+                1L, 300L, excluded, RepeatType.WEEKLY, 20L, "생활", null);
+        given(roommateCalendarRepository.findDetail(10L, 100L)).willReturn(Optional.of(row));
+        given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(300L)))
+                .willReturn(List.of(new RepeatCalendarExcludeRow(300L, excluded)));
+
+        for (LocalDate date : List.of(excluded.toLocalDate(), excluded.plusWeeks(1).toLocalDate())) {
+            assertThatThrownBy(() -> calendarService.findCalendarDetail(1L, 10L, 100L, date))
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            exception -> assertThat(exception.getErrorCode()).isEqualTo(MyRoommateErrorCode.CALENDER_NOT_FOUND));
+        }
+        verifyNoInteractions(roommateCalendarMemberRepository, memberRepository);
+    }
+
+    @Test
+    @DisplayName("내 룸메이트 관계에서 찾을 수 없는 일정을 조회하면 예외를 반환한다")
+    void findCalendarDetailRejectsMissingCalendar() {
+        given(roommateCalendarRepository.findDetail(10L, 100L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> calendarService.findCalendarDetail(1L, 10L, 100L, null))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(MyRoommateErrorCode.CALENDER_NOT_FOUND));
+        verifyNoInteractions(roommateCalendarMemberRepository, memberRepository);
     }
 
     @Test

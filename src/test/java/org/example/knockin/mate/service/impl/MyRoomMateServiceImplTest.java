@@ -31,6 +31,7 @@ import org.example.knockin.mate.dto.CalendarEditDto;
 import org.example.knockin.mate.dto.HouseRuleDto;
 import org.example.knockin.mate.dto.HouseRuleListDto;
 import org.example.knockin.mate.dto.MyRoommateCardDto;
+import org.example.knockin.mate.dto.MyRoommateCalendarDetailDto;
 import org.example.knockin.mate.dto.MyRoommateDailyCalendarListDto;
 import org.example.knockin.mate.dto.MyRoommateDto;
 import org.example.knockin.mate.dto.MyRoommateMonthlyCalendarListDto;
@@ -524,6 +525,41 @@ class MyRoomMateServiceImplTest {
         // Then
         assertThat(response).isSameAs(expected);
         verify(calendarService).findMyMonthlyList(myRoommate, 2026, 7);
+    }
+
+    @Test
+    @DisplayName("상세 조회 시 활성 룸메이트 관계와 회차 시작일을 캘린더 서비스에 전달한다")
+    void findCalendarDetailFindsMyRoommateAndDelegates() {
+        MyRoommate myRoommate = myRoommate(10L, 1L, 2L, 100L);
+        LocalDate occurrenceDate = LocalDate.of(2026, 7, 12);
+        MyRoommateCalendarDetailDto.Response expected = MyRoommateCalendarDetailDto.Response.builder().build();
+        given(myRoommateRepository.findWithRequiredAndMembersByMemberId(1L)).willReturn(Optional.of(myRoommate));
+        given(calendarService.findCalendarDetail(1L, 10L, 200L, occurrenceDate)).willReturn(expected);
+
+        assertThat(myRoomMateService.findCalendarDetail(1L, 200L, 2026, 7, 12)).isSameAs(expected);
+    }
+
+    @Test
+    @DisplayName("활성 룸메이트 관계가 없으면 일정 상세를 조회하지 않는다")
+    void findCalendarDetailRejectsRequesterWithoutMyRoommate() {
+        given(myRoommateRepository.findWithRequiredAndMembersByMemberId(1L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> myRoomMateService.findCalendarDetail(1L, 200L, null, null, null))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(MyRoommateErrorCode.NOT_FOUND));
+        verifyNoInteractions(calendarService);
+    }
+
+    @Test
+    @DisplayName("상세 조회에 일부 날짜 필드만 보내거나 존재하지 않는 날짜를 보내면 거부한다")
+    void findCalendarDetailRejectsInvalidDate() {
+        assertThatThrownBy(() -> myRoomMateService.findCalendarDetail(1L, 200L, 2026, 2, null))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(CommonErrorCode.BAD_REQUEST));
+        assertThatThrownBy(() -> myRoomMateService.findCalendarDetail(1L, 200L, 2026, 2, 29))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(CommonErrorCode.BAD_REQUEST));
+        verifyNoInteractions(myRoommateRepository, calendarService);
     }
 
     @Test

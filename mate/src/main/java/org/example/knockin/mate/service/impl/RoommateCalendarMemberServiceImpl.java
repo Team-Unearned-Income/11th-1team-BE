@@ -26,6 +26,10 @@ public class RoommateCalendarMemberServiceImpl {
         return roommateCalendarMemberRepository.findByRoommateCalendar(calendar);
     }
 
+    public List<RoommateCalendarMember> findByRoommateCalendarId(Long calendarId) {
+        return roommateCalendarMemberRepository.findByRoommateCalendarId(calendarId);
+    }
+
     public void deleteByCalendarIdAndMemberId(Long roommateCalendarId, Long memberId) {
         RoommateCalendarMemberId id = RoommateCalendarMemberId.builder()
                 .memberId(memberId)
