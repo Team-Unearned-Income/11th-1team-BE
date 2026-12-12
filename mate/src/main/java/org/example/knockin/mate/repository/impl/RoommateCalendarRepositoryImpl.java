@@ -30,6 +30,7 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
 
     @Override
     public List<DailyCalendarRow> findDailyCalendarList(Long myRoommateId, LocalDateTime from, LocalDateTime to) {
+        QRoommateCalendarCategoryColor latestCategoryColor = new QRoommateCalendarCategoryColor("latestCategoryColor");
         QRepeatRoommateCalendar latestRepeat = new QRepeatRoommateCalendar("latestRepeat");
 
         return jpaQueryFactory
@@ -37,16 +38,28 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
                         DailyCalendarRow.class,
                         roommateCalendar.id,
                         roommateCalendar.title,
-                        roommateCalendar.contents,
                         roommateCalendar.startDate,
                         roommateCalendar.endDate,
+                        roommateCalendarCategory.id,
                         roommateCalendarCategory.name,
+                        roommateCalendarColor.color,
                         repeatRoommateCalendar.id,
                         repeatRoommateCalendar.endDate,
                         repeatRoommateCalendar.repeatType
                 ))
                 .from(roommateCalendar)
                 .join(roommateCalendar.roommateCalendarCategory, roommateCalendarCategory)
+                .leftJoin(roommateCalendarCategoryColor)
+                .on(roommateCalendarCategoryColor.id.eq(
+                        JPAExpressions
+                                .select(latestCategoryColor.id.max())
+                                .from(latestCategoryColor)
+                                .where(
+                                        latestCategoryColor.roommateCalendarCategory.eq(roommateCalendarCategory),
+                                        latestCategoryColor.myRoommate.id.eq(myRoommateId)
+                                )
+                ))
+                .leftJoin(roommateCalendarCategoryColor.roommateCalendarColor, roommateCalendarColor)
                 .leftJoin(repeatRoommateCalendar)
                 .on(repeatRoommateCalendar.id.eq(
                         JPAExpressions

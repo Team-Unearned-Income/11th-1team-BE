@@ -188,17 +188,22 @@ public class CalendarServiceImpl {
         CalendarBasicInfo calendarBasicInfo = CalendarBasicInfo.builder()
                 .calendarId(calendar.calendarId())
                 .title(calendar.title())
-                .contents(calendar.contents())
                 .isAllDay(startDate.equals(endDate))
                 .startDate(startDate)
                 .endDate(endDate)
-                .categoryName(calendar.categoryName())
                 .repeatType(calendar.repeatType())
+                .build();
+
+        MyRoommateDailyCalendarListDto.CalendarCategory dailyCalendarCategory = MyRoommateDailyCalendarListDto.CalendarCategory.builder()
+                .categoryId(calendar.categoryId())
+                .name(calendar.categoryName())
+                .color(calendar.categoryColor())
                 .build();
 
         return MyRoommateDailyCalendarListDto.CalendarItem.builder()
                 .calendarBasicInfo(calendarBasicInfo)
                 .calendarMembers(members)
+                .calendarCategory(dailyCalendarCategory)
                 .build();
     }
 
