@@ -15,6 +15,12 @@ import static org.mockito.Mockito.when;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.ArrayList;
+import org.example.knockin.alarm.event.RoommateDeleteAlarmEvent;
+import org.example.knockin.member.entity.BasicInformation;
+import org.example.knockin.member.event.MemberMateQueryEventListener;
+import org.example.knockin.member.service.impl.MemberMateQueryService;
+import org.springframework.context.PayloadApplicationEvent;
 import java.util.Optional;
 import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRoom;
@@ -99,10 +105,21 @@ class MyRoomMateServiceImplTest {
 
     private MyRoomMateServiceImpl myRoomMateService;
     private AnnotationConfigApplicationContext eventContext;
+    private final List<RoommateDeleteAlarmEvent> deleteAlarmEvents = new ArrayList<>();
 
     @BeforeEach
     void setUpEvents() {
+        deleteAlarmEvents.clear();
         eventContext = new AnnotationConfigApplicationContext();
+        eventContext.registerBean(MemberMateQueryEventListener.class,
+                () -> new MemberMateQueryEventListener(new MemberMateQueryService(null, basicInformationService)));
+        eventContext.addApplicationListener(event -> {
+            if (event instanceof PayloadApplicationEvent<?> payload
+                    && payload.getPayload() instanceof RoommateDeleteAlarmEvent alarmEvent) {
+                deleteAlarmEvents.add(alarmEvent);
+                alarmEvent.complete(Boolean.TRUE);
+            }
+        });
         eventContext.registerBean(ChattingScoreServiceImpl.class, () -> chattingScoreService);
         eventContext.register(ChattingScoreQueryEventListener.class, ChattingScoreQueryService.class);
         eventContext.registerBean(MemberChatQueryEventListener.class,
@@ -314,8 +331,15 @@ class MyRoomMateServiceImplTest {
         when(memberPrivacyService.findByMemberId(requesterId)).thenReturn(List.of(requesterPrivacy));
         when(memberPrivacyService.findByMemberId(requesteeId)).thenReturn(List.of(requesteePrivacy));
 
+        when(basicInformationService.findLatestBasicInformation(requesterId))
+                .thenReturn(BasicInformation.builder().name("요청자").build());
+
         // When
         MyRoommateDto.Response response = myRoomMateService.deleteMyRoommate(myRoommateId, requesterId);
+        assertThat(deleteAlarmEvents).singleElement().satisfies(event -> {
+            assertThat(event.getReceiverId()).isEqualTo(requesteeId);
+            assertThat(event.getSenderName()).isEqualTo("요청자");
+        });
 
         // Then
         assertThat(myRoommate.getIsDeleted()).isTrue();
@@ -345,8 +369,15 @@ class MyRoomMateServiceImplTest {
         when(memberPrivacyService.findByMemberId(requesterId)).thenReturn(List.of(requesterPrivacy));
         when(memberPrivacyService.findByMemberId(requesteeId)).thenReturn(List.of(requesteePrivacy));
 
+        when(basicInformationService.findLatestBasicInformation(requesteeId))
+                .thenReturn(BasicInformation.builder().name("수신자").build());
+
         // When
         myRoomMateService.deleteMyRoommate(myRoommateId, requesteeId);
+        assertThat(deleteAlarmEvents).singleElement().satisfies(event -> {
+            assertThat(event.getReceiverId()).isEqualTo(requesterId);
+            assertThat(event.getSenderName()).isEqualTo("수신자");
+        });
 
         // Then
         assertThat(myRoommate.getIsDeleted()).isTrue();

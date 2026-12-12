@@ -1,8 +1,10 @@
 package org.example.knockin.mate.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.knockin.alarm.event.RoommateDeleteAlarmEvent;
 import org.example.knockin.member.event.MemberChatProfileQueryEvent;
 import org.example.knockin.member.event.MemberPrivacyChangeEvent;
+import org.example.knockin.member.event.MemberLatestNameQueryEvent;
 import org.example.knockin.util.event.SimpleRoommateScoreQueryEvent;
 import org.example.knockin.chat.event.ChattingScoreIdsQueryEvent;
 import org.example.knockin.chat.event.ChattingScoreQueryEvent;
@@ -110,11 +112,15 @@ public class MyRoomMateServiceImpl {
         MyRoommate myRoommate = myRoommateRepository.findWithRequiredByMemberId(memberId).orElseThrow(() -> new BusinessException(MyRoommateErrorCode.NOT_FOUND));
         if (!validateMyRoommate(id, memberId, myRoommate)) throw new BusinessException(CommonErrorCode.BAD_REQUEST);
 
-        myRoommate.softDelete();
-
         RoommateMatchingRequired required = myRoommate.getRoommateMatchingRequired();
+        Long receiverId = getOpponentId(memberId, required.getRequesterId(), required.getRequesteeId());
+        String senderName = new MemberLatestNameQueryEvent(memberId).publish(eventPublisher);
+
+        myRoommate.softDelete();
         new MemberPrivacyChangeEvent(List.of(required.getRequesterId(), required.getRequesteeId()),
                 MemberPrivacyType.PUBLIC).publish(eventPublisher);
+
+        new RoommateDeleteAlarmEvent(receiverId, senderName).publish(eventPublisher);
 
         return MyRoommateDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
