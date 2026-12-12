@@ -1,6 +1,7 @@
 package org.example.knockin.mate.entity;
 
 import jakarta.persistence.*;
+import java.time.Duration;
 import lombok.*;
 import org.example.knockin.global.entity.BaseEntity;
 import org.example.knockin.mate.dto.CalendarDto;
@@ -65,5 +66,13 @@ public class RoommateCalendar extends BaseEntity {
 
     public void softDelete() {
         this.isDeleted = true;
+    }
+
+    public Boolean isAllDay() {
+        return isAllDay(startDate, endDate);
+    }
+
+    public static boolean isAllDay(LocalDateTime startDate, LocalDateTime endDate) {
+        return Duration.between(startDate, endDate).isZero();
     }
 }

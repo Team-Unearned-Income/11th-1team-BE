@@ -274,8 +274,7 @@ class CalendarServiceImplTest {
     void findCalendarDetailReturnsBasicCalendarForOwner() {
         Long calendarId = 100L;
         LocalDateTime start = LocalDateTime.of(2026, 7, 12, 9, 0);
-        LocalDateTime end = start.plusHours(1);
-        CalendarDetailRow row = new CalendarDetailRow(calendarId, "장보기", "저녁 재료", start, end,
+        CalendarDetailRow row = new CalendarDetailRow(calendarId, "장보기", "저녁 재료", start, start,
                 1L, null, null, null, 20L, "생활", null);
         RoommateCalendar calendar = RoommateCalendar.builder().id(calendarId).build();
         given(roommateCalendarRepository.findDetail(10L, calendarId)).willReturn(Optional.of(row));
@@ -290,7 +289,8 @@ class CalendarServiceImplTest {
         assertThat(response.getCalendarBasicInfo().getCalendarId()).isEqualTo(calendarId);
         assertThat(response.getCalendarBasicInfo().getContents()).isEqualTo("저녁 재료");
         assertThat(response.getCalendarBasicInfo().getStartDate()).isEqualTo(start);
-        assertThat(response.getCalendarBasicInfo().getEndDate()).isEqualTo(end);
+        assertThat(response.getCalendarBasicInfo().getEndDate()).isEqualTo(start);
+        assertThat(response.getCalendarBasicInfo().getIsAllDay()).isTrue();
         assertThat(response.getCalendarBasicInfo().getRepeatType()).isNull();
         assertThat(response.getCalendarMembers()).extracting(
                 MyRoommateCalendarDetailDto.CalendarMember::getMemberId,
@@ -313,6 +313,7 @@ class CalendarServiceImplTest {
         assertThat(response.getPermission()).isFalse();
         assertThat(response.getCalendarBasicInfo().getStartDate()).isEqualTo(LocalDateTime.of(2026, 3, 31, 23, 0));
         assertThat(response.getCalendarBasicInfo().getEndDate()).isEqualTo(LocalDateTime.of(2026, 4, 1, 1, 0));
+        assertThat(response.getCalendarBasicInfo().getIsAllDay()).isFalse();
         assertThat(response.getCalendarBasicInfo().getRepeatType()).isEqualTo(RepeatType.MONTHLY);
         assertThat(response.getCalendarCategory().getColor()).isEqualTo("#FFFFFF");
         assertThat(calendarService.findCalendarDetail(2L, 10L, 100L, null).getCalendarBasicInfo().getStartDate())
@@ -438,10 +439,11 @@ class CalendarServiceImplTest {
                 .extracting(item -> item.getCalendarBasicInfo().getCalendarId(),
                         item -> item.getCalendarBasicInfo().getStartDate(),
                         item -> item.getCalendarBasicInfo().getEndDate(),
+                        item -> item.getCalendarBasicInfo().getIsAllDay(),
                         item -> item.getCalendarBasicInfo().getRepeatType())
                 .containsExactly(
-                        tuple(100L, LocalDateTime.of(2026, 7, 12, 9, 0), LocalDateTime.of(2026, 7, 12, 10, 0), null),
-                        tuple(200L, LocalDateTime.of(2026, 7, 12, 14, 0), LocalDateTime.of(2026, 7, 12, 16, 0), RepeatType.WEEKLY)
+                        tuple(100L, LocalDateTime.of(2026, 7, 12, 9, 0), LocalDateTime.of(2026, 7, 12, 9, 0), true, null),
+                        tuple(200L, LocalDateTime.of(2026, 7, 12, 14, 0), LocalDateTime.of(2026, 7, 12, 16, 0), false, RepeatType.WEEKLY)
                 );
         assertThat(response.getCalendars())
                 .extracting(MyRoommateDailyCalendarListDto.CalendarItem::getCalendarCategory)
