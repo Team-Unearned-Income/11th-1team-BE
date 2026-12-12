@@ -217,8 +217,8 @@ class SeparatedRepositoryServiceImplTest {
         Member receiver = Member.builder().id(2L).build();
         Member sender = Member.builder().id(1L).build();
         RoommateMatchingRequired required = RoommateMatchingRequired.builder()
-                .requester(sender)
-                .requestee(receiver)
+                .requesterId(sender.getId())
+                .requesteeId(receiver.getId())
                 .chattingRoomId(10L)
                 .status(RoommateRequiredStatus.PENDING)
                 .build();

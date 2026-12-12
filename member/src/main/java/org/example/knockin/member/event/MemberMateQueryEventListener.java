@@ -12,7 +12,7 @@ public class MemberMateQueryEventListener {
 
     @EventListener
     public void handle(MemberQueryEvent event) {
-        event.complete(service.requireMember(event.getMemberId()));
+        event.complete(service.requireMemberId(event.getMemberId()));
     }
 
     @EventListener

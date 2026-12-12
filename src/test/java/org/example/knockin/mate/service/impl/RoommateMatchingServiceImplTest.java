@@ -389,9 +389,9 @@ class RoommateMatchingServiceImplTest {
 
         when(memberRepository.findMatchingBasicRow(List.of(99L, viewerId), 3, null, viewerId))
                 .thenReturn(List.of(
-                        new MatchingBasicInfoRow(1L, "offer-profile.png", "오퍼", offerBirth, Gender.MALE, 101L, RoomProfileType.OFFER),
-                        new MatchingBasicInfoRow(2L, "seeker-profile.png", "시커", seekerBirth, Gender.FEMALE, 102L, RoomProfileType.SEEKER),
-                        new MatchingBasicInfoRow(3L, "next-profile.png", "다음", LocalDate.of(2001, 3, 3), Gender.MALE, 103L, RoomProfileType.OFFER)
+                        new MatchingBasicInfoRow(1L, "offer-profile.png", "오퍼", offerBirth, Gender.MALE, 101L, RoomProfileType.OFFER, false),
+                        new MatchingBasicInfoRow(2L, "seeker-profile.png", "시커", seekerBirth, Gender.FEMALE, 102L, RoomProfileType.SEEKER, false),
+                        new MatchingBasicInfoRow(3L, "next-profile.png", "다음", LocalDate.of(2001, 3, 3), Gender.MALE, 103L, RoomProfileType.OFFER, false)
                 ));
         when(roomOfferProfileService.findAllOfferProfileByMemberIdIn(List.of(1L, 2L)))
                 .thenReturn(List.of(new MatchingOfferProfileRow(1L, 500, 45, "역삼동", "강남구", "서울특별시", "원룸")));
@@ -515,7 +515,8 @@ class RoommateMatchingServiceImplTest {
                         LocalDate.of(2000, 1, 1),
                         Gender.MALE,
                         101L,
-                        RoomProfileType.OFFER
+                        RoomProfileType.OFFER,
+                        false
                 )));
         when(roomOfferProfileService.findAllOfferProfileByMemberIdIn(List.of(1L)))
                 .thenReturn(List.of(new MatchingOfferProfileRow(1L, 500, 45, "역삼동", "강남구", "서울특별시", "원룸")));
@@ -585,7 +586,8 @@ class RoommateMatchingServiceImplTest {
                         birth,
                         Gender.MALE,
                         101L,
-                        RoomProfileType.OFFER
+                        RoomProfileType.OFFER,
+                        false
                 )));
         when(authenticationRepository.getAcceptedAuthenticationTypeByMemberId(targetMemberId))
                 .thenReturn(List.of(AuthenticationType.STUDENT));
@@ -647,7 +649,8 @@ class RoommateMatchingServiceImplTest {
                         birth,
                         Gender.FEMALE,
                         102L,
-                        RoomProfileType.SEEKER
+                        RoomProfileType.SEEKER,
+                        false
                 )));
         when(authenticationRepository.getAcceptedAuthenticationTypeByMemberId(targetMemberId)).thenReturn(List.of());
         when(roomSeekerProfileService.findAllSeekerProfileByMemberIdIn(List.of(targetMemberId)))
@@ -696,7 +699,8 @@ class RoommateMatchingServiceImplTest {
                         LocalDate.of(2000, 1, 1),
                         Gender.MALE,
                         101L,
-                        RoomProfileType.OFFER
+                        RoomProfileType.OFFER,
+                        false
                 )));
         when(authenticationRepository.getAcceptedAuthenticationTypeByMemberId(memberId))
                 .thenReturn(List.of());
@@ -805,7 +809,7 @@ class RoommateMatchingServiceImplTest {
         request.setSize(1);
         when(memberRepository.findMatchingBasicRow(List.of(10L), 2, null, 10L))
                 .thenReturn(List.of(new MatchingBasicInfoRow(1L, "profile.png", "대상",
-                        LocalDate.of(2000, 1, 1), Gender.MALE, null, null)));
+                        LocalDate.of(2000, 1, 1), Gender.MALE, null, null, false)));
         IllegalStateException failure = new IllegalStateException("궁합 계산 실패");
         when(roommateScoreService.calculateScores(10L, List.of(1L))).thenThrow(failure);
 
@@ -820,7 +824,7 @@ class RoommateMatchingServiceImplTest {
         request.setSize(1);
         when(memberRepository.findMatchingBasicRow(List.of(), 2, null, null))
                 .thenReturn(List.of(new MatchingBasicInfoRow(1L, "profile.png", "대상",
-                        LocalDate.of(2000, 1, 1), Gender.MALE, null, null)));
+                        LocalDate.of(2000, 1, 1), Gender.MALE, null, null, false)));
         when(roommateScoreService.calculateScores(null, List.of(1L))).thenReturn(null);
 
         Slice<MatchListDto.Response> response = roommateMatchingService.findMatchingList(null, request);

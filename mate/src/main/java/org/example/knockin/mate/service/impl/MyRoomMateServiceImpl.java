@@ -1,8 +1,10 @@
 package org.example.knockin.mate.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.knockin.alarm.event.RoommateDeleteAlarmEvent;
 import org.example.knockin.member.event.MemberChatProfileQueryEvent;
 import org.example.knockin.member.event.MemberPrivacyChangeEvent;
+import org.example.knockin.member.event.MemberLatestNameQueryEvent;
 import org.example.knockin.util.event.SimpleRoommateScoreQueryEvent;
 import org.example.knockin.chat.event.ChattingScoreIdsQueryEvent;
 import org.example.knockin.chat.event.ChattingScoreQueryEvent;
@@ -16,7 +18,6 @@ import org.example.knockin.mate.entity.MyRoommate;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.entity.RoommateScore;
 import org.example.knockin.mate.repository.MyRoommateRepository;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberPrivacyType;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
 import org.springframework.context.ApplicationEventPublisher;
@@ -36,8 +37,8 @@ public class MyRoomMateServiceImpl {
     private final HouseRuleServiceImpl houseRuleService;
     private final ApplicationEventPublisher eventPublisher;
 
-    public boolean isExistRoomMate(Member member) {
-        return myRoommateRepository.isExistRoomMate(member);
+    public boolean isExistRoomMate(Long memberId) {
+        return myRoommateRepository.isExistRoomMate(memberId);
     }
 
     @Transactional
@@ -61,8 +62,8 @@ public class MyRoomMateServiceImpl {
     public MyRoommateCardDto.Response findMyRoommate(Long memberId) {
         MyRoommate myRoommate = myRoommateRepository.findWithRequiredByMemberId(memberId).orElseThrow(() -> new BusinessException(MyRoommateErrorCode.NOT_FOUND));
         RoommateMatchingRequired roommateMatchingRequired = myRoommate.getRoommateMatchingRequired();
-        Long requesterId = roommateMatchingRequired.getRequester().getId();
-        Long requesteeId = roommateMatchingRequired.getRequestee().getId();
+        Long requesterId = roommateMatchingRequired.getRequesterId();
+        Long requesteeId = roommateMatchingRequired.getRequesteeId();
 
         Long opponentId = getOpponentId(memberId, requesterId, requesteeId);
         ChattingRoomBasicInfoRow basicInfoRow = new MemberChatProfileQueryEvent(opponentId).publish(eventPublisher);
@@ -111,11 +112,15 @@ public class MyRoomMateServiceImpl {
         MyRoommate myRoommate = myRoommateRepository.findWithRequiredByMemberId(memberId).orElseThrow(() -> new BusinessException(MyRoommateErrorCode.NOT_FOUND));
         if (!validateMyRoommate(id, memberId, myRoommate)) throw new BusinessException(CommonErrorCode.BAD_REQUEST);
 
-        myRoommate.softDelete();
-
         RoommateMatchingRequired required = myRoommate.getRoommateMatchingRequired();
-        new MemberPrivacyChangeEvent(List.of(required.getRequester().getId(), required.getRequestee().getId()),
+        Long receiverId = getOpponentId(memberId, required.getRequesterId(), required.getRequesteeId());
+        String senderName = new MemberLatestNameQueryEvent(memberId).publish(eventPublisher);
+
+        myRoommate.softDelete();
+        new MemberPrivacyChangeEvent(List.of(required.getRequesterId(), required.getRequesteeId()),
                 MemberPrivacyType.PUBLIC).publish(eventPublisher);
+
+        new RoommateDeleteAlarmEvent(receiverId, senderName).publish(eventPublisher);
 
         return MyRoommateDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
@@ -123,26 +128,26 @@ public class MyRoomMateServiceImpl {
     private boolean validateMyRoommate(Long id, Long memberId, MyRoommate myRoommate) {
         if (!Objects.equals(id, myRoommate.getId())) return false;
 
-        Long requesterId = myRoommate.getRoommateMatchingRequired().getRequester().getId();
-        Long requesteeId = myRoommate.getRoommateMatchingRequired().getRequestee().getId();
+        Long requesterId = myRoommate.getRoommateMatchingRequired().getRequesterId();
+        Long requesteeId = myRoommate.getRoommateMatchingRequired().getRequesteeId();
 
         return Objects.equals(memberId, requesterId) || (Objects.equals(memberId, requesteeId));
     }
 
-    private MyRoommate findWithRequiredAndMembersByMemberId(Long memberId) {
-        return myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)
+    private MyRoommate findWithRequiredByMemberId(Long memberId) {
+        return myRoommateRepository.findWithRequiredByMemberId(memberId)
                 .orElseThrow(() -> new BusinessException(MyRoommateErrorCode.NOT_FOUND));
     }
 
     @Transactional
     public HouseRuleDto.Response saveHouseRule(HouseRuleDto.Request request, Long memberId) {
-        MyRoommate myRoommate = findWithRequiredAndMembersByMemberId(memberId);
+        MyRoommate myRoommate = findWithRequiredByMemberId(memberId);
         return houseRuleService.save(myRoommate, request, memberId);
     }
 
     @Transactional(readOnly = true)
     public List<HouseRuleListDto.Response> findHouseRuleList(Long memberId) {
-        MyRoommate myRoommate = findWithRequiredAndMembersByMemberId(memberId);
+        MyRoommate myRoommate = findWithRequiredByMemberId(memberId);
         return houseRuleService.findList(myRoommate);
     }
 
@@ -163,25 +168,25 @@ public class MyRoomMateServiceImpl {
 
     @Transactional
     public CalendarDto.Response saveBasicCalendar(Long memberId, CalendarDto.Request request) {
-        MyRoommate myRoommate = findWithRequiredAndMembersByMemberId(memberId);
+        MyRoommate myRoommate = findWithRequiredByMemberId(memberId);
         return calendarService.saveBasic(memberId, myRoommate, request);
     }
 
     @Transactional
     public RepeatCalendarDto.Response saveRepeatCalendar(Long memberId, RepeatCalendarDto.Request request) {
-        MyRoommate myRoommate = findWithRequiredAndMembersByMemberId(memberId);
+        MyRoommate myRoommate = findWithRequiredByMemberId(memberId);
         return calendarService.saveRepeat(memberId, myRoommate, request);
     }
 
     @Transactional
     public MyRoommateDailyCalendarListDto.Response findDailyCalendarList(Long memberId, Integer year, Integer month, Integer day) {
-        MyRoommate myRoommate = findWithRequiredAndMembersByMemberId(memberId);
+        MyRoommate myRoommate = findWithRequiredByMemberId(memberId);
         return calendarService.findDailyList(myRoommate, year, month, day);
     }
 
     @Transactional
     public MyRoommateMonthlyCalendarListDto.Response findMyMonthlyCalendarList(Long memberId, Integer year, Integer month) {
-        MyRoommate myRoommate = findWithRequiredAndMembersByMemberId(memberId);
+        MyRoommate myRoommate = findWithRequiredByMemberId(memberId);
         return calendarService.findMyMonthlyList(myRoommate, year, month);
     }
 
@@ -191,7 +196,7 @@ public class MyRoomMateServiceImpl {
 
     @Transactional
     public CalendarEditDto.Response getRoommateCalendarEditForm(Long memberId) {
-        MyRoommate myRoommate = findWithRequiredAndMembersByMemberId(memberId);
+        MyRoommate myRoommate = findWithRequiredByMemberId(memberId);
         return calendarService.getEditForm(memberId, myRoommate);
     }
 
@@ -202,7 +207,7 @@ public class MyRoomMateServiceImpl {
 
     @Transactional
     public RepeatCalendarModifyDto.Response modifyRepeatCalendar(Long memberId, Long calendarId, RepeatCalendarModifyDto.Request request) {
-        MyRoommate myRoommate = findWithRequiredAndMembersByMemberId(memberId);
+        MyRoommate myRoommate = findWithRequiredByMemberId(memberId);
         return calendarService.modifyRepeat(memberId, calendarId, myRoommate, request);
     }
 

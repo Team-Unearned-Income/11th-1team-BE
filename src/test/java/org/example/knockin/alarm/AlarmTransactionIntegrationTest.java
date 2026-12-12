@@ -1,6 +1,8 @@
 package org.example.knockin.alarm;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.time.LocalDateTime;
@@ -8,6 +10,8 @@ import java.util.stream.Stream;
 import org.example.knockin.agreement.event.VerificationDeleteEvent;
 import org.example.knockin.agreement.event.VerificationSaveEvent;
 import org.example.knockin.alarm.entity.Alarm;
+import org.example.knockin.alarm.entity.AlarmSettingType;
+import org.example.knockin.alarm.event.RoommateDeleteAlarmEvent;
 import org.example.knockin.alarm.entity.AlarmType;
 import org.example.knockin.alarm.entity.Notification;
 import org.example.knockin.alarm.event.InquiryReplyEvent;
@@ -128,11 +132,45 @@ class AlarmTransactionIntegrationTest {
         assertThat(original.getMemberId()).isEqualTo(1L);
     }
 
+    @Test
+    void roommateDeleteAcknowledgesImmediatelyAndNotifiesOnlyAfterCommit() {
+        long receiverId = 987654321L;
+        long count = alarms.count();
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            Boolean accepted = new RoommateDeleteAlarmEvent(receiverId, "요청자").publish(publisher);
+            assertThat(accepted).isTrue();
+            assertThat(alarms.count()).isEqualTo(count);
+            verifyNoInteractions(pushNotificationService);
+        });
+
+        assertThat(alarms.findByMemberIdAndIsRead(receiverId, false)).singleElement().satisfies(alarm -> {
+            assertThat(alarm.getTitle()).isEqualTo("요청자님의 룸메이트 연결 해제");
+            assertThat(alarm.getContents()).isEqualTo("요청자님이 룸메이트 연결을 해제했어요.");
+            assertThat(alarm.getType()).isEqualTo(AlarmType.DEFAULT);
+        });
+        verify(pushNotificationService).send(receiverId, AlarmSettingType.NOTIFICATION,
+                "요청자님의 룸메이트 연결 해제", "요청자님이 룸메이트 연결을 해제했어요.", "knockinrn://mypage");
+    }
+
+    @Test
+    void roommateDeleteRejectsPublicationWithoutTransaction() {
+        long count = alarms.count();
+
+        assertThatThrownBy(() -> new RoommateDeleteAlarmEvent(999999L, "요청자").publish(publisher))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("트랜잭션 안에서");
+
+        assertThat(alarms.count()).isEqualTo(count);
+        verifyNoInteractions(pushNotificationService);
+    }
+
     private static Stream<Object> afterCommitEvents() {
         return Stream.of(new InquiryReplyEvent(999999L, 999999L),
                 new VerificationSaveEvent(999999L),
                 new VerificationDeleteEvent(999999L, "reason"),
-                new MemberStateActiveEvent(999999L));
+                new MemberStateActiveEvent(999999L),
+                new RoommateDeleteAlarmEvent(999999L, "요청자"));
     }
 
     private Alarm alarm() {

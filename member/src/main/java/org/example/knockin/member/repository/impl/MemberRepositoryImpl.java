@@ -55,6 +55,8 @@ import static org.example.knockin.meta.entity.QRegion.region;
 import static org.example.knockin.room.entity.QRoomSeekerProfileRegion.roomSeekerProfileRegion;
 import static org.example.knockin.member.entity.QState.state;
 import static org.example.knockin.member.entity.QMemberPrivacy.memberPrivacy;
+import static org.example.knockin.mate.entity.QRoommateMatchingRequired.roommateMatchingRequired;
+import static org.example.knockin.mate.entity.QMyRoommate.myRoommate;
 
 @Repository
 @RequiredArgsConstructor
@@ -100,7 +102,12 @@ public class MemberRepositoryImpl implements MemberRepositoryCustom {
                                 new CaseBuilder().when(member.isDelete.isTrue().or(state.states.eq(MemberState.INACTIVE)))
                                         .then(true).otherwise(false).as("isDelete"),
                                 new CaseBuilder().when(member.isDelete.isTrue())
-                                        .then("탈퇴한 회원입니다.").otherwise(state.rejectReason).as("reason")).as("deleteInfo")
+                                        .then("탈퇴한 회원입니다.").otherwise(state.rejectReason).as("reason")).as("deleteInfo"),
+                        JPAExpressions.selectOne()
+                                .from(myRoommate)
+                                .join(myRoommate.roommateMatchingRequired, roommateMatchingRequired)
+                                .where(roommateMatchingRequired.requesteeId.eq(memberId).or(roommateMatchingRequired.requesterId.eq(memberId)).and(myRoommate.isDeleted.isFalse()))
+                                .exists().as("roommateInfo")
                 ))
                 .from(member)
                 .leftJoin(basicInformation).on(basicInformation.member.eq(member))
@@ -267,7 +274,14 @@ public class MemberRepositoryImpl implements MemberRepositoryCustom {
                         basicInformation.birth,
                         basicInformation.gender,
                         roomProfile.id,
-                        roomProfile.type
+                        roomProfile.type,
+                        JPAExpressions.selectOne()
+                                .from(myRoommate)
+                                .join(myRoommate.roommateMatchingRequired, roommateMatchingRequired)
+                                .where(roommateMatchingRequired.requesteeId.eq(member.id)
+                                        .or(roommateMatchingRequired.requesterId.eq(member.id)),
+                                        myRoommate.isDeleted.isFalse())
+                                .exists()
                 ))
                 .from(member)
                 .where(
@@ -335,7 +349,12 @@ public class MemberRepositoryImpl implements MemberRepositoryCustom {
                         basicInformation.birth,
                         basicInformation.gender,
                         roomProfile.id,
-                        roomProfile.type
+                        roomProfile.type,
+                        JPAExpressions.selectOne()
+                                .from(myRoommate)
+                                .join(myRoommate.roommateMatchingRequired, roommateMatchingRequired)
+                                .where(roommateMatchingRequired.requesteeId.eq(memberId).or(roommateMatchingRequired.requesterId.eq(memberId)).and(myRoommate.isDeleted.isFalse()))
+                                .exists().as("matched")
                 ))
                 .from(member)
                 .where(
