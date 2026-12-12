@@ -491,8 +491,8 @@ class ChattingRoomRepositoryTest {
     ) {
         RoommateMatchingRequired required = RoommateMatchingRequired.builder()
                 .chattingRoomId(chattingRoom.getId())
-                .requester(requester)
-                .requestee(requestee)
+                .requesterId(requester.getId())
+                .requesteeId(requestee.getId())
                 .status(status)
                 .build();
         entityManager.persist(required);

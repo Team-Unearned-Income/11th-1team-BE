@@ -25,8 +25,6 @@ import org.example.knockin.mate.repository.RoommateCalendarRepository;
 import org.example.knockin.mate.repository.RoommateHouseRuleRepository;
 import org.example.knockin.mate.repository.RoommateMatchingRequiredRepository;
 import org.example.knockin.mate.repository.RoommateScoreRepository;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.repository.MemberRepository;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -38,7 +36,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(propagation = Propagation.MANDATORY)
 public class MateSeedDataService {
 
-    private final MemberRepository memberRepository;
     private final RoommateMatchingRequiredRepository roommateMatchingRequiredRepository;
     private final MyRoommateRepository myRoommateRepository;
     private final RoommateHouseRuleRepository roommateHouseRuleRepository;
@@ -51,12 +48,12 @@ public class MateSeedDataService {
 
     public SeedDataEvents.MatchIds createMatches(SeedDataEvents.Members members, SeedDataEvents.ChatIds chat) {
 
-        Member user1 = memberRepository.getReferenceById(members.firstUserId());
-        Member user2 = memberRepository.getReferenceById(members.secondUserId());
+        Long firstUserId = members.firstUserId();
+        Long secondUserId = members.secondUserId();
 
         RoommateMatchingRequired matchingReq = RoommateMatchingRequired.builder()
-                .requester(user2)
-                .requestee(user1)
+                .requesterId(secondUserId)
+                .requesteeId(firstUserId)
                 .chattingRoomId(chat.roomId())
                 .status(RoommateRequiredStatus.ACCEPTED)
                 .build();
@@ -75,14 +72,14 @@ public class MateSeedDataService {
 
         // 17. 룸메이트 하우스 룰 (RoommateHouseRule)
         RoommateHouseRule rule1 = RoommateHouseRule.builder()
-                .memberId(user1.getId())
+                .memberId(firstUserId)
                 .myRoommate(myRoommate)
                 .title("청소 규칙")
                 .contents("화장실 청소는 매주 토요일 교대로 진행합니다.")
                 .isDeleted(false)
                 .build();
         RoommateHouseRule rule2 = RoommateHouseRule.builder()
-                .memberId(user1.getId())
+                .memberId(firstUserId)
                 .myRoommate(myRoommate)
                 .title("소음 지정")
                 .contents("밤 11시 이후 이어폰 착용 필수!")
@@ -98,7 +95,7 @@ public class MateSeedDataService {
 
         RoommateCalendar calendar = RoommateCalendar.builder()
                 .myRoommate(myRoommate)
-                .memberId(user1.getId())
+                .memberId(firstUserId)
                 .roommateCalendarCategory(calCat)
                 .title("거실 및 주방 청소")
                 .contents("주말 맞이 대청소")
@@ -108,8 +105,8 @@ public class MateSeedDataService {
                 .build();
         roommateCalendarRepository.save(calendar);
 
-        RoommateCalendarMember calMem1 = RoommateCalendarMember.of(calendar, user1.getId());
-        RoommateCalendarMember calMem2 = RoommateCalendarMember.of(calendar, user2.getId());
+        RoommateCalendarMember calMem1 = RoommateCalendarMember.of(calendar, firstUserId);
+        RoommateCalendarMember calMem2 = RoommateCalendarMember.of(calendar, secondUserId);
         roommateCalendarMemberRepository.saveAll(List.of(calMem1, calMem2));
 
         RepeatRoommateCalendar repeatCal = repeatRoommateCalendarRepository.save(RepeatRoommateCalendar.builder()
@@ -129,7 +126,6 @@ public class MateSeedDataService {
     public List<SeedDataEvents.MatchIds> createLoadMatches(List<Long> memberIds, Long supportMemberId, List<SeedDataEvents.ChatIds> chats) {
 
         int recordCount = memberIds.size();
-        Member supportMember = memberRepository.getReferenceById(supportMemberId);
 
         List<RoommateMatchingRequired> matchingRequirements = new ArrayList<>(recordCount);
         List<MyRoommate> roommates = new ArrayList<>(recordCount);
@@ -142,28 +138,28 @@ public class MateSeedDataService {
         List<ExcludeRoommateCalendar> excludedCalendarOccurrences = new ArrayList<>(recordCount);
 
         for (int i = 0; i < recordCount; i++) {
-            Member member = memberRepository.getReferenceById(memberIds.get(i));
+            Long memberId = memberIds.get(i);
             RoommateMatchingRequired matching = RoommateMatchingRequired.builder()
-                    .requester(member).requestee(supportMember).chattingRoomId(chats.get(i).roomId())
+                    .requesterId(memberId).requesteeId(supportMemberId).chattingRoomId(chats.get(i).roomId())
                     .status(RoommateRequiredStatus.ACCEPTED).build();
             matchingRequirements.add(matching);
             MyRoommate roommate = MyRoommate.builder().roommateMatchingRequired(matching).isDeleted(false).build();
             roommates.add(roommate);
 
-            houseRules.add(RoommateHouseRule.builder().memberId(member.getId()).myRoommate(roommate)
+            houseRules.add(RoommateHouseRule.builder().memberId(memberId).myRoommate(roommate)
                     .title("부하 테스트 생활 규칙 " + (i + 1)).contents("공용 공간을 깨끗하게 사용합니다.")
                     .isDeleted(false).build());
 
             RoommateCalendarCategory category = RoommateCalendarCategory.builder().name("부하 테스트 일정 " + (i + 1)).build();
             calendarCategories.add(category);
-            RoommateCalendar calendar = RoommateCalendar.builder().myRoommate(roommate).memberId(member.getId())
+            RoommateCalendar calendar = RoommateCalendar.builder().myRoommate(roommate).memberId(memberId)
                     .roommateCalendarCategory(category).title("부하 테스트 일정 " + (i + 1))
                     .contents("nGrinder 일정 조회 테스트 데이터입니다.")
                     .startDate(LocalDateTime.now()).endDate(LocalDateTime.now().plusHours(1))
                     .isDeleted(false).build();
             calendars.add(calendar);
-            calendarMembers.add(RoommateCalendarMember.of(calendar, member.getId()));
-            calendarMembers.add(RoommateCalendarMember.of(calendar, supportMember.getId()));
+            calendarMembers.add(RoommateCalendarMember.of(calendar, memberId));
+            calendarMembers.add(RoommateCalendarMember.of(calendar, supportMemberId));
             RepeatRoommateCalendar repeat = RepeatRoommateCalendar.builder().roommateCalendar(calendar)
                     .repeatType(RepeatType.WEEKLY).endDate(LocalDateTime.now().plusMonths(3)).build();
             repeatingCalendars.add(repeat);

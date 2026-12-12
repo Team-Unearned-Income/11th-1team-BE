@@ -4,8 +4,6 @@ import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.entity.QMember;
 import org.example.knockin.mate.entity.MyRoommate;
 import org.example.knockin.mate.repository.MyRoommateRepositoryCustom;
 import org.springframework.stereotype.Repository;
@@ -32,11 +30,11 @@ public class MyRoommateRepositoryImpl implements MyRoommateRepositoryCustom {
     }
 
     @Override
-    public boolean isExistRoomMate(Member member) {
+    public boolean isExistRoomMate(Long memberId) {
         Integer fetchOne = jpaQueryFactory.selectOne().from(myRoommate)
                 .join(myRoommate.roommateMatchingRequired, roommateMatchingRequired)
                 .where(
-                        roommateMatchingRequired.requestee.eq(member).or(roommateMatchingRequired.requester.eq(member)),
+                        roommateMatchingRequired.requesteeId.eq(memberId).or(roommateMatchingRequired.requesterId.eq(memberId)),
                         myRoommate.isDeleted.isFalse()
                 )
                 .fetchFirst();
@@ -52,32 +50,12 @@ public class MyRoommateRepositoryImpl implements MyRoommateRepositoryCustom {
                         .from(myRoommate)
                         .join(myRoommate.roommateMatchingRequired, roommateMatchingRequired).fetchJoin()
                         .where(
-                                roommateMatchingRequired.requestee.id.eq(memberId)
-                                        .or(roommateMatchingRequired.requester.id.eq(memberId)),
+                                roommateMatchingRequired.requesteeId.eq(memberId)
+                                        .or(roommateMatchingRequired.requesterId.eq(memberId)),
                                 myRoommate.isDeleted.isFalse()
                         )
                         .fetchFirst()
         );
     }
 
-    @Override
-    public Optional<MyRoommate> findWithRequiredAndMembersByMemberId(Long memberId) {
-        QMember requestee = new QMember("requestee");
-        QMember requester = new QMember("requester");
-
-        return Optional.ofNullable(
-                jpaQueryFactory
-                        .select(myRoommate)
-                        .from(myRoommate)
-                        .join(myRoommate.roommateMatchingRequired, roommateMatchingRequired).fetchJoin()
-                        .leftJoin(roommateMatchingRequired.requester, requester).fetchJoin()
-                        .leftJoin(roommateMatchingRequired.requestee, requestee).fetchJoin()
-                        .where(
-                                roommateMatchingRequired.requestee.id.eq(memberId)
-                                        .or(roommateMatchingRequired.requester.id.eq(memberId)),
-                                myRoommate.isDeleted.isFalse()
-                        )
-                        .fetchFirst()
-        );
-    }
 }

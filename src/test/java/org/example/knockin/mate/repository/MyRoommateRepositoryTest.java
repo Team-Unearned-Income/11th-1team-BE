@@ -58,8 +58,8 @@ class MyRoommateRepositoryTest {
         assertThat(requesterResult).isPresent();
         assertThat(requesterResult.get().getId()).isEqualTo(myRoommate.getId());
         assertThat(Hibernate.isInitialized(requesterResult.get().getRoommateMatchingRequired())).isTrue();
-        assertThat(requesterResult.get().getRoommateMatchingRequired().getRequester().getId()).isEqualTo(requester.getId());
-        assertThat(requesterResult.get().getRoommateMatchingRequired().getRequestee().getId()).isEqualTo(requestee.getId());
+        assertThat(requesterResult.get().getRoommateMatchingRequired().getRequesterId()).isEqualTo(requester.getId());
+        assertThat(requesterResult.get().getRoommateMatchingRequired().getRequesteeId()).isEqualTo(requestee.getId());
 
         assertThat(requesteeResult).isPresent();
         assertThat(requesteeResult.get().getId()).isEqualTo(myRoommate.getId());
@@ -95,7 +95,7 @@ class MyRoommateRepositoryTest {
 
         // When
         Optional<MyRoommate> result = myRoommateRepository.findWithRequiredByMemberId(requester.getId());
-        boolean exists = myRoommateRepository.isExistRoomMate(requester);
+        boolean exists = myRoommateRepository.isExistRoomMate(requester.getId());
 
         // Then
         assertThat(result).isEmpty();
@@ -131,8 +131,8 @@ class MyRoommateRepositoryTest {
         entityManager.persist(chattingRoom);
 
         RoommateMatchingRequired matchingRequired = RoommateMatchingRequired.builder()
-                .requester(requester)
-                .requestee(requestee)
+                .requesterId(requester.getId())
+                .requesteeId(requestee.getId())
                 .chattingRoomId(chattingRoom.getId())
                 .status(RoommateRequiredStatus.ACCEPTED)
                 .build();

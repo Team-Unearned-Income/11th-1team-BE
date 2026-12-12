@@ -137,8 +137,8 @@ class RoommateScoreRepositoryTest {
         entityManager.persist(chattingRoom);
 
         RoommateMatchingRequired matchingRequired = RoommateMatchingRequired.builder()
-                .requester(requester)
-                .requestee(requestee)
+                .requesterId(requester.getId())
+                .requesteeId(requestee.getId())
                 .chattingRoomId(chattingRoom.getId())
                 .status(RoommateRequiredStatus.ACCEPTED)
                 .build();

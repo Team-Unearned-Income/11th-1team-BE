@@ -5,15 +5,9 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.MemberErrorCode;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.event.MatchingMemberQueryEvent;
-import org.example.knockin.member.event.MatchingMembersQueryEvent;
-import org.example.knockin.member.event.MemberLatestNameQueryEvent;
-import org.example.knockin.member.event.MemberNamesQueryEvent;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.row.MatchingBasicInfoRow;
 import org.example.knockin.member.repository.row.MemberWithNameRow;
-import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,9 +18,9 @@ public class MemberMateQueryService {
     private final MemberRepository memberRepository;
     private final BasicInformationServiceImpl basicInformationService;
 
-    public Member requireMember(Long memberId) {
+    public Long requireMemberId(Long memberId) {
         return memberRepository.findById(memberId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND)).getId();
     }
 
     public String findLatestName(Long memberId) {

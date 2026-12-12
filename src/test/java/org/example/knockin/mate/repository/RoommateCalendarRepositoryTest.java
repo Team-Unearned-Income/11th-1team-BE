@@ -115,11 +115,11 @@ class RoommateCalendarRepositoryTest {
                         tuple(basicCalendar.getId(), null, null, null)
                 );
         assertThat(members)
-                .extracting(DailyCalendarMemberRow::calendarId, DailyCalendarMemberRow::memberId, DailyCalendarMemberRow::name)
+                .extracting(DailyCalendarMemberRow::calendarId, DailyCalendarMemberRow::memberId)
                 .containsExactly(
-                        tuple(basicCalendar.getId(), requester.getId(), "요청자"),
-                        tuple(repeatMaster.getId(), requester.getId(), "요청자"),
-                        tuple(repeatMaster.getId(), requestee.getId(), "요청받은 사람")
+                        tuple(basicCalendar.getId(), requester.getId()),
+                        tuple(repeatMaster.getId(), requester.getId()),
+                        tuple(repeatMaster.getId(), requestee.getId())
                 );
         assertThat(excludes)
                 .extracting(RepeatCalendarExcludeRow::repeatCalendarId, RepeatCalendarExcludeRow::excludeAt)
@@ -167,8 +167,8 @@ class RoommateCalendarRepositoryTest {
         entityManager.persist(chattingRoom);
 
         RoommateMatchingRequired matchingRequired = RoommateMatchingRequired.builder()
-                .requester(requester)
-                .requestee(requestee)
+                .requesterId(requester.getId())
+                .requesteeId(requestee.getId())
                 .chattingRoomId(chattingRoom.getId())
                 .status(RoommateRequiredStatus.ACCEPTED)
                 .build();

@@ -333,13 +333,13 @@ class MemberDeleteBatchIntegrationTest {
             Long selectedRoomId = persistChatRoom(firstSurvivor.getId(), secondSurvivor.getId());
 
             List<RoommateMatchingRequired> requests = List.of(
-                    RoommateMatchingRequired.builder().requester(target).requestee(firstSurvivor)
+                    RoommateMatchingRequired.builder().requesterId(target.getId()).requesteeId(firstSurvivor.getId())
                             .chattingRoomId(unrelatedRoomId).status(RoommateRequiredStatus.ACCEPTED).build(),
-                    RoommateMatchingRequired.builder().requester(firstSurvivor).requestee(target)
+                    RoommateMatchingRequired.builder().requesterId(firstSurvivor.getId()).requesteeId(target.getId())
                             .chattingRoomId(unrelatedRoomId).status(RoommateRequiredStatus.ACCEPTED).build(),
-                    RoommateMatchingRequired.builder().requester(firstSurvivor).requestee(secondSurvivor)
+                    RoommateMatchingRequired.builder().requesterId(firstSurvivor.getId()).requesteeId(secondSurvivor.getId())
                             .chattingRoomId(selectedRoomId).status(RoommateRequiredStatus.ACCEPTED).build(),
-                    RoommateMatchingRequired.builder().requester(firstSurvivor).requestee(secondSurvivor)
+                    RoommateMatchingRequired.builder().requesterId(firstSurvivor.getId()).requesteeId(secondSurvivor.getId())
                             .chattingRoomId(unrelatedRoomId).status(RoommateRequiredStatus.ACCEPTED).build());
             RoommateCalendarCategory category = RoommateCalendarCategory.builder().name("삭제 검증").build();
             entityManager.persist(category);

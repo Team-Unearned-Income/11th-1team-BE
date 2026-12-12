@@ -29,6 +29,7 @@ dependencies {
     implementation project(':life')
     implementation project(':room')
     implementation project(':meta')
+    implementation project(':mate')
 
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'

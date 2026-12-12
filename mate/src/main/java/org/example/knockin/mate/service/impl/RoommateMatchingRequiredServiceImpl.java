@@ -5,7 +5,6 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.mate.dto.DeletionIds;
 import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredInfo;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.entity.RoommateRequiredStatus;
 import org.example.knockin.global.exception.BusinessException;
@@ -41,10 +40,10 @@ public class RoommateMatchingRequiredServiceImpl {
                 .orElseThrow(() -> new BusinessException(RequiredErrorCode.ROOMMATE_NOT_FOUND));
     }
 
-    public RoommateMatchingRequired savePending(Member requester, Member requestee, Long chattingRoomId) {
+    public RoommateMatchingRequired savePending(Long requesterId, Long requesteeId, Long chattingRoomId) {
         RoommateMatchingRequired roommateMatchingRequired = RoommateMatchingRequired.builder()
-                .requester(requester)
-                .requestee(requestee)
+                .requesterId(requesterId)
+                .requesteeId(requesteeId)
                 .chattingRoomId(chattingRoomId)
                 .status(RoommateRequiredStatus.PENDING)
                 .build();

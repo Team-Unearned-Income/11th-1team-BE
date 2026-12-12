@@ -137,8 +137,8 @@ class MyRoomMateServiceImplTest {
                 .chattingRequired(chattingRequired)
                 .build();
         RoommateMatchingRequired matchingRequired = RoommateMatchingRequired.builder()
-                .requester(requester)
-                .requestee(requestee)
+                .requesterId(requester.getId())
+                .requesteeId(requestee.getId())
                 .chattingRoomId(chattingRoom.getId())
                 .status(RoommateRequiredStatus.ACCEPTED)
                 .build();
@@ -169,10 +169,10 @@ class MyRoomMateServiceImplTest {
     void isExistRoomMateTest() {
         // given
         Member member = mock(Member.class);
-        given(myRoommateRepository.isExistRoomMate(member)).willReturn(true);
+        given(myRoommateRepository.isExistRoomMate(member.getId())).willReturn(true);
 
         // when
-        boolean result = myRoomMateService.isExistRoomMate(member);
+        boolean result = myRoomMateService.isExistRoomMate(member.getId());
 
         // then
         assertThat(result).isTrue();
@@ -397,7 +397,7 @@ class MyRoomMateServiceImplTest {
                 .updatedAt(LocalDateTime.of(2026, 7, 9, 12, 0))
                 .build();
 
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
         when(houseRuleService.save(myRoommate, request, memberId)).thenReturn(expected);
 
         // When
@@ -414,7 +414,7 @@ class MyRoomMateServiceImplTest {
         // Given
         Long memberId = 1L;
         HouseRuleDto.Request request = houseRuleRequest("청소", "매주 일요일 청소");
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.empty());
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> myRoomMateService.saveHouseRule(request, memberId))
@@ -435,7 +435,7 @@ class MyRoomMateServiceImplTest {
                 .contents("매주 일요일 청소")
                 .build());
 
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
         when(houseRuleService.findList(myRoommate)).thenReturn(expected);
 
         // When
@@ -457,7 +457,7 @@ class MyRoomMateServiceImplTest {
                 .updatedAt(LocalDateTime.of(2026, 7, 9, 12, 0))
                 .build();
 
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
         when(calendarService.saveBasic(memberId, myRoommate, request)).thenReturn(expected);
 
         // When
@@ -474,7 +474,7 @@ class MyRoomMateServiceImplTest {
         // Given
         Long memberId = 1L;
         CalendarDto.Request request = calendarSaveRequest("장보기", "저녁 재료", List.of(memberId));
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.empty());
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> myRoomMateService.saveBasicCalendar(memberId, request))
@@ -494,7 +494,7 @@ class MyRoomMateServiceImplTest {
                 .calendars(List.of())
                 .build();
 
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
         when(calendarService.findDailyList(myRoommate, 2026, 7, 12)).thenReturn(expected);
 
         // When
@@ -515,7 +515,7 @@ class MyRoomMateServiceImplTest {
                 .calendarDays(List.of())
                 .build();
 
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
         when(calendarService.findMyMonthlyList(myRoommate, 2026, 7)).thenReturn(expected);
 
         // When
@@ -538,7 +538,7 @@ class MyRoomMateServiceImplTest {
                 .categoryNames(List.of("청소"))
                 .build();
 
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
         when(calendarService.getEditForm(memberId, myRoommate)).thenReturn(expected);
 
         // When
@@ -561,7 +561,7 @@ class MyRoomMateServiceImplTest {
                 .updatedAt(LocalDateTime.of(2026, 7, 9, 12, 0))
                 .build();
 
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
         when(calendarService.modifyRepeat(memberId, calendarId, myRoommate, request)).thenReturn(expected);
 
         // When
@@ -637,8 +637,8 @@ class MyRoomMateServiceImplTest {
                 .id(chatRoomId)
                 .build();
         RoommateMatchingRequired matchingRequired = RoommateMatchingRequired.builder()
-                .requester(requester)
-                .requestee(requestee)
+                .requesterId(requester.getId())
+                .requesteeId(requestee.getId())
                 .chattingRoomId(chattingRoom.getId())
                 .status(RoommateRequiredStatus.ACCEPTED)
                 .build();

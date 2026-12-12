@@ -210,8 +210,8 @@ class RoommateRequestServiceImplTest {
 
         ArgumentCaptor<RoommateMatchingRequired> requestCaptor = ArgumentCaptor.forClass(RoommateMatchingRequired.class);
         verify(roommateMatchingRequiredRepository).save(requestCaptor.capture());
-        assertThat(requestCaptor.getValue().getRequester()).isSameAs(requester);
-        assertThat(requestCaptor.getValue().getRequestee()).isSameAs(requestee);
+        assertThat(requestCaptor.getValue().getRequesterId()).isEqualTo(requester.getId());
+        assertThat(requestCaptor.getValue().getRequesteeId()).isEqualTo(requestee.getId());
         assertThat(requestCaptor.getValue().getChattingRoomId()).isEqualTo(chattingRoom.getId());
         assertThat(requestCaptor.getValue().getStatus()).isEqualTo(RoommateRequiredStatus.PENDING);
 
@@ -309,8 +309,8 @@ class RoommateRequestServiceImplTest {
         // Then
         ArgumentCaptor<RoommateMatchingRequired> requestCaptor = ArgumentCaptor.forClass(RoommateMatchingRequired.class);
         verify(roommateMatchingRequiredRepository).save(requestCaptor.capture());
-        assertThat(requestCaptor.getValue().getRequester()).isSameAs(requester);
-        assertThat(requestCaptor.getValue().getRequestee()).isSameAs(requestee);
+        assertThat(requestCaptor.getValue().getRequesterId()).isEqualTo(requester.getId());
+        assertThat(requestCaptor.getValue().getRequesteeId()).isEqualTo(requestee.getId());
         assertThat(response.getRoommateMatchingRequiredInfo().getRequesterMemberId()).isEqualTo(requesterId);
         assertThat(response.getRoommateMatchingRequiredInfo().getRequesteeMemberId()).isEqualTo(requesteeId);
     }
@@ -426,8 +426,8 @@ class RoommateRequestServiceImplTest {
         );
 
         when(roommateMatchingRequiredRepository.findById(requestId)).thenReturn(Optional.of(roommateRequest));
-        when(myRoommateRepository.isExistRoomMate(requester)).thenReturn(false);
-        when(myRoommateRepository.isExistRoomMate(requestee)).thenReturn(true);
+        when(myRoommateRepository.isExistRoomMate(requester.getId())).thenReturn(false);
+        when(myRoommateRepository.isExistRoomMate(requestee.getId())).thenReturn(true);
 
         // When & Then
         assertThatThrownBy(() -> roommateRequestService.acceptRequired(requesteeId, requestId))
@@ -435,8 +435,8 @@ class RoommateRequestServiceImplTest {
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(RequiredErrorCode.ROOMMATE_ALREADY_EXISTS));
 
         assertThat(roommateRequest.getStatus()).isEqualTo(RoommateRequiredStatus.PENDING);
-        verify(myRoommateRepository).isExistRoomMate(requester);
-        verify(myRoommateRepository).isExistRoomMate(requestee);
+        verify(myRoommateRepository).isExistRoomMate(requester.getId());
+        verify(myRoommateRepository).isExistRoomMate(requestee.getId());
         verify(myRoommateRepository, never()).save(any(MyRoommate.class));
         verifyNoInteractions(memberPrivacyService, basicInformationRepository, roommateMatchingRequiredAlarmRepository,
                 alarmService, pushNotificationService, messagingTemplate);
@@ -758,8 +758,8 @@ class RoommateRequestServiceImplTest {
             RoommateRequiredStatus status
     ) {
         return RoommateMatchingRequired.builder()
-                .requester(requester)
-                .requestee(requestee)
+                .requesterId(requester.getId())
+                .requesteeId(requestee.getId())
                 .chattingRoomId(chattingRoom.getId())
                 .status(status)
                 .build();
@@ -804,11 +804,11 @@ class RoommateRequestServiceImplTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         // When
-        RoommateMatchingRequired saved = service.savePending(requester, requestee, chattingRoom.getId());
+        RoommateMatchingRequired saved = service.savePending(requester.getId(), requestee.getId(), chattingRoom.getId());
 
         // Then
-        assertThat(saved.getRequester()).isSameAs(requester);
-        assertThat(saved.getRequestee()).isSameAs(requestee);
+        assertThat(saved.getRequesterId()).isEqualTo(requester.getId());
+        assertThat(saved.getRequesteeId()).isEqualTo(requestee.getId());
         assertThat(saved.getChattingRoomId()).isEqualTo(chattingRoom.getId());
         assertThat(saved.getStatus()).isEqualTo(RoommateRequiredStatus.PENDING);
     }

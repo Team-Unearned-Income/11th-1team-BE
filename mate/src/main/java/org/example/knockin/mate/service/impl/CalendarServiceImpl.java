@@ -10,7 +10,7 @@ import org.example.knockin.mate.dto.MyRoommateDailyCalendarListDto.CalendarBasic
 import org.example.knockin.mate.dto.RepeatCalendarDto.RepeatCalendarInfo;
 import org.example.knockin.mate.dto.RepeatCalendarModifyDto.OriginalCalendar;
 import org.example.knockin.mate.entity.*;
-import org.example.knockin.mate.repository.row.DailyCalendarMemberRow;
+import org.example.knockin.mate.dto.DailyCalendarMemberDto;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
 import org.example.knockin.mate.repository.row.RepeatCalendarExcludeRow;
@@ -59,8 +59,8 @@ public class CalendarServiceImpl {
     }
 
     private void validateCalendarMemberIds(List<Long> memberIds, RoommateMatchingRequired required) {
-        Long requesterId = required.getRequester().getId();
-        Long requesteeId = required.getRequestee().getId();
+        Long requesterId = required.getRequesterId();
+        Long requesteeId = required.getRequesteeId();
         if (memberIds.stream().anyMatch(id -> !Objects.equals(id, requesterId) && !Objects.equals(id, requesteeId))) {
             throw new BusinessException(MyRoommateErrorCode.CALENDER_ACCESS_DENIED);
         }
@@ -120,7 +120,7 @@ public class CalendarServiceImpl {
 
         return roommateCalendarMemberService.findDailyCalendarMembers(calendarIds).stream()
                 .collect(Collectors.groupingBy(
-                        DailyCalendarMemberRow::calendarId,
+                        DailyCalendarMemberDto::calendarId,
                         Collectors.mapping(
                                 row -> MyRoommateDailyCalendarListDto.CalendarMember.builder()
                                         .memberId(row.memberId())
@@ -315,7 +315,7 @@ public class CalendarServiceImpl {
     }
 
     private List<MemberInfo> findAllMemberInfo(Long myId, RoommateMatchingRequired roommateMatchingRequired) {
-        List<Long> ids = List.of(roommateMatchingRequired.getRequester().getId(), roommateMatchingRequired.getRequestee().getId());
+        List<Long> ids = List.of(roommateMatchingRequired.getRequesterId(), roommateMatchingRequired.getRequesteeId());
         List<MemberWithNameRow> rows = new MemberNamesQueryEvent(ids).publish(eventPublisher);
         return rows.stream()
                 .map(row -> toEditDto(myId, row))
