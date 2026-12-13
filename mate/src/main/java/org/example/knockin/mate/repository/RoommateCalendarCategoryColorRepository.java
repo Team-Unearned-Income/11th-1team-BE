@@ -9,4 +9,6 @@ import java.util.List;
 
 public interface RoommateCalendarCategoryColorRepository extends JpaRepository<RoommateCalendarCategoryColor, Long> {
     List<RoommateCalendarCategoryColor> findByMyRoommateAndRoommateCalendarCategory(MyRoommate myRoommate, RoommateCalendarCategory roommateCalendarCategory);
+
+    List<RoommateCalendarCategoryColor> findByMyRoommate(MyRoommate myRoommate);
 }

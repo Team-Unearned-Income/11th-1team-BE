@@ -128,10 +128,10 @@ public class RoomMatesController {
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
-    @GetMapping("/me/calendar/categories")
-    @Operation(summary = "캘린더 타입 조회")
-    public CommonResponse<CalendarCategoryDto.Response> findCalendarType() {
-        return CommonResponse.status(HttpStatus.OK).body(CalendarCategoryDto.Response.builder().categoryNames(myRoomMateService.findCategoryNames()).build());
+    @GetMapping("/me/calendar/info/{id}")
+    @Operation(summary = "캘린더 관련 정보 조회")
+    public CommonResponse<CalendarInfoDto.Response> findCalendarType(@PathVariable Long id) {
+        return CommonResponse.status(HttpStatus.OK).body(myRoomMateService.findCategoryInfo(id));
     }
 
     @PostMapping("/me/calendar/categories")

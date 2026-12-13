@@ -2,7 +2,6 @@ package org.example.knockin.mate.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -170,12 +169,15 @@ class RoommateCategoryIntegrationTest {
     }
 
     @Test
-    void categoryListKeepsExistingFixedNames() throws Exception {
-        createCategory();
+    void calendarInfoReturnsRoommateCategoryWithColor() throws Exception {
+        RoommateCalendarCategory category = createCategory();
 
-        mvc.perform(get("/roommates/me/calendar/categories"))
+        mvc.perform(get("/roommates/me/calendar/info/{id}", roommates.getId()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.categoryNames", contains("청소", "공과금", "기타")));
+                .andExpect(jsonPath("$.data.categorys.length()").value(1))
+                .andExpect(jsonPath("$.data.categorys[0].categoryId").value(category.getId()))
+                .andExpect(jsonPath("$.data.categorys[0].name").value("새 카테고리"))
+                .andExpect(jsonPath("$.data.categorys[0].color").value("#C0FFEE"));
     }
 
     private RoommateCalendarCategory createCategory() {
