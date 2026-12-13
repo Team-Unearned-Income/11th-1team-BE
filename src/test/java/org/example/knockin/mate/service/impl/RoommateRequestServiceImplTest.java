@@ -150,6 +150,7 @@ class RoommateRequestServiceImplTest {
                 myRoommateScoreService,
                 null,
                 null,
+                null,
                 eventContext
         );
         RoommateMatchingRequiredAlarmServiceImpl roommateMatchingRequiredAlarmService =

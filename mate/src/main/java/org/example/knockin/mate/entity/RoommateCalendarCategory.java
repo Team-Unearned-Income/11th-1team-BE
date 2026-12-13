@@ -28,4 +28,8 @@ public class RoommateCalendarCategory extends CreatedAtEntity {
     public void rename(String name) {
         this.name = name;
     }
+
+    public void delete() {
+        isDeleted = true;
+    }
 }

@@ -102,6 +102,9 @@ class MyRoomMateServiceImplTest {
     private HouseRuleServiceImpl houseRuleService;
 
     @Mock
+    private RoommateCategoryServiceImpl roommateCategoryService;
+
+    @Mock
     private ChattingScoreServiceImpl chattingScoreService;
 
     private MyRoomMateServiceImpl myRoomMateService;
@@ -131,7 +134,7 @@ class MyRoomMateServiceImplTest {
                 () -> new RoommateScoreQueryEventListener(new RoommateScoreQueryService(roommateScoreService)));
         eventContext.refresh();
         myRoomMateService = new MyRoomMateServiceImpl(myRoommateRepository, myRoommateScoreService,
-                calendarService, houseRuleService, eventContext);
+                calendarService, houseRuleService, roommateCategoryService, eventContext);
     }
 
     @AfterEach
