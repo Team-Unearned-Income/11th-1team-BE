@@ -33,6 +33,7 @@ import org.example.knockin.global.exception.MemberErrorCode;
 import org.example.knockin.global.exception.MyRoommateErrorCode;
 import org.example.knockin.global.util.DateUtils;
 import org.example.knockin.mate.dto.CalendarDto;
+import org.example.knockin.mate.dto.CalendarInfoDto;
 import org.example.knockin.mate.dto.CalendarEditDto;
 import org.example.knockin.mate.dto.HouseRuleDto;
 import org.example.knockin.mate.dto.HouseRuleListDto;
@@ -61,6 +62,8 @@ import org.example.knockin.member.entity.MemberPrivacyType;
 import org.example.knockin.member.event.MemberChatQueryEventListener;
 import org.example.knockin.member.event.MemberPrivacyEventListener;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
+import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.member.repository.row.MemberWithNameRow;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
 import org.example.knockin.member.service.impl.MemberChatQueryService;
 import org.example.knockin.member.service.impl.MemberPrivacyServiceImpl;
@@ -82,6 +85,9 @@ class MyRoomMateServiceImplTest {
 
     @Mock
     private MyRoommateRepository myRoommateRepository;
+
+    @Mock
+    private MemberRepository memberRepository;
 
     @Mock
     private RoommateScoreService roommateScoreService;
@@ -116,7 +122,7 @@ class MyRoomMateServiceImplTest {
         deleteAlarmEvents.clear();
         eventContext = new AnnotationConfigApplicationContext();
         eventContext.registerBean(MemberMateQueryEventListener.class,
-                () -> new MemberMateQueryEventListener(new MemberMateQueryService(null, basicInformationService)));
+                () -> new MemberMateQueryEventListener(new MemberMateQueryService(memberRepository, basicInformationService)));
         eventContext.addApplicationListener(event -> {
             if (event instanceof PayloadApplicationEvent<?> payload
                     && payload.getPayload() instanceof RoommateDeleteAlarmEvent alarmEvent) {
@@ -140,6 +146,40 @@ class MyRoomMateServiceImplTest {
     @AfterEach
     void closeEvents() {
         eventContext.close();
+    }
+
+    @Test
+    @DisplayName("캘린더 정보는 동기 이벤트로 두 회원의 기본정보 이름을 조회해 카테고리와 함께 반환한다")
+    void findCategoryInfoReturnsRoommatesThroughMemberEvent() {
+        RoommateMatchingRequired required = RoommateMatchingRequired.builder()
+                .requesterId(11L).requesteeId(22L).build();
+        MyRoommate roommate = MyRoommate.builder().id(100L).roommateMatchingRequired(required).build();
+        CalendarInfoDto.Response.Category category = CalendarInfoDto.Response.Category.builder()
+                .categoryId(1L).name("청소").color("#C0FFEE").build();
+        given(myRoommateRepository.findById(100L)).willReturn(Optional.of(roommate));
+        given(memberRepository.findAllWithNameRowById(List.of(22L, 11L)))
+                .willReturn(List.of(new MemberWithNameRow(11L, "요청자"), new MemberWithNameRow(22L, "수신자")));
+        given(roommateCategoryService.findRoommateCalendarCategory(roommate)).willReturn(List.of(category));
+
+        CalendarInfoDto.Response response = myRoomMateService.findCategoryInfo(100L);
+
+        assertThat(response.getRoomMates()).extracting(CalendarInfoDto.Response.Roommate::getMemberId)
+                .containsExactly("11", "22");
+        assertThat(response.getRoomMates()).extracting(CalendarInfoDto.Response.Roommate::getName)
+                .containsExactly("요청자", "수신자");
+        assertThat(response.getCategorys()).containsExactly(category);
+        verify(memberRepository).findAllWithNameRowById(List.of(22L, 11L));
+    }
+
+    @Test
+    @DisplayName("룸메이트가 없으면 회원 조회 이벤트를 발행하지 않고 NOT_FOUND를 반환한다")
+    void findCategoryInfoRejectsMissingRoommateBeforeMemberLookup() {
+        given(myRoommateRepository.findById(100L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> myRoomMateService.findCategoryInfo(100L))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(MyRoommateErrorCode.NOT_FOUND));
+        verifyNoInteractions(memberRepository, roommateCategoryService);
     }
 
     @Test
@@ -640,21 +680,6 @@ class MyRoomMateServiceImplTest {
         // Then
         assertThat(response).isSameAs(expected);
         verify(calendarService).modifyRepeat(memberId, calendarId, myRoommate, request);
-    }
-
-    @Test
-    @DisplayName("카테고리명 조회 시 캘린더 서비스의 카테고리명을 반환한다")
-    void findCategoryNamesDelegatesToCalendarService() {
-        // Given
-        List<String> expected = List.of("청소", "공과금", "기타");
-        when(calendarService.findCategoryNames()).thenReturn(expected);
-
-        // When
-        List<String> response = myRoomMateService.findCategoryNames();
-
-        // Then
-        assertThat(response).isSameAs(expected);
-        verify(calendarService).findCategoryNames();
     }
 
     private HouseRuleDto.Request houseRuleRequest(String title, String contents) {

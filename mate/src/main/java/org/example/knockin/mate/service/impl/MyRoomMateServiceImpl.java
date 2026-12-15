@@ -5,6 +5,7 @@ import org.example.knockin.alarm.event.RoommateDeleteAlarmEvent;
 import org.example.knockin.member.event.MemberChatProfileQueryEvent;
 import org.example.knockin.member.event.MemberPrivacyChangeEvent;
 import org.example.knockin.member.event.MemberLatestNameQueryEvent;
+import org.example.knockin.member.event.MemberNamesQueryEvent;
 import org.example.knockin.util.event.SimpleRoommateScoreQueryEvent;
 import org.example.knockin.chat.event.ChattingScoreIdsQueryEvent;
 import org.example.knockin.chat.event.ChattingScoreQueryEvent;
@@ -20,7 +21,6 @@ import org.example.knockin.mate.entity.RoommateScore;
 import org.example.knockin.mate.repository.MyRoommateRepository;
 import org.example.knockin.member.entity.MemberPrivacyType;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
-import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -212,8 +212,15 @@ public class MyRoomMateServiceImpl {
         }
     }
 
-    public List<String> findCategoryNames() {
-        return calendarService.findCategoryNames();
+    @Transactional(readOnly = true)
+    public CalendarInfoDto.Response findCategoryInfo(Long myRoommateId) {
+        MyRoommate myRoommate = myRoommateRepository.findById(myRoommateId).orElseThrow(() -> new BusinessException(MyRoommateErrorCode.NOT_FOUND));
+        RoommateMatchingRequired required = myRoommate.getRoommateMatchingRequired();
+        List<Long> memberIds = List.of(required.getRequesteeId(), required.getRequesterId());
+        List<CalendarInfoDto.Response.Roommate> roommates = new MemberNamesQueryEvent(memberIds).publish(eventPublisher).stream()
+                .map(member -> CalendarInfoDto.Response.Roommate.builder().memberId(member.id().toString()).name(member.name()).build()).toList();
+        List<CalendarInfoDto.Response.Category> categories = roommateCategoryService.findRoommateCalendarCategory(myRoommate);
+        return CalendarInfoDto.Response.builder().categorys(categories).roomMates(roommates).build();
     }
 
     @Transactional
