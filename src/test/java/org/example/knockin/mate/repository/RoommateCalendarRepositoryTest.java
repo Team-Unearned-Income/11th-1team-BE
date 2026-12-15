@@ -138,8 +138,8 @@ class RoommateCalendarRepositoryTest {
     }
 
     @Test
-    @DisplayName("상세 및 일별 조회는 해당 룸메이트 관계의 일정과 카테고리 색상을 반환한다")
-    void findDetailAndDailyListScopeCalendarAndColorToRelationship() {
+    @DisplayName("상세 및 일별·월별 조회는 해당 룸메이트 관계의 일정과 최신 카테고리 색상을 반환한다")
+    void findDetailAndListsScopeCalendarAndLatestColorToRelationship() {
         Member owner = persistMember("detail-owner", "작성자");
         Member roommate = persistMember("detail-roommate", "룸메이트");
         Member otherOwner = persistMember("detail-other-owner", "다른 작성자");
@@ -155,6 +155,7 @@ class RoommateCalendarRepositoryTest {
         RoommateCalendar deletedCalendar = persistCalendar(relationship, owner, sharedCategory, "삭제 일정", "메모", start, end);
         RoommateCalendar otherCalendar = persistCalendar(otherRelationship, otherOwner, sharedCategory, "다른 관계의 일정", "메모", start, end);
         RepeatRoommateCalendar repeat = persistRepeatCalendar(calendar, null, RepeatType.WEEKLY);
+        persistCategoryColor(relationship, sharedCategory, "#FFFF00");
         persistCategoryColor(relationship, sharedCategory, "#0000FF");
         persistCategoryColor(otherRelationship, sharedCategory, "#FF0000");
         persistCategoryColor(otherRelationship, legacyCategory, "#00FF00");
@@ -184,6 +185,14 @@ class RoommateCalendarRepositoryTest {
                         tuple(legacyCalendar.getId(), legacyCategory.getId(), "기타", null)
                 );
 
+        LocalDateTime monthStart = dayStart.withDayOfMonth(1);
+        assertThat(roommateCalendarRepository.findMonthlyCalendarList(relationship.getId(), monthStart, monthStart.plusMonths(1)))
+                .extracting(MonthlyCalendarRow::calendarId, MonthlyCalendarRow::color)
+                .containsExactly(
+                        tuple(calendar.getId(), "#0000FF"),
+                        tuple(legacyCalendar.getId(), null)
+                );
+
         entityManager.find(MyRoommate.class, otherRelationship.getId()).softDelete();
         entityManager.flush();
         assertThat(roommateCalendarRepository.findDetail(otherRelationship.getId(), otherCalendar.getId())).isEmpty();
@@ -192,6 +201,24 @@ class RoommateCalendarRepositoryTest {
         assertThat(roommateCalendarRepository.findDailyCalendarList(relationship.getId(), nextOccurrence, nextOccurrence.plusDays(1)))
                 .extracting(DailyCalendarRow::calendarId)
                 .containsExactly(calendar.getId());
+    }
+
+    @Test
+    @DisplayName("월별 조회는 첫날의 하루 종일 일정을 포함하고 첫날 자정에 끝난 전월 일정은 제외한다")
+    void findMonthlyCalendarListIncludesAllDayCalendarAtMonthStart() {
+        Member owner = persistMember("monthly-owner", "작성자");
+        MyRoommate relationship = persistMyRoommate(owner, persistMember("monthly-roommate", "룸메이트"));
+        RoommateCalendarCategory category = persistCategory("기타");
+        persistCategoryColor(relationship, category, "#FFFFFF");
+        LocalDateTime from = LocalDate.of(2028, 2, 1).atStartOfDay();
+        LocalDateTime to = from.plusMonths(1);
+        persistCalendar(relationship, owner, category, "전월 일정", null, from.minusHours(1), from);
+        RoommateCalendar allDay = persistCalendar(relationship, owner, category, "하루 종일", null, from, from);
+        persistCalendar(relationship, owner, category, "다음 달 일정", null, to, to);
+
+        assertThat(roommateCalendarRepository.findMonthlyCalendarList(relationship.getId(), from, to))
+                .extracting(MonthlyCalendarRow::calendarId, MonthlyCalendarRow::color)
+                .containsExactly(tuple(allDay.getId(), "#FFFFFF"));
     }
 
     private Member persistMember(String providerId, String name) {

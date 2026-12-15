@@ -78,7 +78,11 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
 
     @Override
     public List<MonthlyCalendarRow> findMonthlyCalendarList(Long myRoommateId, LocalDateTime from, LocalDateTime to) {
+        QRoommateCalendarCategoryColor latestCategoryColor = new QRoommateCalendarCategoryColor("latestCategoryColor");
         QRepeatRoommateCalendar latestRepeat = new QRepeatRoommateCalendar("latestRepeat");
+        BooleanExpression allDayAtMonthStart = repeatRoommateCalendar.id.isNull()
+                .and(roommateCalendar.startDate.eq(from))
+                .and(roommateCalendar.endDate.eq(from));
 
         return jpaQueryFactory
                 .select(Projections.constructor(
@@ -86,11 +90,23 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
                         roommateCalendar.id,
                         roommateCalendar.startDate,
                         roommateCalendar.endDate,
+                        roommateCalendarColor.color,
                         repeatRoommateCalendar.id,
                         repeatRoommateCalendar.endDate,
                         repeatRoommateCalendar.repeatType
                 ))
                 .from(roommateCalendar)
+                .leftJoin(roommateCalendarCategoryColor)
+                .on(roommateCalendarCategoryColor.id.eq(
+                        JPAExpressions
+                                .select(latestCategoryColor.id.max())
+                                .from(latestCategoryColor)
+                                .where(
+                                        latestCategoryColor.roommateCalendarCategory.eq(roommateCalendar.roommateCalendarCategory),
+                                        latestCategoryColor.myRoommate.id.eq(myRoommateId)
+                                )
+                ))
+                .leftJoin(roommateCalendarCategoryColor.roommateCalendarColor, roommateCalendarColor)
                 .leftJoin(repeatRoommateCalendar)
                 .on(repeatRoommateCalendar.id.eq(
                         JPAExpressions
@@ -100,7 +116,7 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
                 ))
                 .where(
                         roommateCalendar.myRoommate.id.eq(myRoommateId),
-                        calendarRange(from, to),
+                        calendarRange(from, to).or(allDayAtMonthStart),
                         roommateCalendar.isDeleted.isFalse()
                 )
                 .orderBy(roommateCalendar.startDate.asc(), roommateCalendar.id.asc())
