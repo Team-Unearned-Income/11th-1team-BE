@@ -7,6 +7,7 @@ public record MonthlyCalendarRow(
         Long calendarId,
         LocalDateTime startDate,
         LocalDateTime endDate,
+        String color,
         Long repeatCalendarId,
         LocalDateTime repeatEndDate,
         RepeatType repeatType

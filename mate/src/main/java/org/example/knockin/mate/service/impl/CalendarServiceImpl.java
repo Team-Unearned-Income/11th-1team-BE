@@ -251,11 +251,12 @@ public class CalendarServiceImpl {
                 .toList();
         Map<Long, Set<LocalDateTime>> excludeMap = findRepeatExcludeMap(repeatCalendarIds);
 
-        Set<LocalDate> existingDates = findExistingDates(calendarCandidates, from, to, excludeMap);
+        Map<LocalDate, Set<String>> colorsByDate = findExistingDates(calendarCandidates, from, to, excludeMap);
         List<MyRoommateMonthlyCalendarListDto.CalendarDay> calendarDays = targetMonthDays(targetMonth).stream()
                 .map(targetDate -> MyRoommateMonthlyCalendarListDto.CalendarDay.builder()
                         .targetDate(targetDate)
-                        .exists(existingDates.contains(targetDate))
+                        .exists(colorsByDate.containsKey(targetDate))
+                        .colors(List.copyOf(colorsByDate.getOrDefault(targetDate, Set.of())))
                         .build())
                 .toList();
 
@@ -279,61 +280,40 @@ public class CalendarServiceImpl {
                 .toList();
     }
 
-    private Set<LocalDate> findExistingDates(
-            List<MonthlyCalendarRow> calendarCandidates,
-            LocalDateTime from,
-            LocalDateTime to,
-            Map<Long, Set<LocalDateTime>> excludeMap
-    ) {
-        Set<LocalDate> existingDates = new HashSet<>();
-        calendarCandidates.forEach(calendar -> addExistingDates(calendar, from, to, excludeMap, existingDates));
-        return existingDates;
-    }
-
-    private void addExistingDates(
-            MonthlyCalendarRow calendar,
-            LocalDateTime from,
-            LocalDateTime to,
-            Map<Long, Set<LocalDateTime>> excludeMap,
-            Set<LocalDate> existingDates
-    ) {
-        if (!calendar.isRepeat()) {
-            addOverlappedDates(calendar.startDate(), calendar.endDate(), from, to, existingDates);
-            return;
-        }
-
-        Set<LocalDateTime> excludedStartDates = excludeMap.getOrDefault(calendar.repeatCalendarId(), Collections.emptySet());
-        Duration duration = Duration.between(calendar.startDate(), calendar.endDate());
-        LocalDateTime occurrenceStartDate = firstOccurrenceOnOrAfter(
-                calendar.startDate(), from.minus(duration).toLocalDate(), calendar.repeatType());
-
-        while (occurrenceStartDate.isBefore(to) && isWithinRepeatEnd(occurrenceStartDate, calendar.repeatEndDate())) {
-            LocalDateTime occurrenceEndDate = occurrenceStartDate.plus(duration);
-            if (!excludedStartDates.contains(occurrenceStartDate)) {
-                addOverlappedDates(occurrenceStartDate, occurrenceEndDate, from, to, existingDates);
+    private Map<LocalDate, Set<String>> findExistingDates(List<MonthlyCalendarRow> calendarCandidates, LocalDateTime from, LocalDateTime to, Map<Long, Set<LocalDateTime>> excludeMap) {
+        Map<LocalDate, Set<String>> colorsByDate = new HashMap<>();
+        for (MonthlyCalendarRow calendar : calendarCandidates) {
+            if (!calendar.isRepeat()) {
+                addOccurrenceColor(calendar.startDate(), calendar.endDate(), from, to, calendar.color(), colorsByDate);
+                continue;
             }
-            occurrenceStartDate = firstOccurrenceOnOrAfter(
-                    calendar.startDate(), occurrenceStartDate.toLocalDate().plusDays(1), calendar.repeatType());
+
+            Set<LocalDateTime> excludedStarts = excludeMap.getOrDefault(calendar.repeatCalendarId(), Set.of());
+            Duration duration = Duration.between(calendar.startDate(), calendar.endDate());
+            LocalDateTime start = firstOccurrenceOnOrAfter(calendar.startDate(), from.minus(duration).toLocalDate(), calendar.repeatType());
+            while (start.isBefore(to) && isWithinRepeatEnd(start, calendar.repeatEndDate())) {
+                if (!excludedStarts.contains(start)) {
+                    addOccurrenceColor(start, start.plus(duration), from, to, calendar.color(), colorsByDate);
+                }
+                start = firstOccurrenceOnOrAfter(calendar.startDate(), start.toLocalDate().plusDays(1), calendar.repeatType());
+            }
         }
+        return colorsByDate;
     }
 
-    private void addOverlappedDates(
-            LocalDateTime startDate,
-            LocalDateTime endDate,
-            LocalDateTime from,
-            LocalDateTime to,
-            Set<LocalDate> existingDates
-    ) {
-        from.toLocalDate()
-                .datesUntil(to.toLocalDate())
-                .filter(date -> isOverlapping(startDate, endDate, date))
-                .forEach(existingDates::add);
-    }
-
-    private boolean isOverlapping(LocalDateTime startDate, LocalDateTime endDate, LocalDate targetDate) {
-        LocalDateTime dayStart = targetDate.atStartOfDay();
-        LocalDateTime dayEnd = targetDate.plusDays(1).atStartOfDay();
-        return endDate.isAfter(dayStart) && startDate.isBefore(dayEnd);
+    private void addOccurrenceColor(LocalDateTime start, LocalDateTime end, LocalDateTime from, LocalDateTime to, @Nullable String color, Map<LocalDate, Set<String>> colorsByDate) {
+        if (RoommateCalendar.isAllDay(start, end)) {
+            end = start.toLocalDate().plusDays(1).atStartOfDay();
+        }
+        LocalDate firstDay = start.isBefore(from) ? from.toLocalDate() : start.toLocalDate();
+        LocalDateTime endExclusive = end.isAfter(to) ? to : end;
+        for (LocalDate date = firstDay; date.atStartOfDay().isBefore(endExclusive); date = date.plusDays(1)) {
+            // 색상 매핑이 없는 일정도 날짜 키를 남겨 존재 여부를 표시한다.
+            Set<String> colors = colorsByDate.computeIfAbsent(date, ignored -> new LinkedHashSet<>());
+            if (color != null) {
+                colors.add(color);
+            }
+        }
     }
 
     public MyRoommateCalendarDetailDto.Response findCalendarDetail(Long requesterMemberId, Long myRoommateId, Long calendarId, @Nullable LocalDate occurrenceDate) {

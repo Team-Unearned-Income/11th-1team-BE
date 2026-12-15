@@ -38,5 +38,8 @@ public class MyRoommateMonthlyCalendarListDto {
 
         @Schema(description = "존재 여부")
         private Boolean exists;
+
+        @Schema(description = "카테고리 색상 코드 목록")
+        private List<String> colors;
     }
 }

@@ -557,8 +557,8 @@ class CalendarServiceImplTest {
     }
 
     @Test
-    @DisplayName("월별 일정 조회 시 일반 일정과 반복 일정이 존재하는 날짜를 표시하고 제외된 반복일은 표시하지 않는다")
-    void findMyMonthlyListReturnsExistingDaysForBasicAndRepeatCalendars() {
+    @DisplayName("월별 조회는 일반 일정과 반복 일정이 걸치는 날짜에 색상을 표시하고 제외된 회차는 건너뛴다")
+    void findMyMonthlyListReturnsColorsForBasicAndRepeatCalendars() {
         // Given
         Long requesterId = 1L;
         Long requesteeId = 2L;
@@ -569,6 +569,7 @@ class CalendarServiceImplTest {
                 100L,
                 LocalDateTime.of(2026, 6, 30, 12, 0),
                 LocalDateTime.of(2026, 7, 2, 12, 0),
+                "#FF0000",
                 null,
                 null,
                 null
@@ -579,14 +580,16 @@ class CalendarServiceImplTest {
                 LocalDateTime.of(2026, 7, 10, 10, 0),
                 null,
                 null,
+                null,
                 null
         );
         MonthlyCalendarRow repeatCalendar = monthlyCalendarRow(
                 200L,
                 LocalDateTime.of(2026, 7, 5, 14, 0),
-                LocalDateTime.of(2026, 7, 5, 16, 0),
+                LocalDateTime.of(2026, 7, 7, 0, 0),
+                "#0000FF",
                 300L,
-                LocalDateTime.of(2026, 7, 26, 16, 0),
+                LocalDateTime.of(2026, 7, 19, 14, 0),
                 RepeatType.WEEKLY
         );
         given(roommateCalendarRepository.findMonthlyCalendarList(myRoommate.getId(), from, to))
@@ -602,20 +605,79 @@ class CalendarServiceImplTest {
         assertThat(response.getCalendarDays()).hasSize(31);
         assertThat(response.getCalendarDays())
                 .filteredOn(MyRoommateMonthlyCalendarListDto.CalendarDay::getExists)
-                .extracting(MyRoommateMonthlyCalendarListDto.CalendarDay::getTargetDate)
+                .extracting(MyRoommateMonthlyCalendarListDto.CalendarDay::getTargetDate,
+                        MyRoommateMonthlyCalendarListDto.CalendarDay::getColors)
                 .containsExactly(
-                        LocalDate.of(2026, 7, 1),
-                        LocalDate.of(2026, 7, 2),
-                        LocalDate.of(2026, 7, 5),
-                        LocalDate.of(2026, 7, 10),
-                        LocalDate.of(2026, 7, 19),
-                        LocalDate.of(2026, 7, 26)
+                        tuple(LocalDate.of(2026, 7, 1), List.of("#FF0000")),
+                        tuple(LocalDate.of(2026, 7, 2), List.of("#FF0000")),
+                        tuple(LocalDate.of(2026, 7, 5), List.of("#0000FF")),
+                        tuple(LocalDate.of(2026, 7, 6), List.of("#0000FF")),
+                        tuple(LocalDate.of(2026, 7, 10), List.of()),
+                        tuple(LocalDate.of(2026, 7, 19), List.of("#0000FF")),
+                        tuple(LocalDate.of(2026, 7, 20), List.of("#0000FF"))
                 );
         assertThat(response.getCalendarDays())
-                .filteredOn(calendarDay -> calendarDay.getTargetDate().equals(LocalDate.of(2026, 7, 12)))
-                .extracting(MyRoommateMonthlyCalendarListDto.CalendarDay::getExists)
-                .containsExactly(false);
+                .filteredOn(day -> !day.getExists())
+                .allSatisfy(day -> assertThat(day.getColors()).isEmpty());
+        verify(excludeRoommateCalendarRepository).findRepeatCalendarExcludes(List.of(300L));
         verify(roommateCalendarMemberRepository, never()).findDailyCalendarMembers(any());
+    }
+
+    @Test
+    @DisplayName("같은 날 일반 일정과 반복 일정의 색상을 조회 순서대로 중복 없이 표시한다")
+    void findMyMonthlyListCollectsDistinctColorsPerDay() {
+        MyRoommate myRoommate = myRoommate(10L, 1L, 2L);
+        LocalDateTime from = LocalDate.of(2026, 7, 1).atStartOfDay();
+        LocalDateTime start = from.plusHours(9);
+        LocalDateTime previous = start.minusWeeks(2);
+        given(roommateCalendarRepository.findMonthlyCalendarList(myRoommate.getId(), from, from.plusMonths(1)))
+                .willReturn(List.of(
+                        monthlyCalendarRow(100L, previous, previous.plusHours(1), "#FF0000", 300L, null, RepeatType.BI_WEEKLY),
+                        monthlyCalendarRow(101L, start, start.plusHours(1), "#0000FF", null, null, null),
+                        monthlyCalendarRow(102L, start, start.plusHours(2), "#FF0000", null, null, null)
+                ));
+        given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(300L)))
+                .willReturn(List.of(new RepeatCalendarExcludeRow(300L, start.plusWeeks(2))));
+
+        MyRoommateMonthlyCalendarListDto.Response response = calendarService.findMyMonthlyList(myRoommate, 2026, 7);
+
+        assertThat(response.getCalendarDays())
+                .filteredOn(MyRoommateMonthlyCalendarListDto.CalendarDay::getExists)
+                .extracting(MyRoommateMonthlyCalendarListDto.CalendarDay::getTargetDate,
+                        MyRoommateMonthlyCalendarListDto.CalendarDay::getColors)
+                .containsExactly(
+                        tuple(LocalDate.of(2026, 7, 1), List.of("#FF0000", "#0000FF")),
+                        tuple(LocalDate.of(2026, 7, 29), List.of("#FF0000"))
+                );
+    }
+
+    @Test
+    @DisplayName("월별 조회는 하루 종일 일정을 표시하고 매월 반복일이 없는 달은 건너뛴다")
+    void findMyMonthlyListIncludesAllDayCalendarsAndSkipsMissingDaysOfMonth() {
+        MyRoommate myRoommate = myRoommate(10L, 1L, 2L);
+        LocalDateTime from = LocalDate.of(2028, 2, 1).atStartOfDay();
+        LocalDateTime january29 = from.minusDays(3);
+        LocalDateTime january31 = from.minusDays(1);
+        given(roommateCalendarRepository.findMonthlyCalendarList(myRoommate.getId(), from, from.plusMonths(1)))
+                .willReturn(List.of(
+                        monthlyCalendarRow(100L, january29, january29, "#0000FF", 300L, null, RepeatType.MONTHLY),
+                        monthlyCalendarRow(101L, january31, january31, "#FF0000", 301L, null, RepeatType.MONTHLY),
+                        monthlyCalendarRow(102L, from, from, "#FFFFFF", null, null, null)
+                ));
+        given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(300L, 301L)))
+                .willReturn(List.of());
+
+        MyRoommateMonthlyCalendarListDto.Response response = calendarService.findMyMonthlyList(myRoommate, 2028, 2);
+
+        assertThat(response.getCalendarDays()).hasSize(29);
+        assertThat(response.getCalendarDays())
+                .filteredOn(MyRoommateMonthlyCalendarListDto.CalendarDay::getExists)
+                .extracting(MyRoommateMonthlyCalendarListDto.CalendarDay::getTargetDate,
+                        MyRoommateMonthlyCalendarListDto.CalendarDay::getColors)
+                .containsExactly(
+                        tuple(LocalDate.of(2028, 2, 1), List.of("#FFFFFF")),
+                        tuple(LocalDate.of(2028, 2, 29), List.of("#0000FF"))
+                );
     }
 
     @Test
@@ -1314,6 +1376,7 @@ class CalendarServiceImplTest {
             Long calendarId,
             LocalDateTime startDate,
             LocalDateTime endDate,
+            String color,
             Long repeatCalendarId,
             LocalDateTime repeatEndDate,
             RepeatType repeatType
@@ -1322,6 +1385,7 @@ class CalendarServiceImplTest {
                 calendarId,
                 startDate,
                 endDate,
+                color,
                 repeatCalendarId,
                 repeatEndDate,
                 repeatType
