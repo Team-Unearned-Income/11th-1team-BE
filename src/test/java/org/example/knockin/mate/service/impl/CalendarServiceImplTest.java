@@ -496,14 +496,10 @@ class CalendarServiceImplTest {
         );
         given(roommateCalendarRepository.findDailyCalendarList(myRoommate.getId(), from, to))
                 .willReturn(List.of(replacementCalendar, repeatCalendar));
-        given(memberRepository.findAllWithNameRowById(List.of(requesterId, requesteeId)))
-                .willReturn(List.of(new MemberWithNameRow(requesterId, "요청자"),
-                        new MemberWithNameRow(requesteeId, "요청받은 사람")));
-        given(roommateCalendarMemberRepository.findDailyCalendarMembers(List.of(201L, 200L)))
-                .willReturn(List.of(
-                        new DailyCalendarMemberRow(201L, requesterId),
-                        new DailyCalendarMemberRow(200L, requesteeId)
-                ));
+        given(memberRepository.findAllWithNameRowById(List.of(requesterId)))
+                .willReturn(List.of(new MemberWithNameRow(requesterId, "요청자")));
+        given(roommateCalendarMemberRepository.findDailyCalendarMembers(List.of(201L)))
+                .willReturn(List.of(new DailyCalendarMemberRow(201L, requesterId)));
         given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(300L)))
                 .willReturn(List.of(new RepeatCalendarExcludeRow(300L, LocalDateTime.of(2026, 7, 12, 14, 0))));
 
@@ -516,6 +512,79 @@ class CalendarServiceImplTest {
         assertThat(response.getCalendars().getFirst().getCalendarBasicInfo().getCalendarId()).isEqualTo(201L);
         assertThat(response.getCalendars().getFirst().getCalendarBasicInfo().getStartDate()).isEqualTo(LocalDateTime.of(2026, 7, 12, 12, 0));
         assertThat(response.getCalendars().getFirst().getCalendarBasicInfo().getRepeatType()).isNull();
+        verify(roommateCalendarMemberRepository).findDailyCalendarMembers(List.of(201L));
+    }
+
+    @Test
+    @DisplayName("일별 조회는 자정의 하루 종일 반복 일정을 포함하고 같은 시각의 일정은 ID 순으로 반환한다")
+    void findDailyListIncludesMidnightRepeatAndSortsTiesById() {
+        MyRoommate myRoommate = myRoommate(10L, 1L, 2L);
+        LocalDateTime from = LocalDate.of(2028, 2, 29).atStartOfDay();
+        LocalDateTime previous = from.minusMonths(1);
+        given(roommateCalendarRepository.findDailyCalendarList(myRoommate.getId(), from, from.plusDays(1)))
+                .willReturn(List.of(
+                        dailyCalendarRow(200L, "청소", previous, previous, 20L, "생활", "#0000FF", 300L, from, RepeatType.MONTHLY),
+                        dailyCalendarRow(100L, "장보기", from, from, 21L, "기타", "#FFFFFF", null, null, null)
+                ));
+        given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(300L))).willReturn(List.of());
+
+        MyRoommateDailyCalendarListDto.Response response = calendarService.findDailyList(myRoommate, 2028, 2, 29);
+
+        assertThat(response.getCalendars())
+                .extracting(item -> item.getCalendarBasicInfo().getCalendarId(),
+                        item -> item.getCalendarBasicInfo().getStartDate(),
+                        item -> item.getCalendarBasicInfo().getEndDate(),
+                        item -> item.getCalendarBasicInfo().getIsAllDay(),
+                        item -> item.getCalendarCategory().getColor())
+                .containsExactly(
+                        tuple(100L, from, from, true, "#FFFFFF"),
+                        tuple(200L, from, from, true, "#0000FF")
+                );
+    }
+
+    @Test
+    @DisplayName("일별 조회에서 모든 회차가 제외되면 담당자를 조회하지 않는다")
+    void findDailyListSkipsMemberQueryWhenAllOccurrencesAreExcluded() {
+        MyRoommate myRoommate = myRoommate(10L, 1L, 2L);
+        LocalDateTime from = LocalDate.of(2026, 7, 12).atStartOfDay();
+        LocalDateTime previous = from.minusWeeks(1).plusHours(9);
+        given(roommateCalendarRepository.findDailyCalendarList(myRoommate.getId(), from, from.plusDays(1)))
+                .willReturn(List.of(dailyCalendarRow(200L, "청소", previous, previous.plusHours(1),
+                        21L, "청소", "#0000FF", 300L, null, RepeatType.WEEKLY)));
+        given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(300L)))
+                .willReturn(List.of(new RepeatCalendarExcludeRow(300L, previous.plusWeeks(1))));
+
+        MyRoommateDailyCalendarListDto.Response response = calendarService.findDailyList(myRoommate, 2026, 7, 12);
+
+        assertThat(response.getCalendars()).isEmpty();
+        verifyNoInteractions(roommateCalendarMemberRepository, memberRepository);
+    }
+
+    @Test
+    @DisplayName("일별 조회는 자정을 넘긴 격주 회차의 원래 시간을 유지하고 조회 경계에 닿기만 하는 일정은 제외한다")
+    void findDailyListKeepsOriginalTimesForOverlappingOccurrencesOnly() {
+        MyRoommate myRoommate = myRoommate(10L, 1L, 2L);
+        LocalDateTime from = LocalDate.of(2026, 7, 1).atStartOfDay();
+        LocalDateTime to = from.plusDays(1);
+        LocalDateTime previous = from.minusWeeks(2).minusHours(1);
+        given(roommateCalendarRepository.findDailyCalendarList(myRoommate.getId(), from, to))
+                .willReturn(List.of(
+                        dailyCalendarRow(1L, "야간 일정", previous, previous.plusHours(2),
+                                21L, "생활", "#FF0000", 10L, null, RepeatType.BI_WEEKLY),
+                        dailyCalendarRow(2L, "전날 일정", previous, previous.plusHours(1),
+                                21L, "생활", "#FF0000", 20L, null, RepeatType.BI_WEEKLY),
+                        dailyCalendarRow(3L, "다음 날 일정", to, to.plusHours(1),
+                                21L, "생활", "#FF0000", null, null, null)
+                ));
+        given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(10L, 20L))).willReturn(List.of());
+
+        MyRoommateDailyCalendarListDto.Response response = calendarService.findDailyList(myRoommate, 2026, 7, 1);
+
+        assertThat(response.getCalendars())
+                .extracting(item -> item.getCalendarBasicInfo().getCalendarId(),
+                        item -> item.getCalendarBasicInfo().getStartDate(),
+                        item -> item.getCalendarBasicInfo().getEndDate())
+                .containsExactly(tuple(1L, from.minusHours(1), from.plusHours(1)));
     }
 
     @Test
@@ -649,6 +718,41 @@ class CalendarServiceImplTest {
                         tuple(LocalDate.of(2026, 7, 1), List.of("#FF0000", "#0000FF")),
                         tuple(LocalDate.of(2026, 7, 29), List.of("#FF0000"))
                 );
+    }
+
+    @Test
+    @DisplayName("매월 31일 일정은 같은 시각에 시작해도 반복 ID별로 제외일과 종료일을 적용한다")
+    void findMyMonthlyListAppliesExclusionsAndRepeatEndPerSeries() {
+        MyRoommate myRoommate = myRoommate(10L, 1L, 2L);
+        LocalDateTime start = LocalDateTime.of(2026, 1, 31, 9, 0);
+        LocalDateTime march = start.plusMonths(2);
+        LocalDateTime may = start.plusMonths(4);
+        LocalDateTime marchStart = LocalDate.of(2026, 3, 1).atStartOfDay();
+        LocalDateTime mayStart = LocalDate.of(2026, 5, 1).atStartOfDay();
+        List<MonthlyCalendarRow> rows = List.of(
+                monthlyCalendarRow(1L, start, start.plusHours(1), "#FF0000", 10L, may, RepeatType.MONTHLY),
+                monthlyCalendarRow(2L, start, start.plusHours(1), "#0000FF", 20L, march, RepeatType.MONTHLY)
+        );
+        given(roommateCalendarRepository.findMonthlyCalendarList(myRoommate.getId(), marchStart, marchStart.plusMonths(1)))
+                .willReturn(rows);
+        given(roommateCalendarRepository.findMonthlyCalendarList(myRoommate.getId(), mayStart, mayStart.plusMonths(1)))
+                .willReturn(rows);
+        given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(10L, 20L)))
+                .willReturn(List.of(new RepeatCalendarExcludeRow(10L, march)));
+
+        var marchResponse = calendarService.findMyMonthlyList(myRoommate, 2026, 3);
+        var mayResponse = calendarService.findMyMonthlyList(myRoommate, 2026, 5);
+
+        assertThat(marchResponse.getCalendarDays())
+                .filteredOn(MyRoommateMonthlyCalendarListDto.CalendarDay::getExists)
+                .extracting(MyRoommateMonthlyCalendarListDto.CalendarDay::getTargetDate,
+                        MyRoommateMonthlyCalendarListDto.CalendarDay::getColors)
+                .containsExactly(tuple(march.toLocalDate(), List.of("#0000FF")));
+        assertThat(mayResponse.getCalendarDays())
+                .filteredOn(MyRoommateMonthlyCalendarListDto.CalendarDay::getExists)
+                .extracting(MyRoommateMonthlyCalendarListDto.CalendarDay::getTargetDate,
+                        MyRoommateMonthlyCalendarListDto.CalendarDay::getColors)
+                .containsExactly(tuple(may.toLocalDate(), List.of("#FF0000")));
     }
 
     @Test

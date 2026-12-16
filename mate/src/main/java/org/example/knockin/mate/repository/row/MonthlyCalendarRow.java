@@ -11,8 +11,5 @@ public record MonthlyCalendarRow(
         Long repeatCalendarId,
         LocalDateTime repeatEndDate,
         RepeatType repeatType
-) {
-    public boolean isRepeat() {
-        return repeatCalendarId != null;
-    }
+) implements CalendarBasicRow {
 }
