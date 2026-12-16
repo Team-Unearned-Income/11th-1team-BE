@@ -56,6 +56,13 @@ import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
 import org.example.knockin.member.entity.MemberState;
 import org.example.knockin.member.entity.State;
+import org.example.knockin.member.event.MemberBoardQueryEventListener;
+import org.example.knockin.member.event.MemberMateQueryEventListener;
+import org.example.knockin.member.event.MemberNameSearchQueryEventListener;
+import org.example.knockin.member.repository.MemberProfileQueryRepository;
+import org.example.knockin.member.service.impl.MemberMateQueryService;
+import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
+import org.example.knockin.member.service.impl.MemberProfileQueryService;
 import org.example.knockin.meta.entity.File;
 import org.example.knockin.meta.entity.FileType;
 import org.example.knockin.meta.entity.Region;
@@ -97,7 +104,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ActiveProfiles("test")
 @Import({QueryDslConfig.class, RoommateBoardQueryService.class, BoardRoomMetadataQueryEventListener.class, BoardRoomMetadataQueryService.class, RoomMetadataRepository.class, RoomMetadataQueryService.class, RoomMetadataQueryRepository.class,
         RoomMetadataQueryEventListener.class, RoomMetadataQueryService.class, RoomMetadataQueryRepository.class,
-        RegionIdsQueryEventListener.class, RegionLookupService.class, RegionLookupRepository.class})
+        RegionIdsQueryEventListener.class, RegionLookupService.class, RegionLookupRepository.class,
+        MemberBoardQueryEventListener.class, MemberMateQueryEventListener.class, MemberMateQueryService.class,
+        MemberProfileQueryService.class, MemberProfileQueryRepository.class,
+        MemberNameSearchQueryEventListener.class, BasicInformationServiceImpl.class})
 @DisplayName("룸메이트 게시글 Repository")
 class RoommateBoardRepositoryTest {
 

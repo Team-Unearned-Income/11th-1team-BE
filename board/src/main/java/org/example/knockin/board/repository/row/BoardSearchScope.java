@@ -6,6 +6,7 @@ public record BoardSearchScope(
         List<Long> roomTypeIds,
         List<Long> regionIds,
         List<Long> keywordRoomTypeIds,
-        List<Long> keywordRegionIds
+        List<Long> keywordRegionIds,
+        List<Long> eligibleMemberIds
 ) {
 }

@@ -36,6 +36,7 @@ import org.example.knockin.member.entity.BasicInformation;
 import org.example.knockin.member.entity.Gender;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberInterest;
+import org.example.knockin.member.event.MemberLatestNameQueryEvent;
 import org.example.knockin.member.repository.BasicInformationFileRepository;
 import org.example.knockin.member.repository.BasicInformationRepository;
 import org.example.knockin.member.repository.MemberInterestRepository;
@@ -175,7 +176,7 @@ class SeparatedRepositoryServiceImplTest {
         BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, Mockito.mock(
                 BasicInformationFileRepository.class));
         ChattingRequiredAlarmServiceImpl service = new ChattingRequiredAlarmServiceImpl(
-                basicInformationService,
+                namePublisher(basicInformationService),
                 alarmService
         );
         ReflectionTestUtils.setField(service, "requestAlarmExpireDays", 7);
@@ -192,7 +193,7 @@ class SeparatedRepositoryServiceImplTest {
                 .thenReturn(Optional.of(basicInformation(actor, "김중민")));
 
         // When
-        service.send(receiver, actor, required.getId(), "%s님이 매칭을 요청했어요");
+        service.send(receiver.getId(), actor.getId(), required.getId(), "%s님이 매칭을 요청했어요");
 
         // Then
         ArgumentCaptor<ChattingRequiredAlarm> captor = ArgumentCaptor.forClass(ChattingRequiredAlarm.class);
@@ -226,7 +227,7 @@ class SeparatedRepositoryServiceImplTest {
 
         // When
         service.send(
-                receiver,
+                receiver.getId(),
                 "이수현님의 매칭 요청",
                 "이수현님이 매칭을 요청했어요.",
                 required.getId()
@@ -252,7 +253,7 @@ class SeparatedRepositoryServiceImplTest {
         BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, Mockito.mock(
                 BasicInformationFileRepository.class));
         ChattingRequiredAlarmServiceImpl service = new ChattingRequiredAlarmServiceImpl(
-                basicInformationService,
+                namePublisher(basicInformationService),
                 alarmService
         );
         ReflectionTestUtils.setField(service, "requestAlarmExpireDays", 7);
@@ -266,7 +267,7 @@ class SeparatedRepositoryServiceImplTest {
         when(basicInformationRepository.findLatestBasicInformation(actor.getId())).thenReturn(Optional.empty());
 
         // When & Then
-        assertThatThrownBy(() -> service.send(receiver, actor, required.getId(), "%s님이 매칭을 요청했어요"))
+        assertThatThrownBy(() -> service.send(receiver.getId(), actor.getId(), required.getId(), "%s님이 매칭을 요청했어요"))
                 .isInstanceOfSatisfying(BusinessException.class,
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(MemberErrorCode.BASIC_INFO_NOT_FOUND));
         verifyNoInteractions(alarmService);
@@ -280,5 +281,12 @@ class SeparatedRepositoryServiceImplTest {
                 .gender(Gender.MALE)
                 .email(name + "@example.com")
                 .build();
+    }
+
+    private ApplicationEventPublisher namePublisher(BasicInformationServiceImpl basicInformationService) {
+        return event -> {
+            MemberLatestNameQueryEvent query = (MemberLatestNameQueryEvent) event;
+            query.complete(basicInformationService.findLatestBasicInformation(query.getMemberId()).getName());
+        };
     }
 }

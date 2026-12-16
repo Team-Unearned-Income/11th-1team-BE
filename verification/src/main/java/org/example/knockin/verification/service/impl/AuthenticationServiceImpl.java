@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.concurrent.ThreadLocalRandom;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.agreement.event.VerificationDeleteEvent;
@@ -27,6 +28,8 @@ import org.example.knockin.verification.entity.AuthenticationType;
 import org.example.knockin.verification.repository.AuthenticationApproveRepository;
 import org.example.knockin.verification.repository.AuthenticationRepository;
 import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
+import org.example.knockin.member.event.MemberNamesQueryEvent;
+import org.example.knockin.member.repository.row.MemberWithNameRow;
 import org.example.knockin.verification.service.AuthenticationService;
 import org.example.knockin.verification.service.MailSendService;
 import org.springframework.context.ApplicationEventPublisher;
@@ -137,26 +140,50 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     @Override
     public List<BoVerificationApproveListDto.Response.EmployeeAuthItem> findVerificationApproves(Pageable pageable) {
-        return authenticationRepository.findVerificationApproves(pageable);
+        List<BoVerificationApproveListDto.Response.EmployeeAuthItem> rows = authenticationRepository.findVerificationApproves(pageable);
+        Map<Long, String> names = namesForAuthenticationIds(rows.stream().map(BoVerificationApproveListDto.Response.EmployeeAuthItem::getId).toList());
+        rows.forEach(row -> row.setName(names.get(row.getId())));
+        return rows;
     }
 
     @Override
     public List<BoVerificationCancelListDto.Response.EmployeeAuthItem> findVerificationCancels(Pageable pageable) {
-        return authenticationRepository.findVerificationCancels(pageable);
+        List<BoVerificationCancelListDto.Response.EmployeeAuthItem> rows = authenticationRepository.findVerificationCancels(pageable);
+        Map<Long, String> names = namesForAuthenticationIds(rows.stream().map(BoVerificationCancelListDto.Response.EmployeeAuthItem::getId).toList());
+        rows.forEach(row -> row.setName(names.get(row.getId())));
+        return rows;
     }
 
     @Override
     public List<BoVerificationWaitingListDto.Response.EmployeeAuthItem> findVerificationsList(Pageable pageable) {
-        return authenticationRepository.findVerificationsList(pageable);
+        List<BoVerificationWaitingListDto.Response.EmployeeAuthItem> rows = authenticationRepository.findVerificationsList(pageable);
+        Map<Long, String> names = namesForAuthenticationIds(rows.stream().map(BoVerificationWaitingListDto.Response.EmployeeAuthItem::getId).toList());
+        rows.forEach(row -> row.setName(names.get(row.getId())));
+        return rows;
     }
 
     @Override
     public BoVerificationWaitingDetailDto.Response findVerifications(Long id) {
         BoVerificationWaitingDetailDto.Response response = authenticationRepository.findVerifications(id);
+        if (response == null) return null;
+        response.setName(namesForAuthenticationIds(List.of(response.getId())).get(response.getId()));
         LocalDateTime now = LocalDateTime.now();
         long days = Duration.between(response.getCreateAt(), now).toDays();
         response.setElapsedAt((int) days);
         return response;
+    }
+
+    private Map<Long, String> namesForAuthenticationIds(List<Long> authenticationIds) {
+        if (authenticationIds.isEmpty()) return Map.of();
+        Map<Long, Long> memberIds = authenticationRepository.findAllById(authenticationIds).stream()
+                .collect(Collectors.toMap(Authentication::getId, Authentication::getMemberId));
+        if (memberIds.isEmpty()) return Map.of();
+        Map<Long, String> names = new MemberNamesQueryEvent(memberIds.values().stream().distinct().toList())
+                .publish(eventPublisher).stream()
+                .filter(row -> row.name() != null)
+                .collect(Collectors.toMap(MemberWithNameRow::id, MemberWithNameRow::name, (first, ignored) -> first));
+        return memberIds.entrySet().stream().filter(entry -> names.containsKey(entry.getValue()))
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> names.get(entry.getValue())));
     }
 
     @Override

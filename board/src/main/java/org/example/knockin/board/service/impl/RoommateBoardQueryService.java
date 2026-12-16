@@ -8,10 +8,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.board.dto.BoBoardDetailDto;
 import org.example.knockin.board.dto.BoBoardListDto;
 import org.example.knockin.board.dto.BoardListDto;
+import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.repository.RoommateBoardRepository;
 import org.example.knockin.board.repository.row.BackOfficeBoardListRow;
 import org.example.knockin.board.repository.row.BasicInfoRow;
@@ -20,6 +22,13 @@ import org.example.knockin.board.repository.row.BoardListSourceRow;
 import org.example.knockin.board.repository.row.BoardSearchScope;
 import org.example.knockin.board.repository.row.EditFormRow;
 import org.example.knockin.board.repository.row.MyRoommateBoardRow;
+import org.example.knockin.member.event.BoardEligibleMembersQueryEvent;
+import org.example.knockin.member.event.MemberBoardProfilesQueryEvent;
+import org.example.knockin.member.event.MemberIdsByNameQueryEvent;
+import org.example.knockin.member.event.MemberLatestNameQueryEvent;
+import org.example.knockin.member.event.MemberNamesQueryEvent;
+import org.example.knockin.member.repository.row.MemberBoardProfileRow;
+import org.example.knockin.member.repository.row.MemberWithNameRow;
 import org.example.knockin.meta.event.FileDetailsQueryEvent;
 import org.example.knockin.meta.event.RegionHierarchyQueryEvent;
 import org.example.knockin.meta.event.RegionIdsQueryEvent;
@@ -54,17 +63,22 @@ public class RoommateBoardQueryService {
             keywordRegionIds = new RegionIdsQueryEvent(List.of(), normalized, true).publish(eventPublisher);
         }
         List<Long> regionIds = new RegionIdsQueryEvent(request.getRegionIds(), null, true).publish(eventPublisher);
+        List<Long> eligibleMemberIds = new BoardEligibleMembersQueryEvent(requesterId, request.getGender())
+                .publish(eventPublisher);
         BoardSearchScope scope = new BoardSearchScope(List.copyOf(roomTypes.keySet()), regionIds,
-                keywordRoomTypeIds, keywordRegionIds);
+                keywordRoomTypeIds, keywordRegionIds, eligibleMemberIds);
         Slice<BoardListSourceRow> rows = roommateBoardRepository.search(request, pageable, endDate, requesterId, scope);
+        Map<Long, MemberBoardProfileRow> profiles = memberProfiles(rows.stream().map(BoardListSourceRow::memberId).toList());
         Map<Long, RegionHierarchyQueryEvent.Info> regions = findRegions(rows.stream().map(BoardListSourceRow::regionId).toList());
-        Map<Long, FileDetailsQueryEvent.Info> files = findFiles(rows.stream().map(BoardListSourceRow::profileFileId).toList());
+        Map<Long, FileDetailsQueryEvent.Info> files = findFiles(profiles.values().stream().map(MemberBoardProfileRow::fileId).toList());
         return rows.map(row -> {
             BoardRegionDto region = regionInfo(regions, row.regionId());
+            MemberBoardProfileRow profile = profiles.get(row.memberId());
             return new BoardBaseRow(row.boardId(), row.title(), row.deposit(), row.monthlyRent(), row.managementCost(),
                     row.comeableDate(), row.hits(), roomTypes.get(row.roomTypeId()).name(),
-                    region.name(), region.parentName(), region.grandParentName(), row.memberId(), row.memberName(),
-                    fileName(files, row.profileFileId(), true), row.memberBirth(), row.memberGender(), row.createdAt());
+                    region.name(), region.parentName(), region.grandParentName(), row.memberId(), profile == null ? null : profile.name(),
+                    fileName(files, profile == null ? null : profile.fileId(), true), profile == null ? null : profile.birth(),
+                    profile == null ? null : profile.gender(), row.createdAt());
         });
     }
 
@@ -73,15 +87,17 @@ public class RoommateBoardQueryService {
         return roommateBoardRepository.getBasicInfo(boardId)
                 .filter(row -> row.roomTypeId() != null && roomTypes.containsKey(row.roomTypeId()))
                 .flatMap(row -> {
+                    MemberBoardProfileRow profile = memberProfiles(List.of(row.memberId())).get(row.memberId());
                     Map<Long, RegionHierarchyQueryEvent.Info> regions = findRegions(Collections.singletonList(row.regionId()));
                     if (row.regionId() == null || !regions.containsKey(row.regionId())) return Optional.empty();
                     BoardRegionDto region = regionInfo(regions, row.regionId());
-                    Map<Long, FileDetailsQueryEvent.Info> files = findFiles(Collections.singletonList(row.profileFileId()));
+                    Map<Long, FileDetailsQueryEvent.Info> files = findFiles(Collections.singletonList(profile == null ? null : profile.fileId()));
                     return Optional.of(new BasicInfoRow(row.boardId(), row.title(), row.deposit(), row.managementCost(),
                             row.monthlyRent(), roomTypes.get(row.roomTypeId()).name(), region.name(), region.parentName(),
                             region.grandParentName(), row.comeableDateNegotiable(), row.comeableDate(), row.createdAt(),
-                            row.hits(), row.contents(), row.memberId(), row.memberName(),
-                            fileName(files, row.profileFileId(), true), row.birth(), row.gender()));
+                            row.hits(), row.contents(), row.memberId(), profile == null ? null : profile.name(),
+                            fileName(files, profile == null ? null : profile.fileId(), true),
+                            profile == null ? null : profile.birth(), profile == null ? null : profile.gender()));
                 });
     }
 
@@ -90,14 +106,17 @@ public class RoommateBoardQueryService {
         List<Long> regionIds = new RegionIdsQueryEvent(List.of(), null, true).publish(eventPublisher);
         Page<BoardListSourceRow> rows = roommateBoardRepository.findMyBoardList(page, memberId,
                 List.copyOf(roomTypes.keySet()), regionIds);
+        Map<Long, MemberBoardProfileRow> profiles = memberProfiles(rows.stream().map(BoardListSourceRow::memberId).toList());
         Map<Long, RegionHierarchyQueryEvent.Info> regions = findRegions(rows.stream().map(BoardListSourceRow::regionId).toList());
-        Map<Long, FileDetailsQueryEvent.Info> files = findFiles(rows.stream().map(BoardListSourceRow::profileFileId).toList());
+        Map<Long, FileDetailsQueryEvent.Info> files = findFiles(profiles.values().stream().map(MemberBoardProfileRow::fileId).toList());
         return rows.map(row -> {
             BoardRegionDto region = regionInfo(regions, row.regionId());
+            MemberBoardProfileRow profile = profiles.get(row.memberId());
             return new MyRoommateBoardRow(row.boardId(), row.title(), row.deposit(), row.monthlyRent(), row.managementCost(),
                     row.comeableDate(), row.hits(), roomTypes.get(row.roomTypeId()).name(),
-                    region.name(), region.parentName(), region.grandParentName(), row.memberId(), row.memberName(),
-                    fileName(files, row.profileFileId(), true), row.memberBirth(), row.memberGender(), row.createdAt());
+                    region.name(), region.parentName(), region.grandParentName(), row.memberId(), profile == null ? null : profile.name(),
+                    fileName(files, profile == null ? null : profile.fileId(), true), profile == null ? null : profile.birth(),
+                    profile == null ? null : profile.gender(), row.createdAt());
         });
     }
 
@@ -121,10 +140,16 @@ public class RoommateBoardQueryService {
         List<Long> keywordRegionIds = StringUtils.hasText(request.getSearchKeyword())
                 ? new RegionIdsQueryEvent(List.of(), request.getSearchKeyword(), false).publish(eventPublisher)
                 : List.of();
-        List<BackOfficeBoardListRow> rows = roommateBoardRepository.findBackOfficeBoardList(pageable, request, keywordRegionIds);
+        List<Long> keywordMemberIds = StringUtils.hasText(request.getSearchKeyword())
+                ? new MemberIdsByNameQueryEvent(request.getSearchKeyword()).publish(eventPublisher) : List.of();
+        List<BackOfficeBoardListRow> rows = roommateBoardRepository.findBackOfficeBoardList(pageable, request, keywordRegionIds, keywordMemberIds);
+        Map<Long, Long> writerIds = roommateBoardRepository.findAllById(rows.stream()
+                        .map(BackOfficeBoardListRow::boardId).toList()).stream()
+                .collect(Collectors.toMap(RoommateBoard::getId, RoommateBoard::getMemberId));
+        Map<Long, String> names = memberNames(List.copyOf(writerIds.values()));
         Map<Long, RegionHierarchyQueryEvent.Info> regions = findRegions(rows.stream().map(BackOfficeBoardListRow::regionId).toList());
         return rows.stream().map(row -> BoBoardListDto.Response.BoardInfo.builder()
-                .id(row.boardId()).title(row.title()).writer(row.writer())
+                .id(row.boardId()).title(row.title()).writer(names.get(writerIds.get(row.boardId())))
                 .region(backOfficeRegion(regionInfo(regions, row.regionId())))
                 .comeableDate(row.comeableDate()).isDeleted(Boolean.TRUE.equals(row.deleted())).createdAt(row.createdAt())
                 .comeableDateNegotiable(Boolean.TRUE.equals(row.comeableDateNegotiable())).build()).toList();
@@ -132,17 +157,33 @@ public class RoommateBoardQueryService {
 
     public BoBoardDetailDto.Response findBackOffcieBoard(Long id) {
         return roommateBoardRepository.findBackOffcieBoard(id).map(row -> {
+            String writer = new MemberLatestNameQueryEvent(row.writerId()).publish(eventPublisher);
             Map<Long, RegionHierarchyQueryEvent.Info> regions = findRegions(Collections.singletonList(row.regionId()));
             Map<Long, FileDetailsQueryEvent.Info> files = findFiles(Collections.singletonList(row.thumbnailFileId()));
             return BoBoardDetailDto.Response.builder()
                     .thumbnailImage(fileName(files, row.thumbnailFileId(), false))
-                    .title(row.title()).writer(row.writer()).writerId(row.writerId())
+                    .title(row.title()).writer(writer).writerId(row.writerId())
                     .region(backOfficeRegion(regionInfo(regions, row.regionId())))
                     .deposit(row.deposit()).monthlyRent(row.monthlyRent())
                     .comeableDateNegotiable(Boolean.TRUE.equals(row.comeableDateNegotiable()))
                     .comeableDate(row.comeableDate()).createdAt(row.createdAt())
                     .hits(row.hits()).isDeleted(Boolean.TRUE.equals(row.deleted())).build();
         }).orElse(null);
+    }
+
+    private Map<Long, MemberBoardProfileRow> memberProfiles(List<Long> memberIds) {
+        List<Long> ids = memberIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) return Map.of();
+        return new MemberBoardProfilesQueryEvent(ids).publish(eventPublisher).stream()
+                .collect(Collectors.toMap(MemberBoardProfileRow::memberId, profile -> profile));
+    }
+
+    private Map<Long, String> memberNames(List<Long> memberIds) {
+        List<Long> ids = memberIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) return Map.of();
+        return new MemberNamesQueryEvent(ids).publish(eventPublisher).stream()
+                .filter(row -> row.name() != null)
+                .collect(Collectors.toMap(MemberWithNameRow::id, MemberWithNameRow::name, (first, ignored) -> first));
     }
 
     private Map<Long, RegionHierarchyQueryEvent.Info> findRegions(List<Long> regionIds) {

@@ -159,7 +159,7 @@ class RoommateRequestServiceImplTest {
         eventContext.registerBean(RoommateRequestChatEventListener.class,
                 () -> new RoommateRequestChatEventListener(new RoommateRequestChatService(new ChatRoomMemberServiceImpl(chatRoomMemberRepository), messagingTemplate)));
         eventContext.registerBean(RoommateRequestAlarmEventListener.class,
-                () -> new RoommateRequestAlarmEventListener(new RoommateRequestNotificationService(memberRepository, roommateMatchingRequiredAlarmService, pushNotificationService)));
+                () -> new RoommateRequestAlarmEventListener(new RoommateRequestNotificationService(eventContext, roommateMatchingRequiredAlarmService, pushNotificationService)));
         eventContext.registerBean(MemberMateQueryEventListener.class,
                 () -> new MemberMateQueryEventListener(new MemberMateQueryService(memberRepository, basicInformationService)));
         eventContext.registerBean(MemberPrivacyEventListener.class,
@@ -224,7 +224,7 @@ class RoommateRequestServiceImplTest {
         assertThat(alarmCaptor.getValue().getType()).isEqualTo(AlarmType.ROOM_MATCHING);
         assertThat(alarmCaptor.getValue().getRoommateMatchingRequiredId()).isEqualTo(1000L);
         verify(pushNotificationService).send(
-                requestee,
+                requestee.getId(),
                 AlarmSettingType.NOTIFICATION,
                 "김중민님의 매칭 요청",
                 "김중민님이 매칭을 요청했어요.",
@@ -243,7 +243,7 @@ class RoommateRequestServiceImplTest {
         InOrder inOrder = inOrder(alarmService, pushNotificationService, messagingTemplate);
         inOrder.verify(alarmService).sendToClient(eq(requesteeId), eq(AlarmType.ROOM_MATCHING.name()), any(RoommateMatchingRequiredAlarm.class));
         inOrder.verify(pushNotificationService).send(
-                requestee,
+                requestee.getId(),
                 AlarmSettingType.NOTIFICATION,
                 "김중민님의 매칭 요청",
                 "김중민님이 매칭을 요청했어요.",
@@ -402,7 +402,7 @@ class RoommateRequestServiceImplTest {
         assertThat(alarmCaptor.getValue().getContents()).isEqualTo("이수현님과의 룸메이트가 이뤄졌어요.");
         assertThat(alarmCaptor.getValue().getRoommateMatchingRequiredId()).isEqualTo(roommateRequest.getId());
         verify(pushNotificationService).send(
-                requester,
+                requester.getId(),
                 AlarmSettingType.NOTIFICATION,
                 "매칭 요청이 수락됐어요",
                 "이수현님과의 룸메이트가 이뤄졌어요.",
@@ -477,7 +477,7 @@ class RoommateRequestServiceImplTest {
         assertThat(alarmCaptor.getValue().getContents()).isEqualTo("이수현님이 매칭 요청을 거절했어요.");
         assertThat(alarmCaptor.getValue().getRoommateMatchingRequiredId()).isEqualTo(roommateRequest.getId());
         verify(pushNotificationService).send(
-                requester,
+                requester.getId(),
                 AlarmSettingType.NOTIFICATION,
                 "매칭 요청 거절",
                 "이수현님이 매칭 요청을 거절했어요.",

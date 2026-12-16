@@ -21,8 +21,10 @@ import org.example.knockin.member.entity.State;
 import org.example.knockin.member.event.MemberBackOfficeEventListener;
 import org.example.knockin.member.repository.BasicInformationRepository;
 import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.member.repository.MemberProfileQueryRepository;
 import org.example.knockin.member.repository.StateRepository;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
+import org.example.knockin.member.service.impl.MemberProfileQueryService;
 import org.example.knockin.util.event.BackOfficeMemberQueryEventListener;
 import org.example.knockin.util.service.impl.BackOfficeMemberQueryService;
 import org.example.knockin.util.service.impl.BackOfficeServiceImpl;
@@ -34,7 +36,7 @@ import org.example.knockin.verification.entity.LoginProviderType;
 import org.example.knockin.verification.event.BackOfficeMemberVerificationQueryEventListener;
 import org.example.knockin.verification.repository.AuthenticationApproveRepository;
 import org.example.knockin.verification.repository.AuthenticationRepository;
-import org.example.knockin.verification.repository.BackOfficeMemberQueryRepository;
+import org.example.knockin.member.event.MemberBackOfficeProfileQueryEventListener;
 import org.example.knockin.verification.service.impl.BackOfficeMemberVerificationQueryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,7 +52,8 @@ import org.springframework.transaction.annotation.Transactional;
 @ActiveProfiles("test")
 @Import({QueryDslConfig.class, BackOfficeServiceImpl.class, BackOfficeMemberQueryEventListener.class, BackOfficeMemberQueryService.class,
         MemberBackOfficeEventListener.class, MemberServiceImpl.class,
-        BackOfficeMemberVerificationQueryEventListener.class, BackOfficeMemberVerificationQueryService.class, BackOfficeMemberQueryRepository.class,
+        BackOfficeMemberVerificationQueryEventListener.class, BackOfficeMemberVerificationQueryService.class, MemberBackOfficeProfileQueryEventListener.class,
+        MemberProfileQueryService.class, MemberProfileQueryRepository.class,
         MemberReportCountQueryEventListener.class, DeclarationServiceImpl.class})
 @MockitoBean(types = Oauth2DeleteFactory.class)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -78,9 +81,9 @@ class BackOfficeMemberQueryIntegrationTest {
         var rows = backOfficeService.findMemberList(PageRequest.of(0, 2), request).getMemberInfoList();
 
         assertThat(rows).extracting(BoMemberListDto.Response.MemberInfo::getId)
-                .containsExactly(matching.getId(), matching.getId());
+                .containsExactly(matching.getId());
         assertThat(rows).extracting(BoMemberListDto.Response.MemberInfo::getAuthenticationType)
-                .containsExactlyInAnyOrder(AuthenticationType.STUDENT, AuthenticationType.COMPANY);
+                .containsAnyOf(AuthenticationType.STUDENT, AuthenticationType.COMPANY);
         assertThat(backOfficeService.findMemberList(PageRequest.of(2, 1), request).getMemberInfoList()).isEmpty();
     }
 

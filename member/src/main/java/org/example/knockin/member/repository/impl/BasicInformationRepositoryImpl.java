@@ -103,4 +103,12 @@ public class BasicInformationRepositoryImpl implements BasicInformationRepositor
                 .orderBy(basicInformation.id.desc())
                 .fetch();
     }
+
+    @Override
+    public List<Long> findMemberIdsByNameContaining(String name) {
+        return jpaQueryFactory.select(basicInformation.member.id).distinct()
+                .from(basicInformation)
+                .where(basicInformation.name.contains(name))
+                .fetch();
+    }
 }

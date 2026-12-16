@@ -3,11 +3,6 @@ package org.example.knockin.board.repository.impl;
 import static org.example.knockin.board.entity.QRoommateBoard.roommateBoard;
 import static org.example.knockin.board.entity.QRoommateBoardFile.roommateBoardFile;
 import static org.example.knockin.board.entity.QRoommateBoardInterest.roommateBoardInterest;
-import static org.example.knockin.member.entity.QBasicInformation.basicInformation;
-import static org.example.knockin.member.entity.QBasicInformationFile.basicInformationFile;
-import static org.example.knockin.member.entity.QBlock.block;
-import static org.example.knockin.member.entity.QMember.member;
-import static org.example.knockin.member.entity.QState.state;
 
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.*;
@@ -32,10 +27,6 @@ import org.example.knockin.board.repository.row.BackOfficeBoardListRow;
 import org.example.knockin.board.repository.row.BackOfficeBoardDetailRow;
 import org.example.knockin.board.repository.row.BoardSearchScope;
 import org.example.knockin.global.util.QueryDslUtils;
-import org.example.knockin.member.entity.Gender;
-import org.example.knockin.member.entity.MemberState;
-import org.example.knockin.member.entity.QBasicInformation;
-import org.example.knockin.member.entity.QBasicInformationFile;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -70,22 +61,18 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
 
     @Override
     public Slice<BoardListSourceRow> search(BoardListDto.Request request, Pageable pageable, LocalDateTime endDate, @Nullable Long requesterId, BoardSearchScope scope) {
-        QBasicInformation latestBasicInformation = new QBasicInformation("searchLatestBasicInformation");
-        QBasicInformationFile latestBasicInformationFile = new QBasicInformationFile("searchLatestBasicInformationFile");
         String keyword = request.getKeyword();
 
         Predicate[] searchCondition = {
                 keywordContains(keyword, scope),
                 roommateBoard.regionId.in(scope.regionIds()),
                 roomTypeIn(request.getRoomTypeIds()),
-                genderEq(request.getGender()),
                 depositBetween(request.getMinDeposit(), request.getMaxDeposit()),
                 monthlyRentBetween(request.getMinMounthRent(), request.getMaxMounthRent()),
                 isNotDeleted(),
-                writerIsActive(),
+                roommateBoard.memberId.in(scope.eligibleMemberIds()),
                 comeableDateNotExpired(endDate),
                 likedOnly(request.getLikedOnly(), requesterId),
-                notBlockedBetween(requesterId)
         };
 
         List<Tuple> rows = jpaQueryFactory
@@ -98,24 +85,10 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                         roommateBoard.hits,
                         roommateBoard.roomTypeId,
                         roommateBoard.regionId,
-                        member.id,
-                        latestBasicInformation.name,
-                        basicInformationFile.fileId,
-                        latestBasicInformation.birth,
-                        latestBasicInformation.gender,
+                        roommateBoard.memberId,
                         roommateBoard.createdAt)
                 .from(roommateBoard)
                 .where(roommateBoard.roomTypeId.in(scope.roomTypeIds()))
-                .join(member).on(roommateBoard.memberId.eq(member.id))
-                .leftJoin(latestBasicInformation).on(latestBasicInformation.member.eq(member).and(latestBasicInformationIdEq(latestBasicInformation)))
-                //.leftJoin(member.basicInformations, latestBasicInformation).on(latestBasicInformationIdEq(latestBasicInformation))
-                .leftJoin(basicInformationFile)
-                .on(basicInformationFile.id.eq(
-                        JPAExpressions
-                                .select(latestBasicInformationFile.id.max())
-                                .from(latestBasicInformationFile)
-                                .where(latestBasicInformationFile.basicInformation.id.eq(latestBasicInformation.id))
-                ))
                 .where(searchCondition)
                 .orderBy(toBoardOrderSpecifiers(pageable.getSort()))
                 .offset(pageable.getOffset())
@@ -131,11 +104,11 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                 row.get(roommateBoard.hits),
                 row.get(roommateBoard.roomTypeId),
                 row.get(roommateBoard.regionId),
-                row.get(member.id),
-                row.get(latestBasicInformation.name),
-                row.get(basicInformationFile.fileId),
-                row.get(latestBasicInformation.birth),
-                row.get(latestBasicInformation.gender),
+                row.get(roommateBoard.memberId),
+                null,
+                null,
+                null,
+                null,
                 row.get(roommateBoard.createdAt))).collect(Collectors.toCollection(ArrayList::new));
 
         boolean hasNext = content.size() > pageable.getPageSize();
@@ -163,32 +136,6 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                 .exists();
     }
 
-    private BooleanExpression notBlockedBetween(@Nullable Long requesterId) {
-        if (requesterId == null) return null;
-
-        BooleanExpression requesterBlock = JPAExpressions
-                .selectOne()
-                .from(block)
-                .where(
-                        block.isDeleted.isFalse(),
-                        block.blocker.id.eq(requesterId),
-                        block.blocked.id.eq(roommateBoard.memberId)
-                )
-                .notExists();
-
-        BooleanExpression requesterBlocked = JPAExpressions
-                .selectOne()
-                .from(block)
-                .where(
-                        block.isDeleted.isFalse(),
-                        block.blocked.id.eq(requesterId),
-                        block.blocker.id.eq(roommateBoard.memberId)
-                )
-                .notExists();
-
-        return requesterBlocked.and(requesterBlock);
-    }
-
     private OrderSpecifier<?>[] toBoardOrderSpecifiers(Sort sort) {
         List<OrderSpecifier<?>> orders = new ArrayList<>();
 
@@ -207,16 +154,6 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
         return orders.toArray(new OrderSpecifier[0]);
     }
 
-    private BooleanExpression latestBasicInformationIdEq(QBasicInformation latestBasicInformation) {
-        QBasicInformation maxBasicInformation = new QBasicInformation("searchMaxBasicInformation");
-        return latestBasicInformation.id.eq(
-                JPAExpressions
-                        .select(maxBasicInformation.id.max())
-                        .from(maxBasicInformation)
-                        .where(maxBasicInformation.member.id.eq(member.id))
-        );
-    }
-
     @Override
     public Optional<BoardDetailSourceRow> getBasicInfo(Long boardId) {
 
@@ -233,31 +170,12 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                         roommateBoard.createdAt,
                         roommateBoard.hits,
                         roommateBoard.contents,
-                        member.id,
-                        basicInformation.name,
-                        basicInformationFile.fileId,
-                        basicInformation.birth,
-                        basicInformation.gender)
+                        roommateBoard.memberId)
                 .from(roommateBoard)
                 .where(
                         roommateBoard.id.eq(boardId),
                         roommateBoard.isDeleted.isFalse()
                 )
-                .join(member).on(roommateBoard.memberId.eq(member.id))
-                .leftJoin(basicInformation)
-                .on(basicInformation.id.eq(
-                        JPAExpressions
-                                .select(basicInformation.id.max())
-                                .from(basicInformation)
-                                .where(basicInformation.member.id.eq(member.id))
-                ))
-                .leftJoin(basicInformationFile)
-                .on(basicInformationFile.id.eq(
-                        JPAExpressions
-                                .select(basicInformationFile.id.max())
-                                .from(basicInformationFile)
-                                .where(basicInformationFile.basicInformation.id.eq(basicInformation.id))
-                ))
                 .fetchOne();
 
         return Optional.ofNullable(basicInfo).map(row -> new BoardDetailSourceRow(
@@ -273,18 +191,15 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                 row.get(roommateBoard.createdAt),
                 row.get(roommateBoard.hits),
                 row.get(roommateBoard.contents),
-                row.get(member.id),
-                row.get(basicInformation.name),
-                row.get(basicInformationFile.fileId),
-                row.get(basicInformation.birth),
-                row.get(basicInformation.gender)));
+                row.get(roommateBoard.memberId),
+                null,
+                null,
+                null,
+                null));
     }
 
     @Override
     public Page<BoardListSourceRow> findMyBoardList(Pageable page, Long memberId, List<Long> roomTypeIds, List<Long> regionIds) {
-        QBasicInformation latestBasicInformation = new QBasicInformation("searchLatestBasicInformation");
-        QBasicInformationFile latestBasicInformationFile = new QBasicInformationFile("searchLatestBasicInformationFile");
-
         List<Tuple> rows = jpaQueryFactory
                 .select(roommateBoard.id,
                         roommateBoard.title,
@@ -295,24 +210,10 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                         roommateBoard.hits,
                         roommateBoard.roomTypeId,
                         roommateBoard.regionId,
-                        member.id,
-                        latestBasicInformation.name,
-                        basicInformationFile.fileId,
-                        latestBasicInformation.birth,
-                        latestBasicInformation.gender,
+                        roommateBoard.memberId,
                         roommateBoard.createdAt)
                 .from(roommateBoard)
                 .where(roommateBoard.roomTypeId.in(roomTypeIds), roommateBoard.regionId.in(regionIds))
-                .join(member).on(roommateBoard.memberId.eq(member.id))
-                .leftJoin(latestBasicInformation).on(latestBasicInformation.member.eq(member).and(latestBasicInformationIdEq(latestBasicInformation)))
-                //.leftJoin(member.basicInformations, latestBasicInformation).on(latestBasicInformationIdEq(latestBasicInformation))
-                .leftJoin(basicInformationFile)
-                .on(basicInformationFile.id.eq(
-                        JPAExpressions
-                                .select(latestBasicInformationFile.id.max())
-                                .from(latestBasicInformationFile)
-                                .where(latestBasicInformationFile.basicInformation.id.eq(latestBasicInformation.id))
-                ))
                 .where(roommateBoard.memberId.eq(memberId), roommateBoard.isDeleted.isFalse())
                 .orderBy(toBoardOrderSpecifiers(page.getSort()))
                 .offset(page.getOffset())
@@ -328,11 +229,11 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
                 row.get(roommateBoard.hits),
                 row.get(roommateBoard.roomTypeId),
                 row.get(roommateBoard.regionId),
-                row.get(member.id),
-                row.get(latestBasicInformation.name),
-                row.get(basicInformationFile.fileId),
-                row.get(latestBasicInformation.birth),
-                row.get(latestBasicInformation.gender),
+                row.get(roommateBoard.memberId),
+                null,
+                null,
+                null,
+                null,
                 row.get(roommateBoard.createdAt))).toList();
 
         Long total = jpaQueryFactory
@@ -377,17 +278,16 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
     }
 
     @Override
-    public List<BackOfficeBoardListRow> findBackOfficeBoardList(Pageable pageable, BoBoardListDto.Request request, List<Long> keywordRegionIds) {
-        List<Tuple> rows = jpaQueryFactory.select(roommateBoard.id, roommateBoard.title, basicInformation.name,
+    public List<BackOfficeBoardListRow> findBackOfficeBoardList(Pageable pageable, BoBoardListDto.Request request, List<Long> keywordRegionIds, List<Long> keywordMemberIds) {
+        List<Tuple> rows = jpaQueryFactory.select(roommateBoard.id, roommateBoard.title,
                         roommateBoard.comeableDate, roommateBoard.isDeleted, roommateBoard.createdAt,
                         roommateBoard.comeableDateNegotiable, roommateBoard.regionId)
-                .from(roommateBoard).join(member).on(roommateBoard.memberId.eq(member.id))
-                .leftJoin(basicInformation).on(basicInformation.member.eq(member))
-                .where(searchKeyword(request.getSearchKeyword(), keywordRegionIds), searchState(request.getIsDeleted())).fetch();
+                .from(roommateBoard)
+                .where(searchKeyword(request.getSearchKeyword(), keywordRegionIds, keywordMemberIds), searchState(request.getIsDeleted())).fetch();
         return rows.stream().map(row -> new BackOfficeBoardListRow(
                 row.get(roommateBoard.id),
                 row.get(roommateBoard.title),
-                row.get(basicInformation.name),
+                null,
                 row.get(roommateBoard.comeableDate),
                 row.get(roommateBoard.isDeleted),
                 row.get(roommateBoard.createdAt),
@@ -397,20 +297,19 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
 
     @Override
     public Optional<BackOfficeBoardDetailRow> findBackOffcieBoard(Long id) {
-        Tuple row = jpaQueryFactory.select(roommateBoardFile.fileId, roommateBoard.title, basicInformation.name,
-                        member.id, roommateBoard.regionId, roommateBoard.deposit.longValue(), roommateBoard.monthlyRent.longValue(),
+        Tuple row = jpaQueryFactory.select(roommateBoardFile.fileId, roommateBoard.title,
+                        roommateBoard.memberId, roommateBoard.regionId, roommateBoard.deposit.longValue(), roommateBoard.monthlyRent.longValue(),
                         roommateBoard.comeableDateNegotiable, roommateBoard.comeableDate, roommateBoard.createdAt,
                         roommateBoard.hits, roommateBoard.isDeleted)
-                .from(roommateBoard).join(member).on(roommateBoard.memberId.eq(member.id))
-                .leftJoin(basicInformation).on(basicInformation.member.eq(member))
+                .from(roommateBoard)
                 .leftJoin(roommateBoardFile).on(roommateBoardFile.roommateBoard.eq(roommateBoard)
                         .and(roommateBoardFile.isThumbnail.isTrue()))
                 .where(roommateBoard.id.eq(id)).fetchOne();
         return Optional.ofNullable(row).map(result -> new BackOfficeBoardDetailRow(
                 result.get(roommateBoardFile.fileId),
                 result.get(roommateBoard.title),
-                result.get(basicInformation.name),
-                result.get(member.id),
+                null,
+                result.get(roommateBoard.memberId),
                 result.get(roommateBoard.regionId),
                 result.get(roommateBoard.deposit.longValue()),
                 result.get(roommateBoard.monthlyRent.longValue()),
@@ -449,26 +348,6 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
         return roommateBoard.roomTypeId.in(roomTypeIds);
     }
 
-    private BooleanExpression genderEq(Gender gender) {
-        if (gender == null) return null;
-        QBasicInformation latestBasicInformation = new QBasicInformation("genderLatestBasicInformation");
-        QBasicInformation maxBasicInformation = new QBasicInformation("genderMaxBasicInformation");
-        return JPAExpressions
-                .selectOne()
-                .from(latestBasicInformation)
-                .where(
-                        latestBasicInformation.member.id.eq(roommateBoard.memberId),
-                        latestBasicInformation.gender.eq(gender),
-                        latestBasicInformation.id.eq(
-                                JPAExpressions
-                                        .select(maxBasicInformation.id.max())
-                                        .from(maxBasicInformation)
-                                        .where(maxBasicInformation.member.id.eq(roommateBoard.memberId))
-                        )
-                )
-                .exists();
-    }
-
     private BooleanExpression depositBetween(Integer minDeposit, Integer maxDeposit) {
         return QueryDslUtils.numberBetween(roommateBoard.deposit, minDeposit, maxDeposit);
     }
@@ -481,39 +360,24 @@ public class RoommateBoardRepositoryImpl implements RoommateBoardRepositoryCusto
         return roommateBoard.isDeleted.isFalse();
     }
 
-    private BooleanExpression writerIsActive() {
-        return JPAExpressions
-                .selectOne()
-                .from(state)
-                .where(
-                        state.member.id.eq(roommateBoard.memberId),
-                        state.states.eq(MemberState.ACTIVE)
-                )
-                .exists();
-    }
-
     private BooleanExpression comeableDateNotExpired(LocalDateTime endDate) {
         if (endDate == null) return null;
         return roommateBoard.comeableDateNegotiable.isTrue()
                 .or(roommateBoard.comeableDate.goe(endDate));
     }
 
-    private BooleanExpression searchKeyword(String keyword, List<Long> keywordRegionIds) {
+    private BooleanExpression searchKeyword(String keyword, List<Long> keywordRegionIds, List<Long> keywordMemberIds) {
         if (!StringUtils.hasText(keyword)) {
             return null;
         }
 
         return searchTitle(keyword)
-                .or(searchWriter(keyword))
+                .or(keywordMemberIds.isEmpty() ? null : roommateBoard.memberId.in(keywordMemberIds))
                 .or(roommateBoard.regionId.in(keywordRegionIds));
     }
 
     private BooleanExpression searchTitle(String title) {
         return title != null ? roommateBoard.title.contains(title) : null;
-    }
-
-    private BooleanExpression searchWriter(String writer) {
-        return writer != null ? basicInformation.name.contains(writer) : null;
     }
 
     private BooleanExpression searchState(Boolean isDeleted) {

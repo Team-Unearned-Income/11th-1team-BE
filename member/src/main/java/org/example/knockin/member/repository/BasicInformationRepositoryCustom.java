@@ -14,4 +14,6 @@ public interface BasicInformationRepositoryCustom {
     Optional<ChattingRoomBasicInfoRow> findChattingRoomBasicInfoRow(Long memberId);
 
     List<ChattingRoomBasicInfoRow> findChattingRoomBasicInfoRows(List<Long> memberIds);
+
+    List<Long> findMemberIdsByNameContaining(String name);
 }

@@ -11,7 +11,7 @@ import java.util.List;
 public interface InquiryRepositoryCustom {
     List<InquiryListDto.Response.InquiryItem> findMyInquiryList(Boolean isDeleted, Long memberId, Pageable pageable);
     InquiryDetailDto.Response.InquiryDetail findMyInquiry(Boolean isDeleted, Long memberId, Long inquiryId);
-    List<BoInquiryListDto.Response.InquiryItem> findBackOfficeInquirieList(Pageable pageable, BoInquiryListDto.Request request);
+    List<BoInquiryListDto.Response.InquiryItem> findBackOfficeInquirieList(Pageable pageable, BoInquiryListDto.Request request, List<Long> matchingMemberIds);
     BoInquiryDetailDto.Response.InquiryDetail findBackOfficeInquirie(Long id);
     List<BoInquiryDetailDto.Response.InquiryDetail.Reply> findBackOfficeInquirieReply(Long id);
 
