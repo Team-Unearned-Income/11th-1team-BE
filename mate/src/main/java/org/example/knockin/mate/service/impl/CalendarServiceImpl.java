@@ -18,6 +18,7 @@ import org.example.knockin.mate.repository.row.CalendarDetailRow;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
 import org.example.knockin.mate.repository.row.RepeatCalendarExcludeRow;
+import org.example.knockin.mate.repository.row.UpcomingCalendarRow;
 import org.example.knockin.mate.service.model.CalendarOccurrence;
 import org.example.knockin.member.event.MemberNamesQueryEvent;
 import org.springframework.context.ApplicationEventPublisher;
@@ -39,6 +40,10 @@ import java.util.stream.IntStream;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class CalendarServiceImpl {
+
+    private static final Comparator<CalendarOccurrence<?>> OCCURRENCE_ORDER =
+            Comparator.comparing(CalendarOccurrence<?>::startDate)
+                    .thenComparing(occurrence -> occurrence.row().calendarId());
 
     private final RoommateCalendarCategoryServiceImpl roommateCalendarCategoryService;
     private final RoommateCalendarServiceImpl roommateCalendarService;
@@ -163,15 +168,10 @@ public class CalendarServiceImpl {
         List<DailyCalendarRow> rows = roommateCalendarService.findDailyCalendarList(myRoommate.getId(), from, to);
         List<CalendarOccurrence<DailyCalendarRow>> occurrences = findOccurrences(rows, from, to);
 
-        List<Long> calendarIds = occurrences.stream()
-                .map(occurrence -> occurrence.row().calendarId())
-                .distinct()
-                .toList();
-        Map<Long, List<MyRoommateDailyCalendarListDto.CalendarMember>> memberMap = findDailyCalendarMemberMap(calendarIds);
+        Map<Long, List<DailyCalendarMemberDto>> memberMap = findCalendarMemberMap(occurrences);
 
         List<MyRoommateDailyCalendarListDto.CalendarItem> calendars = occurrences.stream()
-                .sorted(Comparator.comparing(CalendarOccurrence<DailyCalendarRow>::startDate)
-                        .thenComparing(occurrence -> occurrence.row().calendarId()))
+                .sorted(OCCURRENCE_ORDER)
                 .map(occurrence -> toDailyCalendarItem(
                         occurrence, memberMap.getOrDefault(occurrence.row().calendarId(), List.of())))
                 .toList();
@@ -182,22 +182,17 @@ public class CalendarServiceImpl {
                 .build();
     }
 
-    private Map<Long, List<MyRoommateDailyCalendarListDto.CalendarMember>> findDailyCalendarMemberMap(List<Long> calendarIds) {
+    private Map<Long, List<DailyCalendarMemberDto>> findCalendarMemberMap(List<? extends CalendarOccurrence<?>> occurrences) {
+        List<Long> calendarIds = occurrences.stream()
+                .map(occurrence -> occurrence.row().calendarId())
+                .distinct()
+                .toList();
         if (calendarIds.isEmpty()) {
             return Map.of();
         }
 
         return roommateCalendarMemberService.findDailyCalendarMembers(calendarIds).stream()
-                .collect(Collectors.groupingBy(
-                        DailyCalendarMemberDto::calendarId,
-                        Collectors.mapping(
-                                row -> MyRoommateDailyCalendarListDto.CalendarMember.builder()
-                                        .memberId(row.memberId())
-                                        .name(row.name())
-                                        .build(),
-                                Collectors.toList()
-                        )
-                ));
+                .collect(Collectors.groupingBy(DailyCalendarMemberDto::calendarId));
     }
 
     private Map<Long, Set<LocalDateTime>> findRepeatExcludeMap(List<Long> repeatCalendarIds) {
@@ -212,7 +207,9 @@ public class CalendarServiceImpl {
                 ));
     }
 
-    private MyRoommateDailyCalendarListDto.CalendarItem toDailyCalendarItem(CalendarOccurrence<DailyCalendarRow> occurrence, List<MyRoommateDailyCalendarListDto.CalendarMember> members) {
+    private MyRoommateDailyCalendarListDto.CalendarItem toDailyCalendarItem(
+            CalendarOccurrence<DailyCalendarRow> occurrence, List<DailyCalendarMemberDto> members
+    ) {
         DailyCalendarRow calendar = occurrence.row();
         CalendarBasicInfo calendarBasicInfo = CalendarBasicInfo.builder()
                 .calendarId(calendar.calendarId())
@@ -231,7 +228,9 @@ public class CalendarServiceImpl {
 
         return MyRoommateDailyCalendarListDto.CalendarItem.builder()
                 .calendarBasicInfo(calendarBasicInfo)
-                .calendarMembers(members)
+                .calendarMembers(members.stream()
+                        .map(member -> new MyRoommateDailyCalendarListDto.CalendarMember(member.memberId(), member.name()))
+                        .toList())
                 .calendarCategory(dailyCalendarCategory)
                 .build();
     }
@@ -362,6 +361,36 @@ public class CalendarServiceImpl {
         return CalendarMember.builder()
                 .memberId(row.id())
                 .name(row.name())
+                .build();
+    }
+
+    @Transactional
+    public MyRoommateUpcomingCalendarListDto.Response findUpcomingList(MyRoommate myRoommate, LocalDate startDate, LocalDate endDate, int count) {
+        LocalDateTime from = startDate.atStartOfDay();
+        LocalDateTime to = endDate.plusDays(1).atStartOfDay();
+        List<UpcomingCalendarRow> rows = roommateCalendarService.findUpcomingCalendarList(myRoommate.getId(), from, to);
+        List<CalendarOccurrence<UpcomingCalendarRow>> upcoming = findOccurrences(rows, from, to).stream()
+                .filter(occurrence -> !occurrence.startDate().isBefore(from))
+                .sorted(OCCURRENCE_ORDER)
+                .limit(count)
+                .toList();
+
+        Map<Long, List<DailyCalendarMemberDto>> memberMap = findCalendarMemberMap(upcoming);
+        List<MyRoommateUpcomingCalendarListDto.CalendarItem> calendars = upcoming.stream()
+                .map(occurrence -> toUpcomingCalendarItem(
+                        occurrence, memberMap.getOrDefault(occurrence.row().calendarId(), List.of())))
+                .toList();
+        return new MyRoommateUpcomingCalendarListDto.Response(calendars);
+    }
+
+    private MyRoommateUpcomingCalendarListDto.CalendarItem toUpcomingCalendarItem(CalendarOccurrence<UpcomingCalendarRow> occurrence, List<DailyCalendarMemberDto> members) {
+        UpcomingCalendarRow calendar = occurrence.row();
+        return MyRoommateUpcomingCalendarListDto.CalendarItem.builder()
+                .calendarId(calendar.calendarId())
+                .title(calendar.title())
+                .targetDate(occurrence.startDate().toLocalDate())
+                .categoryColor(calendar.categoryColor())
+                .calendarMembers(members)
                 .build();
     }
 

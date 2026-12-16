@@ -28,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 
@@ -186,6 +188,23 @@ public class MyRoomMateServiceImpl {
     public MyRoommateDailyCalendarListDto.Response findDailyCalendarList(Long memberId, Integer year, Integer month, Integer day) {
         MyRoommate myRoommate = findWithRequiredByMemberId(memberId);
         return calendarService.findDailyList(myRoommate, year, month, day);
+    }
+
+    @Transactional(readOnly = true)
+    public MyRoommateUpcomingCalendarListDto.Response findUpcomingCalendarList(Long memberId, LocalDate startDate, LocalDate endDate, int count) {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        validateUpcomingDuration(startDate, endDate, today);
+
+        LocalDate from = startDate.isBefore(today) ? today : startDate;
+        MyRoommate myRoommate = findWithRequiredByMemberId(memberId);
+        return calendarService.findUpcomingList(myRoommate, from, endDate, count);
+    }
+
+    private void validateUpcomingDuration(LocalDate startDate, LocalDate endDate, LocalDate today) {
+        long days = ChronoUnit.DAYS.between(startDate, endDate) + 1;
+        if (days < 1 || days > 14) {
+            throw new BusinessException(CommonErrorCode.BAD_REQUEST);
+        }
     }
 
     @Transactional

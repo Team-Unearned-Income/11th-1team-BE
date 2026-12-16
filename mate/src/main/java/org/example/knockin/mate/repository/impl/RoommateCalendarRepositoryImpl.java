@@ -6,6 +6,7 @@ import static org.example.knockin.mate.entity.QRoommateCalendarCategory.roommate
 import static org.example.knockin.mate.entity.QRoommateCalendarCategoryColor.roommateCalendarCategoryColor;
 import static org.example.knockin.mate.entity.QRoommateCalendarColor.roommateCalendarColor;
 
+import com.querydsl.core.types.ConstructorExpression;
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.jpa.JPAExpressions;
@@ -17,9 +18,11 @@ import lombok.RequiredArgsConstructor;
 import org.example.knockin.mate.entity.QRepeatRoommateCalendar;
 import org.example.knockin.mate.entity.QRoommateCalendarCategoryColor;
 import org.example.knockin.mate.repository.RoommateCalendarRepositoryCustom;
+import org.example.knockin.mate.repository.row.CalendarBasicRow;
 import org.example.knockin.mate.repository.row.CalendarDetailRow;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
+import org.example.knockin.mate.repository.row.UpcomingCalendarRow;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -30,68 +33,58 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
 
     @Override
     public List<DailyCalendarRow> findDailyCalendarList(Long myRoommateId, LocalDateTime from, LocalDateTime to) {
-        QRoommateCalendarCategoryColor latestCategoryColor = new QRoommateCalendarCategoryColor("latestCategoryColor");
-        QRepeatRoommateCalendar latestRepeat = new QRepeatRoommateCalendar("latestRepeat");
-
-        return jpaQueryFactory
-                .select(Projections.constructor(
-                        DailyCalendarRow.class,
-                        roommateCalendar.id,
-                        roommateCalendar.title,
-                        roommateCalendar.startDate,
-                        roommateCalendar.endDate,
-                        roommateCalendarCategory.id,
-                        roommateCalendarCategory.name,
-                        roommateCalendarColor.color,
-                        repeatRoommateCalendar.id,
-                        repeatRoommateCalendar.endDate,
-                        repeatRoommateCalendar.repeatType
-                ))
-                .from(roommateCalendar)
-                .join(roommateCalendar.roommateCalendarCategory, roommateCalendarCategory)
-                .leftJoin(roommateCalendarCategoryColor)
-                .on(roommateCalendarCategoryColor.id.eq(
-                        JPAExpressions
-                                .select(latestCategoryColor.id.max())
-                                .from(latestCategoryColor)
-                                .where(
-                                        latestCategoryColor.roommateCalendarCategory.eq(roommateCalendarCategory),
-                                        latestCategoryColor.myRoommate.id.eq(myRoommateId)
-                                )
-                ))
-                .leftJoin(roommateCalendarCategoryColor.roommateCalendarColor, roommateCalendarColor)
-                .leftJoin(repeatRoommateCalendar)
-                .on(repeatRoommateCalendar.id.eq(
-                        JPAExpressions
-                                .select(latestRepeat.id.max())
-                                .from(latestRepeat)
-                                .where(latestRepeat.roommateCalendar.eq(roommateCalendar))
-                ))
-                .where(
-                        roommateCalendar.myRoommate.id.eq(myRoommateId),
-                        calendarRange(from, to),
-                        roommateCalendar.isDeleted.isFalse()
-                )
-                .orderBy(roommateCalendar.startDate.asc(), roommateCalendar.id.asc())
-                .fetch();
+        return findCalendarList(myRoommateId, from, to, Projections.constructor(
+                DailyCalendarRow.class,
+                roommateCalendar.id,
+                roommateCalendar.title,
+                roommateCalendar.startDate,
+                roommateCalendar.endDate,
+                roommateCalendar.roommateCalendarCategory.id,
+                roommateCalendar.roommateCalendarCategory.name,
+                roommateCalendarColor.color,
+                repeatRoommateCalendar.id,
+                repeatRoommateCalendar.endDate,
+                repeatRoommateCalendar.repeatType
+        ));
     }
 
     @Override
     public List<MonthlyCalendarRow> findMonthlyCalendarList(Long myRoommateId, LocalDateTime from, LocalDateTime to) {
+        return findCalendarList(myRoommateId, from, to, Projections.constructor(
+                MonthlyCalendarRow.class,
+                roommateCalendar.id,
+                roommateCalendar.startDate,
+                roommateCalendar.endDate,
+                roommateCalendarColor.color,
+                repeatRoommateCalendar.id,
+                repeatRoommateCalendar.endDate,
+                repeatRoommateCalendar.repeatType
+        ));
+    }
+
+    @Override
+    public List<UpcomingCalendarRow> findUpcomingCalendarList(Long myRoommateId, LocalDateTime from, LocalDateTime to) {
+        return findCalendarList(myRoommateId, from, to, Projections.constructor(
+                UpcomingCalendarRow.class,
+                roommateCalendar.id,
+                roommateCalendar.title,
+                roommateCalendar.startDate,
+                roommateCalendar.endDate,
+                roommateCalendarColor.color,
+                repeatRoommateCalendar.id,
+                repeatRoommateCalendar.endDate,
+                repeatRoommateCalendar.repeatType
+        ));
+    }
+
+    private <R extends CalendarBasicRow> List<R> findCalendarList(
+            Long myRoommateId, LocalDateTime from, LocalDateTime to, ConstructorExpression<R> projection
+    ) {
         QRoommateCalendarCategoryColor latestCategoryColor = new QRoommateCalendarCategoryColor("latestCategoryColor");
         QRepeatRoommateCalendar latestRepeat = new QRepeatRoommateCalendar("latestRepeat");
 
         return jpaQueryFactory
-                .select(Projections.constructor(
-                        MonthlyCalendarRow.class,
-                        roommateCalendar.id,
-                        roommateCalendar.startDate,
-                        roommateCalendar.endDate,
-                        roommateCalendarColor.color,
-                        repeatRoommateCalendar.id,
-                        repeatRoommateCalendar.endDate,
-                        repeatRoommateCalendar.repeatType
-                ))
+                .select(projection)
                 .from(roommateCalendar)
                 .leftJoin(roommateCalendarCategoryColor)
                 .on(roommateCalendarCategoryColor.id.eq(

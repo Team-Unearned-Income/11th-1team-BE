@@ -30,6 +30,7 @@ import org.example.knockin.mate.repository.row.DailyCalendarMemberRow;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
 import org.example.knockin.mate.repository.row.RepeatCalendarExcludeRow;
+import org.example.knockin.mate.repository.row.UpcomingCalendarRow;
 import org.example.knockin.mate.repository.ExcludeRoommateCalendarRepository;
 import org.example.knockin.mate.repository.RoommateCalendarMemberRepository;
 import org.example.knockin.mate.repository.RoommateCalendarRepository;
@@ -138,7 +139,7 @@ class RoommateCalendarRepositoryTest {
     }
 
     @Test
-    @DisplayName("상세 및 일별·월별 조회는 해당 룸메이트 관계의 일정과 최신 카테고리 색상을 반환한다")
+    @DisplayName("상세 및 목록 조회는 해당 룸메이트 관계의 일정과 최신 카테고리 색상을 반환한다")
     void findDetailAndListsScopeCalendarAndLatestColorToRelationship() {
         Member owner = persistMember("detail-owner", "작성자");
         Member roommate = persistMember("detail-roommate", "룸메이트");
@@ -185,6 +186,13 @@ class RoommateCalendarRepositoryTest {
                         tuple(legacyCalendar.getId(), legacyCategory.getId(), "기타", null)
                 );
 
+        assertThat(roommateCalendarRepository.findUpcomingCalendarList(relationship.getId(), dayStart, dayStart.plusDays(14)))
+                .containsExactly(
+                        new UpcomingCalendarRow(calendar.getId(), "청소", start, end, "#0000FF",
+                                repeat.getId(), null, RepeatType.WEEKLY),
+                        new UpcomingCalendarRow(legacyCalendar.getId(), "장보기", start, end, null, null, null, null)
+                );
+
         LocalDateTime monthStart = dayStart.withDayOfMonth(1);
         assertThat(roommateCalendarRepository.findMonthlyCalendarList(relationship.getId(), monthStart, monthStart.plusMonths(1)))
                 .extracting(MonthlyCalendarRow::calendarId, MonthlyCalendarRow::color)
@@ -198,6 +206,9 @@ class RoommateCalendarRepositoryTest {
         assertThat(roommateCalendarRepository.findDetail(otherRelationship.getId(), otherCalendar.getId())).isEmpty();
 
         LocalDateTime nextOccurrence = start.plusWeeks(1).toLocalDate().atStartOfDay();
+        assertThat(roommateCalendarRepository.findUpcomingCalendarList(relationship.getId(), nextOccurrence, nextOccurrence.plusDays(1)))
+                .extracting(UpcomingCalendarRow::calendarId)
+                .containsExactly(calendar.getId());
         assertThat(roommateCalendarRepository.findDailyCalendarList(relationship.getId(), nextOccurrence, nextOccurrence.plusDays(1)))
                 .extracting(DailyCalendarRow::calendarId)
                 .containsExactly(calendar.getId());
