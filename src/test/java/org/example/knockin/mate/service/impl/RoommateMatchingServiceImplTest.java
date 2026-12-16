@@ -55,9 +55,8 @@ import org.example.knockin.member.service.impl.MemberChatQueryService;
 import org.example.knockin.member.service.impl.MemberInterestQueryService;
 import org.example.knockin.member.service.impl.MemberInterestServiceImpl;
 import org.example.knockin.member.service.impl.MemberMateQueryService;
-import org.example.knockin.readmodel.event.MemberCompositeQueryEventListener;
-import org.example.knockin.readmodel.repository.MemberCompositeQueryRepository;
-import org.example.knockin.readmodel.service.MemberCompositeQueryService;
+import org.example.knockin.member.event.MemberCompositeQueryEventListener;
+import org.example.knockin.member.service.MemberCompositeQueryService;
 import org.example.knockin.room.entity.RoomProfileType;
 import org.example.knockin.room.event.MatchingRoomProfilesQueryEvent;
 import org.example.knockin.room.event.MatchingRoomProfilesQueryEventListener;
@@ -101,7 +100,7 @@ class RoommateMatchingServiceImplTest {
     private MemberRepository memberRepository;
 
     @Mock
-    private MemberCompositeQueryRepository memberCompositeQueryRepository;
+    private MemberCompositeQueryService memberCompositeQueryRepository;
 
     @Mock
     private MemberInterestRepository memberInterestRepository;
@@ -140,13 +139,14 @@ class RoommateMatchingServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        MemberLifePatternService memberLifePatternService = new MemberLifePatternService(memberLifePatternRepository, null, null, null);
+        MemberLifePatternService memberLifePatternService = new MemberLifePatternService(memberLifePatternRepository, null, null, null, null);
         PreferenceConditionServiceImpl preferenceConditionService = new PreferenceConditionServiceImpl(
                 null,
                 preferenceConditionRepository,
                 null,
                 null,
                 preferenceConditionWeightRepository,
+                null,
                 null,
                 null
         );
@@ -161,8 +161,7 @@ class RoommateMatchingServiceImplTest {
         eventContext.register(MatchingRoomProfilesQueryEventListener.class, MatchingRoomProfilesQueryService.class,
                 MemberAuthenticationsQueryEventListener.class, MemberAuthenticationsQueryService.class, MemberReportRequestedEventListener.class);
         eventContext.registerBean(MemberCompositeQueryEventListener.class,
-                () -> new MemberCompositeQueryEventListener(new MemberCompositeQueryService(
-                        memberCompositeQueryRepository, memberRepository, null)));
+                () -> new MemberCompositeQueryEventListener(memberCompositeQueryRepository));
         eventContext.registerBean(MemberMateQueryEventListener.class,
                 () -> new MemberMateQueryEventListener(new MemberMateQueryService(memberRepository, null, eventContext)));
         eventContext.registerBean(MemberChatQueryEventListener.class,

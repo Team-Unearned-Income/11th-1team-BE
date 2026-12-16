@@ -24,8 +24,8 @@ import org.example.knockin.member.repository.MemberInterestRepository;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.meta.entity.Region;
 import org.example.knockin.room.entity.RoomOfferProfile;
-import org.example.knockin.member.repository.row.MatchingBasicInfoRow;
-import org.example.knockin.readmodel.repository.MemberCompositeQueryRepository;
+import org.example.knockin.member.repository.row.MemberCompositeCandidateRow;
+import org.example.knockin.member.repository.MemberCompositeQueryRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,16 +67,15 @@ class MemberRepositoryInterestFilterTest {
         entityManager.clear();
 
         // When
-        List<MatchingBasicInfoRow> result = memberCompositeQueryRepository.findMatchingBasicRow(
+        List<Long> result = memberCompositeQueryRepository.findMatchingCandidateIds(
                 List.of(requester.getId()),
-                20,
                 requester.getId(),
-                requester.getId()
+                requester.getId(),
+                100
         );
 
         // Then
         assertThat(result)
-                .extracting(MatchingBasicInfoRow::memberId)
                 .containsExactly(activeCandidate.getId())
                 .doesNotContain(deletedCandidate.getId(), unrelatedCandidate.getId());
     }
@@ -98,16 +97,15 @@ class MemberRepositoryInterestFilterTest {
         entityManager.clear();
 
         // When
-        List<MatchingBasicInfoRow> result = memberCompositeQueryRepository.findMatchingBasicRow(
+        List<Long> result = memberCompositeQueryRepository.findMatchingCandidateIds(
                 List.of(requester.getId()),
-                20,
                 null,
-                requester.getId()
+                requester.getId(),
+                100
         );
 
         // Then
         assertThat(result)
-                .extracting(MatchingBasicInfoRow::memberId)
                 .containsExactlyInAnyOrder(deletedBlockCandidate.getId(), visibleCandidate.getId())
                 .doesNotContain(blockedByRequester.getId(), requesterBlockedBy.getId());
     }
@@ -125,18 +123,45 @@ class MemberRepositoryInterestFilterTest {
         entityManager.clear();
 
         // When
-        List<MatchingBasicInfoRow> result = memberCompositeQueryRepository.findMatchingBasicRow(
+        List<Long> result = memberCompositeQueryRepository.findMatchingCandidateIds(
                 List.of(requester.getId()),
-                20,
                 null,
-                requester.getId()
+                requester.getId(),
+                100
         );
 
         // Then
         assertThat(result)
-                .extracting(MatchingBasicInfoRow::memberId)
                 .containsExactly(activeCandidate.getId())
                 .doesNotContain(inactiveCandidate.getId());
+    }
+
+    @Test
+    @DisplayName("무작위 매칭 후보는 요청 수만 조회하고 이미 조회한 회원을 제외한다")
+    void findMatchingCandidateIdsLimitsResultsAndExcludesVisitedMembers() {
+        Member requester = persistMember("limited-requester");
+        Region region = persistRegion("잠실동");
+        Member firstCandidate = persistPublicCandidate("limited-candidate-1", "후보1", region);
+        Member secondCandidate = persistPublicCandidate("limited-candidate-2", "후보2", region);
+        entityManager.flush();
+        entityManager.clear();
+
+        List<Long> firstBatch = memberCompositeQueryRepository.findMatchingCandidateIds(
+                List.of(requester.getId()), null, requester.getId(), 1);
+        List<Long> secondBatch = memberCompositeQueryRepository.findMatchingCandidateIds(
+                List.of(requester.getId(), firstBatch.getFirst()), null, requester.getId(), 1);
+        List<MemberCompositeCandidateRow> result = memberCompositeQueryRepository.findMatchingCandidates(
+                firstBatch, List.of(requester.getId()), null, requester.getId());
+
+        assertThat(firstBatch).hasSize(1);
+        assertThat(secondBatch).hasSize(1).doesNotContainAnyElementsOf(firstBatch);
+        assertThat(result).extracting(MemberCompositeCandidateRow::memberId)
+                .containsExactly(firstBatch.getFirst());
+        assertThat(List.of(firstCandidate.getId(), secondCandidate.getId()))
+                .containsExactlyInAnyOrder(firstBatch.getFirst(), secondBatch.getFirst());
+        assertThat(memberCompositeQueryRepository.findMatchingCandidateIds(
+                List.of(requester.getId(), firstBatch.getFirst(), secondBatch.getFirst()),
+                null, requester.getId(), 1)).isEmpty();
     }
 
     @Test

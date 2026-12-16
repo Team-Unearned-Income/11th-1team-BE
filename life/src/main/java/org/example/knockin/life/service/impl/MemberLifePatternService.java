@@ -29,6 +29,7 @@ public class MemberLifePatternService {
     private final MemberLifePatternLogRepository memberLifePatternLogRepository;
     private final MemberLifePatternLogDegreeRepository memberLifePatternLogDegreeRepository;
     private final LifeStyleServiceImpl lifeStyleService;
+    private final LifeFileImageQueryService lifeFileImageQueryService;
 
     @Transactional
     public List<MemberLifePatternLog> saveMemberLifePatternLogAll(List<MemberLifePatternLog> memberLifePatternLogList) {
@@ -80,11 +81,22 @@ public class MemberLifePatternService {
     }
 
     public List<MatchingLifestyleRow> findMatchingRowByMemberIdsIn(List<Long> memberIds) {
-        return memberLifePatternRepository.findAllLifestyleByMemberIdIn(memberIds);
+        return resolveImages(memberLifePatternRepository.findAllLifestyleByMemberIdIn(memberIds));
     }
 
     public List<MatchingLifestyleRow> findLifestyleRowsByMemberId(Long memberId) {
-        return memberLifePatternRepository.findLifestyleRowsByMemberId(memberId);
+        return resolveImages(memberLifePatternRepository.findLifestyleRowsByMemberId(memberId));
+    }
+
+    private List<MatchingLifestyleRow> resolveImages(List<MatchingLifestyleRow> rows) {
+        List<Long> fileIds = rows.stream().map(MatchingLifestyleRow::imageFileId).toList();
+        Map<Long, String> savedNames = lifeFileImageQueryService == null ? Map.of()
+                : lifeFileImageQueryService.findSavedNames(fileIds, false);
+        return rows.stream().map(row -> new MatchingLifestyleRow(
+                row.memberId(), row.lifestyleId(), row.lifePatternId(), row.lifePatternInformationId(),
+                row.name(), row.value(), row.description(), row.type(),
+                row.imageFileId() == null ? row.imageUrl() : savedNames.get(row.imageFileId()),
+                row.imageFileId())).toList();
     }
 
     @Transactional

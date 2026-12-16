@@ -67,9 +67,8 @@ import org.example.knockin.member.repository.row.MemberWithNameRow;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
 import org.example.knockin.member.service.impl.MemberChatQueryService;
 import org.example.knockin.member.service.impl.MemberPrivacyServiceImpl;
-import org.example.knockin.readmodel.event.MemberCompositeQueryEventListener;
-import org.example.knockin.readmodel.repository.MemberCompositeQueryRepository;
-import org.example.knockin.readmodel.service.MemberCompositeQueryService;
+import org.example.knockin.member.event.MemberCompositeQueryEventListener;
+import org.example.knockin.member.service.MemberCompositeQueryService;
 import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import org.example.knockin.util.service.RoommateScoreService;
 import org.junit.jupiter.api.AfterEach;
@@ -93,7 +92,7 @@ class MyRoomMateServiceImplTest {
     private MemberRepository memberRepository;
 
     @Mock
-    private MemberCompositeQueryRepository memberCompositeQueryRepository;
+    private MemberCompositeQueryService memberCompositeQueryRepository;
 
     @Mock
     private RoommateScoreService roommateScoreService;
@@ -128,8 +127,7 @@ class MyRoomMateServiceImplTest {
         deleteAlarmEvents.clear();
         eventContext = new AnnotationConfigApplicationContext();
         eventContext.registerBean(MemberCompositeQueryEventListener.class,
-                () -> new MemberCompositeQueryEventListener(new MemberCompositeQueryService(
-                        memberCompositeQueryRepository, memberRepository, null)));
+                () -> new MemberCompositeQueryEventListener(memberCompositeQueryRepository));
         eventContext.registerBean(MemberMateQueryEventListener.class,
                 () -> new MemberMateQueryEventListener(new MemberMateQueryService(memberRepository, basicInformationService, eventContext)));
         eventContext.addApplicationListener(event -> {

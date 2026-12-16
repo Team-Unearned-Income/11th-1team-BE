@@ -12,7 +12,7 @@ import org.example.knockin.member.dto.LogOutDto;
 import org.example.knockin.member.dto.MyAccountDto;
 import org.example.knockin.member.event.MemberHardDeleteCleanupEvent;
 import org.example.knockin.member.event.MemberCompositeQueryEvent;
-import org.example.knockin.member.service.MemberStateActiveEvent;
+import org.example.knockin.member.event.MemberStateActiveEvent;
 import org.example.knockin.verification.entity.LoginProviderType;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;

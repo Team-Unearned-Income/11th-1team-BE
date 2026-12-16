@@ -5,11 +5,11 @@ import static org.example.knockin.life.entity.QLifePatternInformation.lifePatter
 import static org.example.knockin.life.entity.QPreferenceCondition.preferenceCondition;
 
 import com.querydsl.core.types.Projections;
+import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.meta.entity.QFile;
 import org.example.knockin.life.entity.QLifePatternFile;
 import org.example.knockin.life.repository.PreferenceConditionRepositoryCustom;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
@@ -24,7 +24,6 @@ public class PreferenceConditionRepositoryImpl implements PreferenceConditionRep
     public List<MatchingPreferenceConditionRow> findConditionRowsByMemberId(Long memberId) {
         QLifePatternFile selectedPatternFile = new QLifePatternFile("selectedEditConditionPatternFile");
         QLifePatternFile latestPatternFile = new QLifePatternFile("latestEditConditionPatternFile");
-        QFile patternImageFile = new QFile("editConditionPatternImageFile");
 
         return jpaQueryFactory
                 .select(Projections.constructor(
@@ -37,7 +36,8 @@ public class PreferenceConditionRepositoryImpl implements PreferenceConditionRep
                         lifePatternInformation.dvalue,
                         lifePatternInformation.description,
                         lifePattern.dtype,
-                        patternImageFile.savedFileName
+                        Expressions.nullExpression(String.class),
+                        selectedPatternFile.fileId
                 ))
                 .from(preferenceCondition)
                 .join(preferenceCondition.lifePatternInformation, lifePatternInformation)
@@ -49,8 +49,6 @@ public class PreferenceConditionRepositoryImpl implements PreferenceConditionRep
                                 .from(latestPatternFile)
                                 .where(latestPatternFile.lifePattern.eq(lifePattern))
                 ))
-                .leftJoin(patternImageFile)
-                .on(selectedPatternFile.fileId.eq(patternImageFile.id), patternImageFile.isDeleted.isFalse())
                 .where(preferenceCondition.memberId.eq(memberId))
                 .fetch();
     }
@@ -63,7 +61,6 @@ public class PreferenceConditionRepositoryImpl implements PreferenceConditionRep
 
         QLifePatternFile selectedPatternFile = new QLifePatternFile("selectedMatchingConditionPatternFile");
         QLifePatternFile latestPatternFile = new QLifePatternFile("latestMatchingConditionPatternFile");
-        QFile patternImageFile = new QFile("matchingConditionPatternImageFile");
 
         return jpaQueryFactory
                 .select(Projections.constructor(
@@ -76,7 +73,8 @@ public class PreferenceConditionRepositoryImpl implements PreferenceConditionRep
                         lifePatternInformation.dvalue,
                         lifePatternInformation.description,
                         lifePattern.dtype,
-                        patternImageFile.savedFileName
+                        Expressions.nullExpression(String.class),
+                        selectedPatternFile.fileId
                 ))
                 .from(preferenceCondition)
                 .join(preferenceCondition.lifePatternInformation, lifePatternInformation)
@@ -88,8 +86,6 @@ public class PreferenceConditionRepositoryImpl implements PreferenceConditionRep
                                 .from(latestPatternFile)
                                 .where(latestPatternFile.lifePattern.eq(lifePattern))
                 ))
-                .leftJoin(patternImageFile)
-                .on(selectedPatternFile.fileId.eq(patternImageFile.id), patternImageFile.isDeleted.isFalse())
                 .where(
                         preferenceCondition.memberId.in(memberIds),
                         lifePattern.isDeleted.isFalse()

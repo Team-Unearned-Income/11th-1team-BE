@@ -94,9 +94,8 @@ import org.example.knockin.member.repository.StateRepository;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
 import org.example.knockin.member.service.impl.MemberChatQueryService;
-import org.example.knockin.readmodel.event.MemberCompositeQueryEventListener;
-import org.example.knockin.readmodel.repository.MemberCompositeQueryRepository;
-import org.example.knockin.readmodel.service.MemberCompositeQueryService;
+import org.example.knockin.member.event.MemberCompositeQueryEventListener;
+import org.example.knockin.member.service.MemberCompositeQueryService;
 import org.example.knockin.meta.entity.File;
 import org.example.knockin.meta.entity.FileType;
 import org.example.knockin.meta.event.ChatFileEventListener;
@@ -161,7 +160,7 @@ class ChatServiceImplTest {
     private BasicInformationRepository basicInformationRepository;
 
     @Mock
-    private MemberCompositeQueryRepository memberCompositeQueryRepository;
+    private MemberCompositeQueryService memberCompositeQueryRepository;
 
     @Mock
     private RoommateMatchingRequiredRepository roommateMatchingRequiredRepository;
@@ -228,7 +227,7 @@ class ChatServiceImplTest {
         DeferredApplicationEventPublisher memberEvents = new DeferredApplicationEventPublisher();
 
         events = new ChatEventTestPublisher(
-                new MemberCompositeQueryEventListener(new MemberCompositeQueryService(memberCompositeQueryRepository, memberRepository, null)),
+                new MemberCompositeQueryEventListener(memberCompositeQueryRepository),
                 new MemberChatQueryEventListener(new MemberChatQueryService(memberRepository, stateRepository, blockRepository, memberEvents)),
                 new org.example.knockin.member.event.MemberMateQueryEventListener(
                         new org.example.knockin.member.service.impl.MemberMateQueryService(memberRepository, basicInformationService, memberEvents)),

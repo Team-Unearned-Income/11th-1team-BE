@@ -17,6 +17,11 @@ public class ChatRoommateEventListener {
     }
 
     @EventListener
+    public void handle(RoommateMemberIdsQueryEvent event) {
+        event.complete(service.findRoommateMemberIds(event.getMemberIds()));
+    }
+
+    @EventListener
     public void handle(RoommateRequestsQueryEvent event) {
         event.complete(service.findRequests(event.getChatRoomId()));
     }

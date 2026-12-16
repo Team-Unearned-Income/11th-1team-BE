@@ -21,7 +21,7 @@ import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
 import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
 import org.example.knockin.alarm.service.impl.NotificationServiceImpl;
 import org.example.knockin.meta.dto.BoNoticeDto;
-import org.example.knockin.member.service.MemberStateActiveEvent;
+import org.example.knockin.member.event.MemberStateActiveEvent;
 import org.example.knockin.support.IsolatedExternalServices;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

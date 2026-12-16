@@ -1,8 +1,7 @@
-package org.example.knockin.readmodel.event;
+package org.example.knockin.member.event;
 
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.member.event.MemberCompositeQueryEvent;
-import org.example.knockin.readmodel.service.MemberCompositeQueryService;
+import org.example.knockin.member.service.MemberCompositeQueryService;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -33,13 +32,13 @@ public class MemberCompositeQueryEventListener {
 
     @EventListener
     public void handle(MemberCompositeQueryEvent.MatchingCandidates event) {
-        event.complete(service.findMatchingCandidates(event.getExcludeMemberIds(), event.getLimit(),
+        event.complete(service.findMatchingBasicRow(event.getExcludeMemberIds(), event.getLimit(),
                 event.getLikedByMemberId(), event.getRequesterId()));
     }
 
     @EventListener
     public void handle(MemberCompositeQueryEvent.MatchingCandidate event) {
-        event.complete(service.findMatchingCandidate(event.getMemberId()));
+        event.complete(service.findMatchingBasicRowById(event.getMemberId()));
     }
 
     @EventListener

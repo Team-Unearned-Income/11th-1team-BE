@@ -60,9 +60,8 @@ import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
 import org.example.knockin.member.service.impl.MemberChatQueryService;
-import org.example.knockin.readmodel.event.MemberCompositeQueryEventListener;
-import org.example.knockin.readmodel.repository.MemberCompositeQueryRepository;
-import org.example.knockin.readmodel.service.MemberCompositeQueryService;
+import org.example.knockin.member.event.MemberCompositeQueryEventListener;
+import org.example.knockin.member.service.MemberCompositeQueryService;
 import org.example.knockin.support.ChatEventTestPublisher;
 import org.example.knockin.support.DeferredApplicationEventPublisher;
 import org.example.knockin.util.event.RoommateScoreQueryEventListener;
@@ -108,7 +107,7 @@ class ChatRequestServiceImplTest {
     private BasicInformationRepository basicInformationRepository;
 
     @Mock
-    private MemberCompositeQueryRepository memberCompositeQueryRepository;
+    private MemberCompositeQueryService memberCompositeQueryRepository;
 
     @Mock
     private MemberLifePatternRepository memberLifePatternRepository;
@@ -132,7 +131,7 @@ class ChatRequestServiceImplTest {
         BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, Mockito.mock(
                 BasicInformationFileRepository.class));
         DeferredApplicationEventPublisher memberEvents = new DeferredApplicationEventPublisher();
-        MemberLifePatternService memberLifePatternService = new MemberLifePatternService(memberLifePatternRepository, null, null, null);
+        MemberLifePatternService memberLifePatternService = new MemberLifePatternService(memberLifePatternRepository, null, null, null, null);
         ChattingRequiredAlarmServiceImpl chattingRequiredAlarmService =
                 new ChattingRequiredAlarmServiceImpl(
                         event -> events.publishEvent(event),
@@ -140,7 +139,7 @@ class ChatRequestServiceImplTest {
         ReflectionTestUtils.setField(chattingRequiredAlarmService, "requestAlarmExpireDays", 7);
 
         events = new ChatEventTestPublisher(
-                new MemberCompositeQueryEventListener(new MemberCompositeQueryService(memberCompositeQueryRepository, memberRepository, null)),
+                new MemberCompositeQueryEventListener(memberCompositeQueryRepository),
                 new MemberChatQueryEventListener(new MemberChatQueryService(memberRepository, null, null, memberEvents)),
                 new org.example.knockin.member.event.MemberMateQueryEventListener(
                         new org.example.knockin.member.service.impl.MemberMateQueryService(memberRepository, basicInformationService, memberEvents)),

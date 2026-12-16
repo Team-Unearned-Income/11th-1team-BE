@@ -16,12 +16,15 @@ import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.MemberErrorCode;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.StateRepository;
-import org.example.knockin.member.service.MemberStateActiveEvent;
+import org.example.knockin.member.event.MemberStateActiveEvent;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
 import org.example.knockin.life.dto.MyProfileAllDto;
+import org.example.knockin.life.event.MatchingLifestylesQueryEvent;
 import org.example.knockin.meta.event.RegionFullNameQueryEvent;
-import org.example.knockin.readmodel.repository.MemberCompositeQueryRepository;
-import org.example.knockin.readmodel.service.MemberCompositeQueryService;
+import org.example.knockin.member.repository.row.MemberCompositeProfileRow;
+import org.example.knockin.room.event.MemberRoomProfileQueryEvent;
+import org.example.knockin.member.repository.MemberCompositeQueryRepository;
+import org.example.knockin.member.service.MemberCompositeQueryService;
 import org.example.knockin.support.ChatEventTestPublisher;
 import org.example.knockin.global.auth.dto.OAuth2UserInfo;
 import org.example.knockin.global.auth.service.Oauth2DeleteFactory;
@@ -72,17 +75,20 @@ class MemberServiceImplTest {
     @ValueSource(booleans = {true, false})
     void compositeProfileQueryResolvesOfferRegionName(boolean regionExists) {
         Member member = Member.builder().id(1L).build();
-        org.example.knockin.room.entity.RoomOfferProfile offer = org.example.knockin.room.entity.RoomOfferProfile.builder().memberId(1L).regionId(11L)
-                .deposit(500).monthlyRent(50).build();
         MemberCompositeQueryRepository queryRepository = mock(MemberCompositeQueryRepository.class);
         given(memberRepository.findById(member.getId())).willReturn(Optional.of(member));
-        given(queryRepository.findByProfile(member)).willReturn(new MyProfileAllDto.Response.UserInfo());
-        given(queryRepository.findByLifePattern(member)).willReturn(List.of());
-        given(queryRepository.findByRoomProfile(member)).willReturn(Optional.of(offer));
-        given(queryRepository.findRoomTypes(offer)).willReturn(List.of());
+        given(queryRepository.findProfileInfo(member.getId())).willReturn(Optional.of(
+                new MemberCompositeProfileRow(null, null, null, null, null, null)));
         org.springframework.context.ApplicationEventPublisher regionEvents = event -> {
-            RegionFullNameQueryEvent queryEvent = (RegionFullNameQueryEvent) event;
-            queryEvent.complete(regionExists ? Optional.of("서울 강남구") : Optional.empty());
+            if (event instanceof RegionFullNameQueryEvent queryEvent) {
+                queryEvent.complete(regionExists ? Optional.of("서울 강남구") : Optional.empty());
+            } else if (event instanceof MatchingLifestylesQueryEvent queryEvent) {
+                queryEvent.complete(List.of());
+            } else if (event instanceof MemberRoomProfileQueryEvent queryEvent) {
+                queryEvent.complete(Optional.of(new MemberRoomProfileQueryEvent.Details(
+                        org.example.knockin.room.entity.RoomProfileType.OFFER, null, 500, 50,
+                        null, null, null, null, 11L, List.of(), List.of())));
+            }
         };
         MemberCompositeQueryService service = new MemberCompositeQueryService(
                 queryRepository, memberRepository, regionEvents);
