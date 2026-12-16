@@ -94,6 +94,9 @@ import org.example.knockin.member.repository.StateRepository;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
 import org.example.knockin.member.service.impl.MemberChatQueryService;
+import org.example.knockin.readmodel.event.MemberCompositeQueryEventListener;
+import org.example.knockin.readmodel.repository.MemberCompositeQueryRepository;
+import org.example.knockin.readmodel.service.MemberCompositeQueryService;
 import org.example.knockin.meta.entity.File;
 import org.example.knockin.meta.entity.FileType;
 import org.example.knockin.meta.event.ChatFileEventListener;
@@ -101,6 +104,7 @@ import org.example.knockin.meta.repository.FileRepository;
 import org.example.knockin.meta.service.FileService;
 import org.example.knockin.meta.service.impl.ChatFileService;
 import org.example.knockin.support.ChatEventTestPublisher;
+import org.example.knockin.support.DeferredApplicationEventPublisher;
 import org.example.knockin.util.dto.Compatibility;
 import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import org.example.knockin.util.service.RoommateScoreService;
@@ -155,6 +159,9 @@ class ChatServiceImplTest {
 
     @Mock
     private BasicInformationRepository basicInformationRepository;
+
+    @Mock
+    private MemberCompositeQueryRepository memberCompositeQueryRepository;
 
     @Mock
     private RoommateMatchingRequiredRepository roommateMatchingRequiredRepository;
@@ -218,11 +225,13 @@ class ChatServiceImplTest {
                 .thenReturn(List.of(State.builder().states(MemberState.ACTIVE).build()));
         BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, Mockito.mock(
                 BasicInformationFileRepository.class));
+        DeferredApplicationEventPublisher memberEvents = new DeferredApplicationEventPublisher();
 
         events = new ChatEventTestPublisher(
-                new MemberChatQueryEventListener(new MemberChatQueryService(memberRepository, stateRepository, blockRepository, basicInformationService)),
+                new MemberCompositeQueryEventListener(new MemberCompositeQueryService(memberCompositeQueryRepository, memberRepository, null)),
+                new MemberChatQueryEventListener(new MemberChatQueryService(memberRepository, stateRepository, blockRepository, memberEvents)),
                 new org.example.knockin.member.event.MemberMateQueryEventListener(
-                        new org.example.knockin.member.service.impl.MemberMateQueryService(memberRepository, basicInformationService)),
+                        new org.example.knockin.member.service.impl.MemberMateQueryService(memberRepository, basicInformationService, memberEvents)),
                 new ChatRoommateEventListener(new ChatRoommateQueryService(myRoommateRepository,
                         new RoommateMatchingRequiredServiceImpl(roommateMatchingRequiredRepository), null)),
                 new ChatFileEventListener(new ChatFileService(fileService, fileRepository)),
@@ -230,6 +239,7 @@ class ChatServiceImplTest {
                 new MemberAuthenticationsQueryEventListener(new MemberAuthenticationsQueryService(authenticationRepository)),
                 new RoommateScoreQueryEventListener(new RoommateScoreQueryService(roommateScoreService)),
                 new LifeChatQueryEventListener(new LifeChatQueryService(null, memberLifePatternLogRepository, preferenceConditionLogRepository, preferenceConditionWeightLogRepository, null, null)));
+        memberEvents.bind(events);
         Mockito.lenient().doAnswer(invocation -> {
             events.publishEvent(invocation.getArgument(0, Object.class));
             return null;
@@ -340,7 +350,7 @@ class ChatServiceImplTest {
                 .thenReturn(Optional.of(roomMember));
         when(chatRoomMemberRepository.findPartnerMemberId(roomMember, chatRoomId)).thenReturn(opponent.getId());
         when(memberRepository.findById(opponent.getId())).thenReturn(Optional.of(opponent));
-        when(basicInformationRepository.findChattingRoomBasicInfoRow(opponent.getId()))
+        when(memberCompositeQueryRepository.findChatProfile(opponent.getId()))
                 .thenReturn(Optional.of(new ChattingRoomBasicInfoRow(
                         opponent.getId(),
                         "상대방",
@@ -427,7 +437,7 @@ class ChatServiceImplTest {
                 .thenReturn(Optional.of(roomMember));
         when(chatRoomMemberRepository.findPartnerMemberId(roomMember, chatRoomId)).thenReturn(opponent.getId());
         when(memberRepository.findById(opponent.getId())).thenReturn(Optional.of(opponent));
-        when(basicInformationRepository.findChattingRoomBasicInfoRow(opponent.getId()))
+        when(memberCompositeQueryRepository.findChatProfile(opponent.getId()))
                 .thenReturn(Optional.of(new ChattingRoomBasicInfoRow(
                         opponent.getId(),
                         "상대방",
@@ -471,7 +481,7 @@ class ChatServiceImplTest {
                 .thenReturn(Optional.of(roomMember));
         when(chatRoomMemberRepository.findPartnerMemberId(roomMember, chatRoomId)).thenReturn(opponent.getId());
         when(memberRepository.findById(opponent.getId())).thenReturn(Optional.of(opponent));
-        when(basicInformationRepository.findChattingRoomBasicInfoRow(opponent.getId())).thenReturn(Optional.empty());
+        when(memberCompositeQueryRepository.findChatProfile(opponent.getId())).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> chatService.getChatRoomDetail(chatRoomId, memberId))

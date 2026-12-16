@@ -1,7 +1,6 @@
 package org.example.knockin.service.impl;
 
 import org.example.knockin.chat.dto.ChatDeletionIdsDto;
-import org.example.knockin.meta.service.impl.RegionQueryService;
 import org.example.knockin.alarm.event.NotificationSettingSaveEvent;
 import org.example.knockin.chat.event.ChatDeletionIdsQueryEvent;
 import java.time.LocalDateTime;
@@ -19,11 +18,10 @@ import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.StateRepository;
 import org.example.knockin.member.service.MemberStateActiveEvent;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
-import org.example.knockin.meta.entity.Region;
-import org.example.knockin.meta.event.RegionQueryEventListener;
-import org.example.knockin.meta.service.impl.RegionServiceImpl;
 import org.example.knockin.life.dto.MyProfileAllDto;
-import org.example.knockin.room.entity.RoomOfferProfile;
+import org.example.knockin.meta.event.RegionFullNameQueryEvent;
+import org.example.knockin.readmodel.repository.MemberCompositeQueryRepository;
+import org.example.knockin.readmodel.service.MemberCompositeQueryService;
 import org.example.knockin.support.ChatEventTestPublisher;
 import org.example.knockin.global.auth.dto.OAuth2UserInfo;
 import org.example.knockin.global.auth.service.Oauth2DeleteFactory;
@@ -72,28 +70,30 @@ class MemberServiceImplTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void resolvesOfferRegionFromItsId(boolean regionExists) {
+    void compositeProfileQueryResolvesOfferRegionName(boolean regionExists) {
         Member member = Member.builder().id(1L).build();
-        Region city = Region.builder().id(10L).name("서울").build();
-        Region district = Region.builder().id(11L).name("강남구").parent(city).build();
-        RoomOfferProfile offer = RoomOfferProfile.builder().memberId(1L).regionId(11L)
+        org.example.knockin.room.entity.RoomOfferProfile offer = org.example.knockin.room.entity.RoomOfferProfile.builder().memberId(1L).regionId(11L)
                 .deposit(500).monthlyRent(50).build();
-        given(memberRepository.findByProfile(member)).willReturn(new MyProfileAllDto.Response.UserInfo());
-        given(memberRepository.findByRoomProfile(member)).willReturn(Optional.of(offer));
-        RegionServiceImpl regionService = mock(RegionServiceImpl.class);
-        given(regionService.findById(11L)).willReturn(regionExists ? Optional.of(district) : Optional.empty());
+        MemberCompositeQueryRepository queryRepository = mock(MemberCompositeQueryRepository.class);
+        given(memberRepository.findById(member.getId())).willReturn(Optional.of(member));
+        given(queryRepository.findByProfile(member)).willReturn(new MyProfileAllDto.Response.UserInfo());
+        given(queryRepository.findByLifePattern(member)).willReturn(List.of());
+        given(queryRepository.findByRoomProfile(member)).willReturn(Optional.of(offer));
+        given(queryRepository.findRoomTypes(offer)).willReturn(List.of());
+        org.springframework.context.ApplicationEventPublisher regionEvents = event -> {
+            RegionFullNameQueryEvent queryEvent = (RegionFullNameQueryEvent) event;
+            queryEvent.complete(regionExists ? Optional.of("서울 강남구") : Optional.empty());
+        };
+        MemberCompositeQueryService service = new MemberCompositeQueryService(
+                queryRepository, memberRepository, regionEvents);
 
-        try (var events = new ChatEventTestPublisher(new RegionQueryEventListener(new RegionQueryService(regionService)))) {
-            var service = new MemberServiceImpl(memberRepository, oauth2DeleteFactory, stateRepository, events);
-            MyProfileAllDto.Response response = service.findProfileAll(member);
+        MyProfileAllDto.Response response = service.findProfile(member.getId());
 
-            verify(regionService).findById(11L);
-            assertThat(response.getRegion()).singleElement().satisfies(region -> {
-                assertThat(region.getRegionId()).isEqualTo(11L);
-                assertThat(region.getRegion()).isEqualTo(regionExists ? "서울 강남구" : "");
-            });
-            assertThat(response.getDeposit()).isEqualTo(500);
-        }
+        assertThat(response.getRegion()).singleElement().satisfies(region -> {
+            assertThat(region.getRegionId()).isEqualTo(11L);
+            assertThat(region.getRegion()).isEqualTo(regionExists ? "서울 강남구" : "");
+        });
+        assertThat(response.getDeposit()).isEqualTo(500);
     }
 
     @Test

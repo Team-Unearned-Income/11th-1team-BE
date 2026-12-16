@@ -19,6 +19,7 @@ import org.example.knockin.member.entity.Gender;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
+import org.example.knockin.readmodel.repository.MemberCompositeQueryRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,12 +30,15 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import(QueryDslConfig.class)
+@Import({QueryDslConfig.class, MemberCompositeQueryRepository.class})
 @DisplayName("기본 정보 리포지토리")
 class BasicInformationRepositoryTest {
 
     @Autowired
     private BasicInformationRepository basicInformationRepository;
+
+    @Autowired
+    private MemberCompositeQueryRepository memberCompositeQueryRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -79,7 +83,7 @@ class BasicInformationRepositoryTest {
         entityManager.clear();
 
         // When
-        List<ChattingRoomBasicInfoRow> rows = basicInformationRepository.findChattingRoomBasicInfoRows(
+        List<ChattingRoomBasicInfoRow> rows = memberCompositeQueryRepository.findChatProfiles(
                 List.of(requester.getId(), requestee.getId())
         );
 
@@ -116,7 +120,7 @@ class BasicInformationRepositoryTest {
         entityManager.clear();
 
         // When
-        Optional<ChattingRoomBasicInfoRow> row = basicInformationRepository.findChattingRoomBasicInfoRow(member.getId());
+        Optional<ChattingRoomBasicInfoRow> row = memberCompositeQueryRepository.findChatProfile(member.getId());
 
         // Then
         assertThat(row).isPresent();
@@ -136,7 +140,7 @@ class BasicInformationRepositoryTest {
         entityManager.clear();
 
         // When
-        Optional<ChattingRoomBasicInfoRow> row = basicInformationRepository.findChattingRoomBasicInfoRow(member.getId());
+        Optional<ChattingRoomBasicInfoRow> row = memberCompositeQueryRepository.findChatProfile(member.getId());
 
         // Then
         assertThat(row).isEmpty();

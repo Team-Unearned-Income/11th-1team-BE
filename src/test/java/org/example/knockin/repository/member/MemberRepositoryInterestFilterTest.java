@@ -25,6 +25,7 @@ import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.meta.entity.Region;
 import org.example.knockin.room.entity.RoomOfferProfile;
 import org.example.knockin.member.repository.row.MatchingBasicInfoRow;
+import org.example.knockin.readmodel.repository.MemberCompositeQueryRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,12 +36,15 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import(QueryDslConfig.class)
+@Import({QueryDslConfig.class, MemberCompositeQueryRepository.class})
 @DisplayName("회원 관심 목록 Repository")
 class MemberRepositoryInterestFilterTest {
 
     @Autowired
     private MemberRepository memberRepository;
+
+    @Autowired
+    private MemberCompositeQueryRepository memberCompositeQueryRepository;
 
     @Autowired
     private MemberInterestRepository memberInterestRepository;
@@ -63,7 +67,7 @@ class MemberRepositoryInterestFilterTest {
         entityManager.clear();
 
         // When
-        List<MatchingBasicInfoRow> result = memberRepository.findMatchingBasicRow(
+        List<MatchingBasicInfoRow> result = memberCompositeQueryRepository.findMatchingBasicRow(
                 List.of(requester.getId()),
                 20,
                 requester.getId(),
@@ -94,7 +98,7 @@ class MemberRepositoryInterestFilterTest {
         entityManager.clear();
 
         // When
-        List<MatchingBasicInfoRow> result = memberRepository.findMatchingBasicRow(
+        List<MatchingBasicInfoRow> result = memberCompositeQueryRepository.findMatchingBasicRow(
                 List.of(requester.getId()),
                 20,
                 null,
@@ -121,7 +125,7 @@ class MemberRepositoryInterestFilterTest {
         entityManager.clear();
 
         // When
-        List<MatchingBasicInfoRow> result = memberRepository.findMatchingBasicRow(
+        List<MatchingBasicInfoRow> result = memberCompositeQueryRepository.findMatchingBasicRow(
                 List.of(requester.getId()),
                 20,
                 null,

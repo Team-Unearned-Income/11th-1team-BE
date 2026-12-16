@@ -24,6 +24,9 @@ import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.StateRepository;
 import org.example.knockin.member.service.impl.MemberFcmTokenQueryService;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
+import org.example.knockin.readmodel.event.MemberCompositeQueryEventListener;
+import org.example.knockin.readmodel.repository.MemberCompositeQueryRepository;
+import org.example.knockin.readmodel.service.MemberCompositeQueryService;
 import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +43,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @DataJpaTest
 @ActiveProfiles("test")
 @Import({QueryDslConfig.class, MemberServiceImpl.class, MemberAuthenticationEventListener.class, MemberFcmTokenQueryEventListener.class, MemberFcmTokenQueryService.class,
+        MemberCompositeQueryEventListener.class, MemberCompositeQueryService.class,
+        MemberCompositeQueryRepository.class,
         NotificationSettingEventListener.class, NotificationSettingServiceImpl.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class MemberRegistrationIntegrationTest {

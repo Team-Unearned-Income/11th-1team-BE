@@ -67,6 +67,9 @@ import org.example.knockin.member.repository.row.MemberWithNameRow;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
 import org.example.knockin.member.service.impl.MemberChatQueryService;
 import org.example.knockin.member.service.impl.MemberPrivacyServiceImpl;
+import org.example.knockin.readmodel.event.MemberCompositeQueryEventListener;
+import org.example.knockin.readmodel.repository.MemberCompositeQueryRepository;
+import org.example.knockin.readmodel.service.MemberCompositeQueryService;
 import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import org.example.knockin.util.service.RoommateScoreService;
 import org.junit.jupiter.api.AfterEach;
@@ -88,6 +91,9 @@ class MyRoomMateServiceImplTest {
 
     @Mock
     private MemberRepository memberRepository;
+
+    @Mock
+    private MemberCompositeQueryRepository memberCompositeQueryRepository;
 
     @Mock
     private RoommateScoreService roommateScoreService;
@@ -121,8 +127,11 @@ class MyRoomMateServiceImplTest {
     void setUpEvents() {
         deleteAlarmEvents.clear();
         eventContext = new AnnotationConfigApplicationContext();
+        eventContext.registerBean(MemberCompositeQueryEventListener.class,
+                () -> new MemberCompositeQueryEventListener(new MemberCompositeQueryService(
+                        memberCompositeQueryRepository, memberRepository, null)));
         eventContext.registerBean(MemberMateQueryEventListener.class,
-                () -> new MemberMateQueryEventListener(new MemberMateQueryService(memberRepository, basicInformationService)));
+                () -> new MemberMateQueryEventListener(new MemberMateQueryService(memberRepository, basicInformationService, eventContext)));
         eventContext.addApplicationListener(event -> {
             if (event instanceof PayloadApplicationEvent<?> payload
                     && payload.getPayload() instanceof RoommateDeleteAlarmEvent alarmEvent) {
@@ -133,7 +142,7 @@ class MyRoomMateServiceImplTest {
         eventContext.registerBean(ChattingScoreServiceImpl.class, () -> chattingScoreService);
         eventContext.register(ChattingScoreQueryEventListener.class, ChattingScoreQueryService.class);
         eventContext.registerBean(MemberChatQueryEventListener.class,
-                () -> new MemberChatQueryEventListener(new MemberChatQueryService(null, null, null, basicInformationService)));
+                () -> new MemberChatQueryEventListener(new MemberChatQueryService(null, null, null, eventContext)));
         eventContext.registerBean(MemberPrivacyEventListener.class,
                 () -> new MemberPrivacyEventListener(memberPrivacyService));
         eventContext.registerBean(RoommateScoreQueryEventListener.class,
@@ -258,7 +267,7 @@ class MyRoomMateServiceImplTest {
         );
 
         when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
-        when(basicInformationService.findChattingRoomBasicInfoRowByMemberId(opponentId)).thenReturn(basicInfoRow);
+        when(memberCompositeQueryRepository.findChatProfile(opponentId)).thenReturn(Optional.of(basicInfoRow));
         when(myRoommateScoreService.findByRoommateIdAndChattingScoreId(10L, 203L)).thenReturn(Optional.of(roommateScore));
         when(chattingScoreService.findByChattingRoomIdAndMemberId(100L, memberId)).thenReturn(Optional.of(chattingScore));
 
@@ -274,7 +283,7 @@ class MyRoomMateServiceImplTest {
         assertThat(response.getMyRoommateInfo().getMemberAge()).isEqualTo(DateUtils.calculateAge(opponentBirth));
         assertThat(response.getMyRoommateInfo().getGender()).isEqualTo(Gender.FEMALE);
         assertThat(response.getMyRoommateInfo().getMemberProfileImageUrl()).isEqualTo("opponent-profile.jpg");
-        verify(basicInformationService).findChattingRoomBasicInfoRowByMemberId(opponentId);
+        verify(memberCompositeQueryRepository).findChatProfile(opponentId);
         verify(myRoommateScoreService).findByRoommateIdAndChattingScoreId(10L, 203L);
         verify(roommateScoreService, never()).calculateSimpleScore(memberId, opponentId);
     }
@@ -295,7 +304,7 @@ class MyRoomMateServiceImplTest {
         );
 
         when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
-        when(basicInformationService.findChattingRoomBasicInfoRowByMemberId(opponentId)).thenReturn(basicInfoRow);
+        when(memberCompositeQueryRepository.findChatProfile(opponentId)).thenReturn(Optional.of(basicInfoRow));
         when(chattingScoreService.findByChattingRoomIdAndMemberId(100L, memberId)).thenReturn(Optional.empty());
         when(roommateScoreService.calculateSimpleScore(memberId, opponentId)).thenReturn(76);
 
@@ -312,8 +321,8 @@ class MyRoomMateServiceImplTest {
     void findMyRoommateFallsBackWhenChatScoreIsNotLinked() {
         when(myRoommateRepository.findWithRequiredByMemberId(1L))
                 .thenReturn(Optional.of(myRoommate(10L, 1L, 2L, 100L)));
-        when(basicInformationService.findChattingRoomBasicInfoRowByMemberId(2L))
-                .thenReturn(new ChattingRoomBasicInfoRow(2L, "상대방", LocalDate.of(2000, 1, 1), Gender.FEMALE, "profile.jpg"));
+        when(memberCompositeQueryRepository.findChatProfile(2L)).thenReturn(Optional.of(
+                new ChattingRoomBasicInfoRow(2L, "상대방", LocalDate.of(2000, 1, 1), Gender.FEMALE, "profile.jpg")));
         when(chattingScoreService.findByChattingRoomIdAndMemberId(100L, 1L))
                 .thenReturn(Optional.of(ChattingScore.builder().id(203L).score(92).build()));
         when(myRoommateScoreService.findByRoommateIdAndChattingScoreId(10L, 203L))
@@ -346,8 +355,7 @@ class MyRoomMateServiceImplTest {
         Long opponentId = 2L;
         MyRoommate myRoommate = myRoommate(10L, memberId, opponentId, 100L);
         when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
-        when(basicInformationService.findChattingRoomBasicInfoRowByMemberId(opponentId))
-                .thenThrow(new BusinessException(MemberErrorCode.BASIC_INFO_NOT_FOUND));
+        when(memberCompositeQueryRepository.findChatProfile(opponentId)).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> myRoomMateService.findMyRoommate(memberId))
