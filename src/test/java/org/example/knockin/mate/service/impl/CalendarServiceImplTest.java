@@ -101,7 +101,8 @@ class CalendarServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        eventPublisher = new ChatEventTestPublisher(new MemberMateQueryEventListener(new MemberMateQueryService(memberRepository, null)));
+        eventPublisher = new ChatEventTestPublisher(new MemberMateQueryEventListener(
+                new MemberMateQueryService(memberRepository, null, null)));
         calendarService = new CalendarServiceImpl(
                 new RoommateCalendarCategoryServiceImpl(roommateCalendarCategoryRepository),
                 new RoommateCalendarServiceImpl(roommateCalendarRepository),

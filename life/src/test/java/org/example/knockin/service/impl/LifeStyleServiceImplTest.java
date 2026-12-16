@@ -12,6 +12,7 @@ import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.LifePatternErrorCode;
 import org.example.knockin.life.repository.LifePatternInformationRepository;
 import org.example.knockin.life.repository.LifePatternRepository;
+import org.example.knockin.life.repository.row.LifeStylePatternQueryRow;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -229,9 +230,9 @@ class LifeStyleServiceImplTest {
     void findLifeStylePatternSuccessTest() {
         // given
         Long id = 1L;
-        BoLifeStylePatternDetailDto.Response expected = BoLifeStylePatternDetailDto.Response.builder().id(id).name("흡연 여부").build();
-
-        given(lifePatternRepository.findLifeStylePattern(id)).willReturn(expected);
+        LifeStylePatternQueryRow row = new LifeStylePatternQueryRow(id, "흡연 여부", null, null,
+                1, LifePatternType.BOOLEAN, null, null, null, null);
+        given(lifePatternRepository.findLifeStylePattern(id)).willReturn(List.of(row));
 
         // when
         BoLifeStylePatternDetailDto.Response result = lifeStyleService.findLifeStylePattern(id);
@@ -275,16 +276,15 @@ class LifeStyleServiceImplTest {
     @DisplayName("라이프스타일 패턴 메타데이터 조회는 패턴 목록을 응답으로 감싸 반환한다")
     void findLifeStylePatternsWrapsPatternItems() {
         // given
-        MetaLifestylePatternsDto.Response.PatternItem item = MetaLifestylePatternsDto.Response.PatternItem.builder()
-                .id(1L).name("패턴").build();
-        given(lifePatternRepository.findLifeStylePatterns()).willReturn(List.of(item));
+        LifeStylePatternQueryRow row = new LifeStylePatternQueryRow(1L, "패턴", null, null,
+                1, LifePatternType.BOOLEAN, null, null, null, null);
+        given(lifePatternRepository.findLifeStylePatterns()).willReturn(List.of(row));
 
         // when
         MetaLifestylePatternsDto.Response result = lifeStyleService.findLifeStylePatterns();
 
         // then
         assertThat(result.getPatterns()).hasSize(1);
-        assertThat(result.getPatterns().get(0)).isSameAs(item);
         assertThat(result.getPatterns().get(0).getName()).isEqualTo("패턴");
     }
 }

@@ -2,7 +2,7 @@ package org.example.knockin.alarm.event;
 
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.alarm.service.impl.AccountNotificationService;
-import org.example.knockin.member.service.MemberStateActiveEvent;
+import org.example.knockin.member.event.MemberStateActiveEvent;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;

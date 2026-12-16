@@ -55,6 +55,8 @@ import org.example.knockin.member.service.impl.MemberChatQueryService;
 import org.example.knockin.member.service.impl.MemberInterestQueryService;
 import org.example.knockin.member.service.impl.MemberInterestServiceImpl;
 import org.example.knockin.member.service.impl.MemberMateQueryService;
+import org.example.knockin.member.event.MemberCompositeQueryEventListener;
+import org.example.knockin.member.service.MemberCompositeQueryService;
 import org.example.knockin.room.entity.RoomProfileType;
 import org.example.knockin.room.event.MatchingRoomProfilesQueryEvent;
 import org.example.knockin.room.event.MatchingRoomProfilesQueryEventListener;
@@ -98,6 +100,9 @@ class RoommateMatchingServiceImplTest {
     private MemberRepository memberRepository;
 
     @Mock
+    private MemberCompositeQueryService memberCompositeQueryRepository;
+
+    @Mock
     private MemberInterestRepository memberInterestRepository;
 
     @Mock
@@ -134,13 +139,14 @@ class RoommateMatchingServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        MemberLifePatternService memberLifePatternService = new MemberLifePatternService(memberLifePatternRepository, null, null, null);
+        MemberLifePatternService memberLifePatternService = new MemberLifePatternService(memberLifePatternRepository, null, null, null, null);
         PreferenceConditionServiceImpl preferenceConditionService = new PreferenceConditionServiceImpl(
                 null,
                 preferenceConditionRepository,
                 null,
                 null,
                 preferenceConditionWeightRepository,
+                null,
                 null,
                 null
         );
@@ -154,10 +160,12 @@ class RoommateMatchingServiceImplTest {
                 () -> new DeclarationServiceImpl(memberDeclarationRepository, null, eventContext));
         eventContext.register(MatchingRoomProfilesQueryEventListener.class, MatchingRoomProfilesQueryService.class,
                 MemberAuthenticationsQueryEventListener.class, MemberAuthenticationsQueryService.class, MemberReportRequestedEventListener.class);
+        eventContext.registerBean(MemberCompositeQueryEventListener.class,
+                () -> new MemberCompositeQueryEventListener(memberCompositeQueryRepository));
         eventContext.registerBean(MemberMateQueryEventListener.class,
-                () -> new MemberMateQueryEventListener(new MemberMateQueryService(memberRepository, null)));
+                () -> new MemberMateQueryEventListener(new MemberMateQueryService(memberRepository, null, eventContext)));
         eventContext.registerBean(MemberChatQueryEventListener.class,
-                () -> new MemberChatQueryEventListener(new MemberChatQueryService(memberRepository, null, null, null)));
+                () -> new MemberChatQueryEventListener(new MemberChatQueryService(memberRepository, null, null, eventContext)));
         eventContext.registerBean(MemberInterestEventListener.class,
                 () -> new MemberInterestEventListener(new MemberInterestQueryService(memberRepository, new MemberInterestServiceImpl(memberInterestRepository))));
         eventContext.registerBean(LifeChatQueryEventListener.class,
@@ -387,7 +395,7 @@ class RoommateMatchingServiceImplTest {
         LocalDate offerBirth = LocalDate.of(2000, 1, 1);
         LocalDate seekerBirth = LocalDate.of(1999, 5, 10);
 
-        when(memberRepository.findMatchingBasicRow(List.of(99L, viewerId), 3, null, viewerId))
+        when(memberCompositeQueryRepository.findMatchingBasicRow(List.of(99L, viewerId), 3, null, viewerId))
                 .thenReturn(List.of(
                         new MatchingBasicInfoRow(1L, "offer-profile.png", "오퍼", offerBirth, Gender.MALE, 101L, RoomProfileType.OFFER, false),
                         new MatchingBasicInfoRow(2L, "seeker-profile.png", "시커", seekerBirth, Gender.FEMALE, 102L, RoomProfileType.SEEKER, false),
@@ -467,7 +475,7 @@ class RoommateMatchingServiceImplTest {
         assertThat(seeker.getConditionWeights()).extracting(MatchListDto.ConditionWeight::getName).containsExactly("흡연");
         assertThat(seeker.getAuthentications()).containsExactly(AuthenticationType.COMPANY);
 
-        verify(memberRepository).findMatchingBasicRow(List.of(99L, viewerId), 3, null, viewerId);
+        verify(memberCompositeQueryRepository).findMatchingBasicRow(List.of(99L, viewerId), 3, null, viewerId);
         verify(roomOfferProfileService).findAllOfferProfileByMemberIdIn(List.of(1L, 2L));
         verify(roomSeekerProfileService).findAllSeekerProfileByMemberIdIn(List.of(1L, 2L));
         verify(authenticationRepository).findAcceptedByMemberIds(List.of(1L, 2L));
@@ -480,7 +488,7 @@ class RoommateMatchingServiceImplTest {
         Long viewerId = 10L;
         MatchListDto.Request request = new MatchListDto.Request();
         request.setSize(20);
-        when(memberRepository.findMatchingBasicRow(List.of(viewerId), 21, null, viewerId))
+        when(memberCompositeQueryRepository.findMatchingBasicRow(List.of(viewerId), 21, null, viewerId))
                 .thenReturn(List.of());
 
         // When
@@ -489,7 +497,7 @@ class RoommateMatchingServiceImplTest {
         // Then
         assertThat(response.getContent()).isEmpty();
         assertThat(response.hasNext()).isFalse();
-        verify(memberRepository).findMatchingBasicRow(List.of(viewerId), 21, null, viewerId);
+        verify(memberCompositeQueryRepository).findMatchingBasicRow(List.of(viewerId), 21, null, viewerId);
         verifyNoInteractions(
                 roomOfferProfileService,
                 roomSeekerProfileService,
@@ -507,7 +515,7 @@ class RoommateMatchingServiceImplTest {
         MatchListDto.Request request = new MatchListDto.Request();
         request.setSize(1);
 
-        when(memberRepository.findMatchingBasicRow(List.of(), 2, null, null))
+        when(memberCompositeQueryRepository.findMatchingBasicRow(List.of(), 2, null, null))
                 .thenReturn(List.of(new MatchingBasicInfoRow(
                         1L,
                         "offer-profile.png",
@@ -544,7 +552,7 @@ class RoommateMatchingServiceImplTest {
         MatchListDto.Request request = new MatchListDto.Request();
         request.setLikedOnly(true);
         request.setSize(20);
-        when(memberRepository.findMatchingBasicRow(
+        when(memberCompositeQueryRepository.findMatchingBasicRow(
                 List.of(requesterId), 21, requesterId, requesterId))
                 .thenReturn(List.of());
 
@@ -552,7 +560,7 @@ class RoommateMatchingServiceImplTest {
                 roommateMatchingService.findMatchingList(requesterId, request);
 
         assertThat(response).isEmpty();
-        verify(memberRepository).findMatchingBasicRow(
+        verify(memberCompositeQueryRepository).findMatchingBasicRow(
                 List.of(requesterId), 21, requesterId, requesterId);
     }
 
@@ -578,7 +586,7 @@ class RoommateMatchingServiceImplTest {
         Long requesterId = 10L;
         LocalDate birth = LocalDate.of(2000, 1, 1);
 
-        when(memberRepository.findMatchingBasicRowById(targetMemberId))
+        when(memberCompositeQueryRepository.findMatchingBasicRowById(targetMemberId))
                 .thenReturn(Optional.of(new MatchingBasicInfoRow(
                         targetMemberId,
                         "offer-profile.png",
@@ -641,7 +649,7 @@ class RoommateMatchingServiceImplTest {
         Long targetMemberId = 2L;
         LocalDate birth = LocalDate.of(1999, 5, 10);
 
-        when(memberRepository.findMatchingBasicRowById(targetMemberId))
+        when(memberCompositeQueryRepository.findMatchingBasicRowById(targetMemberId))
                 .thenReturn(Optional.of(new MatchingBasicInfoRow(
                         targetMemberId,
                         "seeker-profile.png",
@@ -691,7 +699,7 @@ class RoommateMatchingServiceImplTest {
     void findMatchingDetailReturnsMineTrueForTargetMember() {
         // Given
         Long memberId = 1L;
-        when(memberRepository.findMatchingBasicRowById(memberId))
+        when(memberCompositeQueryRepository.findMatchingBasicRowById(memberId))
                 .thenReturn(Optional.of(new MatchingBasicInfoRow(
                         memberId,
                         "profile.png",
@@ -725,7 +733,7 @@ class RoommateMatchingServiceImplTest {
     void findMatchingDetailThrowsWhenTargetMemberDoesNotExist() {
         // Given
         Long targetMemberId = 999L;
-        when(memberRepository.findMatchingBasicRowById(targetMemberId)).thenReturn(Optional.empty());
+        when(memberCompositeQueryRepository.findMatchingBasicRowById(targetMemberId)).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> roommateMatchingService.findMatchingDetail(targetMemberId, 10L))
@@ -807,7 +815,7 @@ class RoommateMatchingServiceImplTest {
     void matchingListPropagatesScoreFailure() {
         MatchListDto.Request request = new MatchListDto.Request();
         request.setSize(1);
-        when(memberRepository.findMatchingBasicRow(List.of(10L), 2, null, 10L))
+        when(memberCompositeQueryRepository.findMatchingBasicRow(List.of(10L), 2, null, 10L))
                 .thenReturn(List.of(new MatchingBasicInfoRow(1L, "profile.png", "대상",
                         LocalDate.of(2000, 1, 1), Gender.MALE, null, null, false)));
         IllegalStateException failure = new IllegalStateException("궁합 계산 실패");
@@ -822,7 +830,7 @@ class RoommateMatchingServiceImplTest {
     void matchingListPreservesCandidatesWithoutScores() {
         MatchListDto.Request request = new MatchListDto.Request();
         request.setSize(1);
-        when(memberRepository.findMatchingBasicRow(List.of(), 2, null, null))
+        when(memberCompositeQueryRepository.findMatchingBasicRow(List.of(), 2, null, null))
                 .thenReturn(List.of(new MatchingBasicInfoRow(1L, "profile.png", "대상",
                         LocalDate.of(2000, 1, 1), Gender.MALE, null, null, false)));
         when(roommateScoreService.calculateScores(null, List.of(1L))).thenReturn(null);

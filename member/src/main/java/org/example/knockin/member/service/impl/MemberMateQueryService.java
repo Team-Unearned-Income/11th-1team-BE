@@ -8,6 +8,8 @@ import org.example.knockin.global.exception.MemberErrorCode;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.row.MatchingBasicInfoRow;
 import org.example.knockin.member.repository.row.MemberWithNameRow;
+import org.example.knockin.member.event.MemberCompositeQueryEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MemberMateQueryService {
     private final MemberRepository memberRepository;
     private final BasicInformationServiceImpl basicInformationService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public Long requireMemberId(Long memberId) {
         return memberRepository.findById(memberId)
@@ -32,11 +35,11 @@ public class MemberMateQueryService {
     }
 
     public List<MatchingBasicInfoRow> findMatchingMembers(List<Long> excludeMemberIds, int limit, Long likedByMemberId, Long requesterId) {
-        return List.copyOf(memberRepository.findMatchingBasicRow(excludeMemberIds,
-                limit, likedByMemberId, requesterId));
+        return new MemberCompositeQueryEvent.MatchingCandidates(excludeMemberIds, limit,
+                likedByMemberId, requesterId).publish(eventPublisher);
     }
 
     public Optional<MatchingBasicInfoRow> findMatchingMember(Long memberId) {
-        return memberRepository.findMatchingBasicRowById(memberId);
+        return new MemberCompositeQueryEvent.MatchingCandidate(memberId).publish(eventPublisher);
     }
 }

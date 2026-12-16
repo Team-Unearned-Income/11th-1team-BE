@@ -27,6 +27,10 @@ public class ChatRoommateQueryService {
         return myRoommateRepository.findWithRequiredByMemberId(memberId).isPresent();
     }
 
+    public List<Long> findRoommateMemberIds(List<Long> memberIds) {
+        return List.copyOf(myRoommateRepository.findActiveMemberIds(memberIds));
+    }
+
     public List<RoommateRequestDto.RoommateMatchingRequiredInfo> findRequests(Long chatRoomId) {
         return List.copyOf(matchingRequiredService.findRequiredDto(chatRoomId));
     }

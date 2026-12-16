@@ -17,11 +17,16 @@ import org.example.knockin.mate.event.ChatRoommateEventListener;
 import org.example.knockin.mate.service.impl.ChatRoommateQueryService;
 import org.example.knockin.mate.service.impl.RoommateMatchingRequiredServiceImpl;
 import org.example.knockin.member.event.MemberChatQueryEventListener;
+import org.example.knockin.member.event.MemberCompositeQueryEventListener;
+import org.example.knockin.member.repository.MemberCompositeQueryRepository;
+import org.example.knockin.member.service.MemberCompositeQueryService;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
 import org.example.knockin.member.service.impl.MemberChatQueryService;
 import org.example.knockin.meta.event.ChatFileEventListener;
+import org.example.knockin.meta.event.FileMetadataQueryEventListener;
 import org.example.knockin.meta.repository.FileRepository;
 import org.example.knockin.meta.service.impl.ChatFileService;
+import org.example.knockin.meta.service.impl.FileMetadataQueryService;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -30,6 +35,9 @@ import org.springframework.context.annotation.Import;
 @TestConfiguration
 @Import({ChatRoomMessageServiceImpl.class, ChattingRequiredServiceImpl.class, ChattingRoomServiceImpl.class,
         MemberChatQueryEventListener.class, MemberChatQueryService.class, BasicInformationServiceImpl.class,
+        MemberCompositeQueryEventListener.class, MemberCompositeQueryService.class,
+        MemberCompositeQueryRepository.class,
+        FileMetadataQueryEventListener.class, FileMetadataQueryService.class,
         BoardChatQueryEventListener.class, ChatRoommateEventListener.class, ChatRoommateQueryService.class,
         RoommateMatchingRequiredServiceImpl.class})
 public class ChatRepositoryEventConfiguration {

@@ -820,10 +820,12 @@ class RoommateBoardRepositoryTest {
         // Given
         Member member = persistMember("provider-detail-lifestyles");
         LifePattern sleepPattern = persistLifePattern("취침", LifePatternType.SCALE, 2);
-        persistLifePatternFile(sleepPattern, persistFile("sleep.png"));
+        File sleepImage = persistFile("sleep.png");
+        persistLifePatternFile(sleepPattern, sleepImage);
         persistMemberLifePattern(member, persistLifePatternInformation(sleepPattern, "23:00", "일찍 자요"));
         LifePattern visitorPattern = persistLifePattern("방문객", LifePatternType.SINGLE_CHOICE, 1);
-        persistLifePatternFile(visitorPattern, persistFile("visitor.png"));
+        File visitorImage = persistFile("visitor.png");
+        persistLifePatternFile(visitorPattern, visitorImage);
         persistMemberLifePattern(member, persistLifePatternInformation(visitorPattern, "가끔", "가끔 방문해요"));
         entityManager.flush();
         entityManager.clear();
@@ -846,13 +848,14 @@ class RoommateBoardRepositoryTest {
                     assertThat(lifeStyle.value()).isEqualTo("23:00");
                     assertThat(lifeStyle.description()).isEqualTo("일찍 자요");
                     assertThat(lifeStyle.type()).isEqualTo(LifePatternType.SCALE);
-                    assertThat(lifeStyle.imageUrl()).isEqualTo("sleep.png");
+                    assertThat(lifeStyle.imageUrl()).isNull();
+                    assertThat(lifeStyle.imageFileId()).isEqualTo(sleepImage.getId());
                 });
         assertThat(matchingRows)
-                .extracting(MatchingLifestyleRow::name, MatchingLifestyleRow::imageUrl)
+                .extracting(MatchingLifestyleRow::name, MatchingLifestyleRow::imageFileId)
                 .containsExactly(
-                        Tuple.tuple("방문객", "visitor.png"),
-                        Tuple.tuple("취침", "sleep.png")
+                        Tuple.tuple("방문객", visitorImage.getId()),
+                        Tuple.tuple("취침", sleepImage.getId())
                 );
     }
 
@@ -862,7 +865,8 @@ class RoommateBoardRepositoryTest {
         // Given
         Member member = persistMember("provider-detail-conditions");
         LifePattern smokingPattern = persistLifePattern("흡연", LifePatternType.BOOLEAN);
-        persistLifePatternFile(smokingPattern, persistFile("smoking.png"));
+        File smokingImage = persistFile("smoking.png");
+        persistLifePatternFile(smokingPattern, smokingImage);
         persistPreferenceCondition(member, persistLifePatternInformation(smokingPattern, "비흡연", "비흡연 선호"));
         entityManager.flush();
         entityManager.clear();
@@ -881,10 +885,14 @@ class RoommateBoardRepositoryTest {
                     assertThat(condition.value()).isEqualTo("비흡연");
                     assertThat(condition.description()).isEqualTo("비흡연 선호");
                     assertThat(condition.type()).isEqualTo(LifePatternType.BOOLEAN);
-                    assertThat(condition.imageUrl()).isEqualTo("smoking.png");
+                    assertThat(condition.imageUrl()).isNull();
+                    assertThat(condition.imageFileId()).isEqualTo(smokingImage.getId());
                 });
         assertThat(matchingRows).singleElement()
-                .satisfies(row -> assertThat(row.imageUrl()).isEqualTo("smoking.png"));
+                .satisfies(row -> {
+                    assertThat(row.imageUrl()).isNull();
+                    assertThat(row.imageFileId()).isEqualTo(smokingImage.getId());
+                });
     }
 
     @Test
@@ -894,8 +902,10 @@ class RoommateBoardRepositoryTest {
         Member member = persistMember("provider-detail-condition-weights");
         LifePattern sleepPattern = persistLifePattern("취침", LifePatternType.SCALE, 2);
         LifePattern noisePattern = persistLifePattern("소음", LifePatternType.SCALE, 1);
-        persistLifePatternFile(sleepPattern, persistFile("sleep.png"));
-        persistLifePatternFile(noisePattern, persistFile("noise.png"));
+        File sleepImage = persistFile("sleep.png");
+        File noiseImage = persistFile("noise.png");
+        persistLifePatternFile(sleepPattern, sleepImage);
+        persistLifePatternFile(noisePattern, noiseImage);
         persistPreferenceConditionWeight(member, sleepPattern);
         persistPreferenceConditionWeight(member, noisePattern);
         entityManager.flush();
@@ -916,14 +926,14 @@ class RoommateBoardRepositoryTest {
                 .extracting(MatchingPreferenceConditionWeightRow::conditionWeightId)
                 .doesNotContainNull();
         assertThat(conditionWeights)
-                .extracting(MatchingPreferenceConditionWeightRow::imageUrl)
-                .containsExactlyInAnyOrder("sleep.png", "noise.png");
+                .extracting(MatchingPreferenceConditionWeightRow::imageFileId)
+                .containsExactlyInAnyOrder(sleepImage.getId(), noiseImage.getId());
         assertThat(matchingRows)
                 .extracting(MatchingPreferenceConditionWeightRow::name,
-                        MatchingPreferenceConditionWeightRow::imageUrl)
+                        MatchingPreferenceConditionWeightRow::imageFileId)
                 .containsExactlyInAnyOrder(
-                        Tuple.tuple("취침", "sleep.png"),
-                        Tuple.tuple("소음", "noise.png")
+                        Tuple.tuple("취침", sleepImage.getId()),
+                        Tuple.tuple("소음", noiseImage.getId())
                 );
     }
 

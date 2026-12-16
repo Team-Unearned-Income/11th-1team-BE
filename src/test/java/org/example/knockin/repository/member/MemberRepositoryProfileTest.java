@@ -5,6 +5,13 @@ import java.time.LocalDateTime;
 import org.example.knockin.global.config.QueryDslConfig;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.meta.entity.Region;
+import org.example.knockin.meta.event.RegionFullNameQueryEvent;
+import org.example.knockin.meta.event.RegionHierarchyQueryEvent;
+import org.example.knockin.room.repository.RoomProfileRepository;
+import org.example.knockin.room.repository.OfferRoomTypeRepository;
+import org.example.knockin.room.repository.RoomSeekerProfileRegionRepository;
+import org.example.knockin.room.repository.SeekerRoomTypeRepository;
+import org.example.knockin.room.service.impl.MemberRoomProfileQueryService;
 import org.example.knockin.room.entity.RoomSeekerProfile;
 import org.example.knockin.room.entity.RoomSeekerProfileRegion;
 import org.junit.jupiter.api.DisplayName;
@@ -22,7 +29,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MemberRepositoryProfileTest {
 
     @Autowired
-    private MemberRepository memberRepository;
+    private RoomProfileRepository roomProfileRepository;
+
+    @Autowired
+    private OfferRoomTypeRepository offerRoomTypeRepository;
+
+    @Autowired
+    private SeekerRoomTypeRepository seekerRoomTypeRepository;
+
+    @Autowired
+    private RoomSeekerProfileRegionRepository roomSeekerProfileRegionRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -53,9 +69,20 @@ class MemberRepositoryProfileTest {
         entityManager.flush();
         entityManager.clear();
 
-        assertThat(memberRepository.findRegionBySeeker(seeker)).singleElement().satisfies(region -> {
-            assertThat(region.getRegionId()).isEqualTo(neighborhood.getId());
-            assertThat(region.getRegion()).isEqualTo("서울 강남구 역삼동");
+        MemberRoomProfileQueryService service = new MemberRoomProfileQueryService(roomProfileRepository,
+                offerRoomTypeRepository, seekerRoomTypeRepository, roomSeekerProfileRegionRepository, event -> {
+                    if (event instanceof RegionHierarchyQueryEvent query) {
+                        query.complete(java.util.Map.of(neighborhood.getId(), new RegionHierarchyQueryEvent.Info() {
+                            @Override public Long id() { return neighborhood.getId(); }
+                            @Override public String name() { return "역삼동"; }
+                            @Override public String parentName() { return "강남구"; }
+                            @Override public String grandParentName() { return "서울"; }
+                        }));
+                    }
+                });
+        assertThat(service.findByMemberId(1L).orElseThrow().regions()).singleElement().satisfies(region -> {
+            assertThat(region.id()).isEqualTo(neighborhood.getId());
+            assertThat(region.fullName()).isEqualTo("서울 강남구 역삼동");
         });
     }
 }
