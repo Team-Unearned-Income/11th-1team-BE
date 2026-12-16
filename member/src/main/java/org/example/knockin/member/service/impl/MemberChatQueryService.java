@@ -10,12 +10,13 @@ import org.example.knockin.member.event.MemberActiveValidationEvent;
 import org.example.knockin.member.event.MemberBlockQueryEvent;
 import org.example.knockin.member.event.MemberChatProfileQueryEvent;
 import org.example.knockin.member.event.MemberChatProfilesQueryEvent;
+import org.example.knockin.member.event.MemberCompositeQueryEvent;
 import org.example.knockin.member.event.MemberExistsQueryEvent;
 import org.example.knockin.member.repository.BlockRepository;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.StateRepository;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
-import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,7 +27,7 @@ public class MemberChatQueryService {
     private final MemberRepository memberRepository;
     private final StateRepository stateRepository;
     private final BlockRepository blockRepository;
-    private final BasicInformationServiceImpl basicInformationService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public Long requireMemberId(Long memberId) {
         return memberRepository.findById(memberId)
@@ -45,11 +46,12 @@ public class MemberChatQueryService {
     }
 
     public ChattingRoomBasicInfoRow findChatProfile(Long memberId) {
-        return basicInformationService.findChattingRoomBasicInfoRowByMemberId(memberId);
+        return new MemberCompositeQueryEvent.ChatProfile(memberId).publish(eventPublisher)
+                .orElseThrow(() -> new BusinessException(MemberErrorCode.BASIC_INFO_NOT_FOUND));
     }
 
     public List<ChattingRoomBasicInfoRow> findChatProfiles(List<Long> memberIds) {
-        return List.copyOf(basicInformationService.findChattingRoomBasicInfoRows(memberIds));
+        return new MemberCompositeQueryEvent.ChatProfiles(memberIds).publish(eventPublisher);
     }
 
     public List<Long> findExistingIds(List<Long> memberIds) {
