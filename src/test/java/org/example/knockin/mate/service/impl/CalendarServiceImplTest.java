@@ -19,9 +19,11 @@ import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.MyRoommateErrorCode;
 import org.example.knockin.mate.dto.CalendarDto;
 import org.example.knockin.mate.dto.CalendarEditDto;
+import org.example.knockin.mate.dto.DailyCalendarMemberDto;
 import org.example.knockin.mate.dto.MyRoommateCalendarDetailDto;
 import org.example.knockin.mate.dto.MyRoommateDailyCalendarListDto;
 import org.example.knockin.mate.dto.MyRoommateMonthlyCalendarListDto;
+import org.example.knockin.mate.dto.MyRoommateUpcomingCalendarListDto;
 import org.example.knockin.mate.dto.RepeatCalendarDto;
 import org.example.knockin.mate.dto.RepeatCalendarModifyDto;
 import org.example.knockin.mate.dto.RepeatCalendarModifyType;
@@ -45,6 +47,7 @@ import org.example.knockin.mate.repository.row.DailyCalendarMemberRow;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
 import org.example.knockin.mate.repository.row.RepeatCalendarExcludeRow;
+import org.example.knockin.mate.repository.row.UpcomingCalendarRow;
 import org.example.knockin.mate.service.impl.CalendarServiceImpl;
 import org.example.knockin.mate.service.impl.ExcludeRoommateCalendarServiceImpl;
 import org.example.knockin.mate.service.impl.RepeatRoommateCalendarServiceImpl;
@@ -540,6 +543,81 @@ class CalendarServiceImplTest {
                         tuple(100L, from, from, true, "#FFFFFF"),
                         tuple(200L, from, from, true, "#0000FF")
                 );
+    }
+
+    @Test
+    @DisplayName("다가오는 일정은 제외 회차를 거른 뒤 회차 시작 시각과 ID순으로 개수를 제한하고 담당자를 한 번만 조회한다")
+    void upcomingLimitsActualOccurrencesAndLoadsMembersForSelectedCalendars() {
+        MyRoommate myRoommate = myRoommate(10L, 1L, 2L);
+        LocalDate start = LocalDate.of(2028, 2, 25);
+        LocalDateTime from = start.atStartOfDay();
+        LocalDateTime monthly = LocalDateTime.of(2028, 1, 29, 9, 0);
+        LocalDateTime weekly = from.minusWeeks(2);
+        given(roommateCalendarRepository.findUpcomingCalendarList(10L, from, from.plusDays(14)))
+                .willReturn(List.of(
+                        new UpcomingCalendarRow(300L, "제외 회차", monthly, monthly.plusHours(1), null,
+                                30L, null, RepeatType.MONTHLY),
+                        new UpcomingCalendarRow(200L, "청소", weekly, weekly, "#0000FF",
+                                20L, from.plusWeeks(1), RepeatType.WEEKLY),
+                        new UpcomingCalendarRow(100L, "장보기", from, from.plusHours(1), "#FF0000", null, null, null),
+                        new UpcomingCalendarRow(400L, "후순위", from.plusDays(8), from.plusDays(8), null, null, null, null)
+                ));
+        given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(30L, 20L)))
+                .willReturn(List.of(new RepeatCalendarExcludeRow(30L, monthly.plusMonths(1))));
+        given(roommateCalendarMemberRepository.findDailyCalendarMembers(List.of(100L, 200L)))
+                .willReturn(List.of(new DailyCalendarMemberRow(100L, 1L),
+                        new DailyCalendarMemberRow(200L, 1L), new DailyCalendarMemberRow(200L, 2L)));
+        given(memberRepository.findAllWithNameRowById(List.of(1L, 2L)))
+                .willReturn(List.of(new MemberWithNameRow(1L, "종민"), new MemberWithNameRow(2L, "수현")));
+
+        var response = calendarService.findUpcomingList(myRoommate, start, start.plusDays(13), 3);
+
+        List<DailyCalendarMemberDto> shoppingMembers = List.of(new DailyCalendarMemberDto(100L, 1L, "종민"));
+        List<DailyCalendarMemberDto> cleaningMembers = List.of(
+                new DailyCalendarMemberDto(200L, 1L, "종민"), new DailyCalendarMemberDto(200L, 2L, "수현"));
+        assertThat(response.getCalendars()).containsExactly(
+                new MyRoommateUpcomingCalendarListDto.CalendarItem(100L, "장보기", start, "#FF0000", shoppingMembers),
+                new MyRoommateUpcomingCalendarListDto.CalendarItem(200L, "청소", start, "#0000FF", cleaningMembers),
+                new MyRoommateUpcomingCalendarListDto.CalendarItem(200L, "청소", start.plusWeeks(1), "#0000FF", cleaningMembers)
+        );
+        verify(roommateCalendarMemberRepository).findDailyCalendarMembers(List.of(100L, 200L));
+    }
+
+    @Test
+    @DisplayName("다가오는 일정은 전날부터 이어진 회차를 제외하고 종료일의 회차를 포함한다")
+    void upcomingIncludesOnlyStartsInRangeAndHonorsSmallerCount() {
+        MyRoommate myRoommate = myRoommate(10L, 1L, 2L);
+        LocalDate start = LocalDate.of(2028, 2, 28);
+        LocalDateTime from = start.atStartOfDay();
+        LocalDateTime previous = from.minusWeeks(2).minusHours(1);
+        LocalDateTime lastDay = from.plusDays(1).plusHours(22);
+        given(roommateCalendarRepository.findUpcomingCalendarList(10L, from, from.plusDays(2)))
+                .willReturn(List.of(
+                        new UpcomingCalendarRow(1L, "전날", previous, previous.plusHours(2), null, 10L, null, RepeatType.BI_WEEKLY),
+                        new UpcomingCalendarRow(2L, "늦은 일정", lastDay.plusHours(1), lastDay.plusHours(2), null, null, null, null),
+                        new UpcomingCalendarRow(3L, "종료일", lastDay, lastDay.plusHours(1), null, null, null, null)
+                ));
+
+        var response = calendarService.findUpcomingList(myRoommate, start, start.plusDays(1), 1);
+
+        assertThat(response.getCalendars()).singleElement().satisfies(item -> {
+            assertThat(item.getCalendarId()).isEqualTo(3L);
+            assertThat(item.getTargetDate()).isEqualTo(start.plusDays(1));
+            assertThat(item.getCalendarMembers()).isEmpty();
+        });
+    }
+
+    @Test
+    @DisplayName("다가오는 회차가 없으면 빈 목록을 반환하고 담당자를 조회하지 않는다")
+    void upcomingSkipsMemberLookupWhenNoOccurrenceExists() {
+        MyRoommate myRoommate = myRoommate(10L, 1L, 2L);
+        LocalDate day = LocalDate.of(2028, 2, 29);
+        LocalDateTime january = LocalDate.of(2028, 1, 31).atStartOfDay();
+        given(roommateCalendarRepository.findUpcomingCalendarList(10L, day.atStartOfDay(), day.plusDays(1).atStartOfDay()))
+                .willReturn(List.of(new UpcomingCalendarRow(1L, "매월 31일", january, january, null, 10L, null, RepeatType.MONTHLY)));
+
+        assertThat(calendarService.findUpcomingList(myRoommate, day, day, 3).getCalendars()).isEmpty();
+        verifyNoInteractions(roommateCalendarMemberRepository, memberRepository);
     }
 
     @Test

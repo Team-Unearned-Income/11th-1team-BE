@@ -3,16 +3,20 @@ package org.example.knockin.mate.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.global.api.CommonResponse;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
 import org.example.knockin.mate.dto.*;
 import org.example.knockin.mate.dto.HouseRuleDto.Response;
 import org.example.knockin.mate.service.impl.MyRoomMateServiceImpl;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -109,6 +113,22 @@ public class RoomMatesController {
             @RequestParam Integer day
     ) {
         MyRoommateDailyCalendarListDto.Response response = myRoomMateService.findDailyCalendarList(details.getMemberId(), year, month, day);
+        return CommonResponse.status(HttpStatus.OK).body(response);
+    }
+
+    @GetMapping("/me/calendar/upcoming")
+    @Operation(
+            summary = "내 룸메이트 다가오는 일정 목록 조회",
+            description = "시작일과 종료일을 포함한 최대 14일 중 오늘(한국 시간)부터 시작하는 일정을 시간순으로 조회합니다. count는 1~3이며 기본값은 3입니다."
+    )
+    public CommonResponse<MyRoommateUpcomingCalendarListDto.Response> findUpcomingCalendarList(
+            @AuthenticationPrincipal PrincipalDetails details,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(defaultValue = "3") @Min(1) @Max(3) Integer count
+    ) {
+        MyRoommateUpcomingCalendarListDto.Response response = myRoomMateService.findUpcomingCalendarList(
+                details.getMemberId(), startDate, endDate, count);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 

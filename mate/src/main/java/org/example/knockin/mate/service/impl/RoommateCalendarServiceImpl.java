@@ -13,6 +13,7 @@ import org.example.knockin.mate.repository.RoommateCalendarRepository;
 import org.example.knockin.mate.repository.row.CalendarDetailRow;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
+import org.example.knockin.mate.repository.row.UpcomingCalendarRow;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -51,5 +52,9 @@ public class RoommateCalendarServiceImpl {
 
     public List<MonthlyCalendarRow> findMonthlyCalendarList(Long myRoommateId, LocalDateTime from, LocalDateTime to) {
         return roommateCalendarRepository.findMonthlyCalendarList(myRoommateId, from, to);
+    }
+
+    public List<UpcomingCalendarRow> findUpcomingCalendarList(Long myRoommateId, LocalDateTime from, LocalDateTime to) {
+        return roommateCalendarRepository.findUpcomingCalendarList(myRoommateId, from, to);
     }
 }
