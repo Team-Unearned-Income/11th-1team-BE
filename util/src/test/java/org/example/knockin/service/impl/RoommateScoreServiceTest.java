@@ -3,14 +3,11 @@ package org.example.knockin.service.impl;
 import org.example.knockin.life.dto.MatchingPreferencesDto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.assertj.core.groups.Tuple;
 import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.global.exception.BusinessException;
@@ -22,9 +19,7 @@ import org.example.knockin.life.repository.row.LifePatternInformationValueRow;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeightRow;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.entity.MemberRole;
-import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.member.event.ExistingMemberIdsQueryEvent;
 import org.example.knockin.util.dto.Compatibility;
 import org.example.knockin.util.service.impl.BooleanScoreCalc;
 import org.example.knockin.util.service.impl.JavaRoommateScoreService;
@@ -46,6 +41,7 @@ class RoommateScoreServiceTest {
     private final Map<Long, List<MatchingLifestyleRow>> snapshotLifestyles = new HashMap<>();
     private final Map<Long, MatchingPreferencesQueryEvent.Details> snapshotPreferences = new HashMap<>();
     private final List<Object> publishedEvents = new ArrayList<>();
+    private List<Long> existingMemberIds = List.of(1L, 2L);
     private final ApplicationEventPublisher publisher = this::handle;
 
     private JavaRoommateScoreService roommateScoreService;
@@ -219,15 +215,10 @@ class RoommateScoreServiceTest {
     }
 
     @Test
-    @DisplayName("V2는 회원 Repository로 대상을 조회하고 선호조건을 우선하여 계산한다")
+    @DisplayName("V2는 회원 조회 이벤트로 대상을 조회하고 선호조건을 우선하여 계산한다")
     void v2CalculatesScoresUsingExistingMembersAndPreferenceOverride() {
-        MemberRepository members = mock(MemberRepository.class);
         JavaRoommateScoreV2Service service = new JavaRoommateScoreV2Service(
-                publisher, List.of(new SingleChoiceScoreCalc()), members);
-        Member requester = member(1L);
-        Member target = member(2L);
-        when(members.findById(1L)).thenReturn(Optional.of(requester));
-        when(members.findAllById(List.of(2L, 99L))).thenReturn(List.of(target));
+                publisher, List.of(new SingleChoiceScoreCalc()));
         lifestyleResults.put(List.of(1L), List.of(lifestyle(1L, 11L, 101L, 1001L, "흡연", "NON_SMOKING", LifePatternType.SINGLE_CHOICE)));
         conditionResults.put(List.of(1L), List.of(condition(1L, 31L, 101L, 1002L, "흡연", "SMOKING", LifePatternType.SINGLE_CHOICE)));
         lifestyleResults.put(List.of(2L), List.of(lifestyle(2L, 21L, 101L, 1002L, "흡연", "SMOKING", LifePatternType.SINGLE_CHOICE)));
@@ -242,22 +233,21 @@ class RoommateScoreServiceTest {
     @Test
     @DisplayName("V2는 요청 회원이 없으면 기존 회원 없음 오류를 유지한다")
     void v2RejectsMissingRequester() {
-        MemberRepository members = mock(MemberRepository.class);
         JavaRoommateScoreV2Service service = new JavaRoommateScoreV2Service(
-                publisher, List.of(), members);
-        when(members.findById(1L)).thenReturn(Optional.empty());
+                publisher, List.of());
+        existingMemberIds = List.of();
 
         assertThatThrownBy(() -> service.calculateScore(1L, 2L))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.MEMBER_NOT_FOUND);
-        assertThat(publishedEvents).isEmpty();
+        assertThat(publishedEvents).hasSize(1);
     }
 
     @Test
     @DisplayName("V2는 SCALE 범위와 중요항목을 반영하고 대상에 없는 항목은 0점으로 계산한다")
     void v2PreservesScaleWeightsAndMissingPatterns() {
         JavaRoommateScoreV2Service service = new JavaRoommateScoreV2Service(
-                publisher, List.of(new ScaleScoreCalc(publisher), new BooleanScoreCalc()), mock(MemberRepository.class));
+                publisher, List.of(new ScaleScoreCalc(publisher), new BooleanScoreCalc()));
         valueResults.put(List.of(1000L), List.of(
                 new LifePatternInformationValueRow(1000L, "1"),
                 new LifePatternInformationValueRow(1000L, "5")));
@@ -328,17 +318,11 @@ class RoommateScoreServiceTest {
         );
     }
 
-    private Member member(Long id) {
-        return Member.builder()
-                .id(id)
-                .providerId("provider-" + id)
-                .role(MemberRole.USER)
-                .build();
-    }
-
     private void handle(Object event) {
         publishedEvents.add(event);
-        if (event instanceof MatchingLifestylesQueryEvent query) {
+        if (event instanceof ExistingMemberIdsQueryEvent query) {
+            query.complete(query.getMemberIds().stream().filter(existingMemberIds::contains).toList());
+        } else if (event instanceof MatchingLifestylesQueryEvent query) {
             query.complete(lifestyleResults.getOrDefault(query.getMemberIds(), List.of()));
         } else if (event instanceof MatchingLifestylesQueryEvent.ForScore query) {
             query.complete(lifestyleResults.getOrDefault(query.getMemberIds(), List.of()));

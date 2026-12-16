@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface AuthenticationRepository extends JpaRepository<Authentication, Long>, AuthenticationRepositoryCustom {
+    List<Authentication> findByMemberId(Long memberId);
+    List<Authentication> findByMemberIdIn(List<Long> memberIds);
     List<Authentication> findByMemberIdAndIsDeletedAndIsAccepted(Long memberId, Boolean isDeleted, Boolean isAccepted);
 
     List<Authentication> findByMemberIdAndIsDeletedAndIsAcceptedAndType(Long memberId, Boolean isDeleted, Boolean isAccepted, AuthenticationType type);

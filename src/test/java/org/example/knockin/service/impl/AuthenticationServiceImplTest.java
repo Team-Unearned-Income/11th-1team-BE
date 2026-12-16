@@ -266,6 +266,7 @@ class AuthenticationServiceImplTest {
         // given
         Pageable pageable = PageRequest.of(0, 10);
         BoVerificationApproveListDto.Response.EmployeeAuthItem item = new BoVerificationApproveListDto.Response.EmployeeAuthItem();
+        ReflectionTestUtils.setField(item, "id", 1L);
         given(authenticationRepository.findVerificationApproves(pageable)).willReturn(List.of(item));
 
         // when
@@ -281,6 +282,7 @@ class AuthenticationServiceImplTest {
         // given
         Pageable pageable = PageRequest.of(0, 10);
         BoVerificationCancelListDto.Response.EmployeeAuthItem item = new BoVerificationCancelListDto.Response.EmployeeAuthItem();
+        ReflectionTestUtils.setField(item, "id", 1L);
         given(authenticationRepository.findVerificationCancels(pageable)).willReturn(List.of(item));
 
         // when
@@ -296,6 +298,7 @@ class AuthenticationServiceImplTest {
         // given
         Pageable pageable = PageRequest.of(0, 10);
         BoVerificationWaitingListDto.Response.EmployeeAuthItem item = new BoVerificationWaitingListDto.Response.EmployeeAuthItem();
+        ReflectionTestUtils.setField(item, "id", 1L);
         given(authenticationRepository.findVerificationsList(pageable)).willReturn(List.of(item));
 
         // when
@@ -311,6 +314,7 @@ class AuthenticationServiceImplTest {
         // given
         Long id = 1L;
         BoVerificationWaitingDetailDto.Response detail = new BoVerificationWaitingDetailDto.Response();
+        ReflectionTestUtils.setField(detail, "id", id);
         detail.setCreateAt(LocalDateTime.now().minusDays(5));
 
         given(authenticationRepository.findVerifications(id)).willReturn(detail);

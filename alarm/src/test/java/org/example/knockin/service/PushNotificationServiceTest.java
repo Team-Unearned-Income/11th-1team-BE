@@ -13,7 +13,6 @@ import org.example.knockin.alarm.repository.AlarmSettingRepository;
 import org.example.knockin.alarm.service.impl.FcmServiceImpl;
 import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
 import org.example.knockin.global.entity.InquiryAlarmTemplate;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.event.MemberFcmTokenQueryEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,9 +45,10 @@ class PushNotificationServiceTest {
     @DisplayName("FCM 토큰이 있고 알림 설정이 활성화되어 있으면 푸시 알림을 전송한다")
     void sendPushNotificationWhenEnabled() {
         // given
-        Member receiver = member("fcm-token");
+        Long receiver = 1L;
+        givenTokenForMember(receiver, "fcm-token");
         given(alarmSettingRepository.existsByMemberIdAndAlarmSettingTypeAndIsEnabledTrue(
-                receiver.getId(),
+                receiver,
                 AlarmSettingType.NOTIFICATION
         )).willReturn(true);
 
@@ -74,9 +74,10 @@ class PushNotificationServiceTest {
     @DisplayName("알림 설정이 비활성화되어 있거나 없으면 푸시 알림을 전송하지 않는다")
     void doesNotSendPushNotificationWhenDisabled() {
         // given
-        Member receiver = member("fcm-token");
+        Long receiver = 1L;
+        givenTokenForMember(receiver, "fcm-token");
         given(alarmSettingRepository.existsByMemberIdAndAlarmSettingTypeAndIsEnabledTrue(
-                receiver.getId(),
+                receiver,
                 AlarmSettingType.NOTIFICATION
         )).willReturn(false);
 
@@ -97,7 +98,8 @@ class PushNotificationServiceTest {
     @DisplayName("FCM 토큰이 null이면 설정을 조회하거나 푸시 알림을 전송하지 않는다")
     void doesNotSendPushNotificationWhenTokenIsNull() {
         // given
-        Member receiver = member(null);
+        Long receiver = 1L;
+        givenTokenForMember(receiver, null);
 
         // when
         pushNotificationService.send(
@@ -116,7 +118,8 @@ class PushNotificationServiceTest {
     @DisplayName("FCM 토큰이 공백이면 설정을 조회하거나 푸시 알림을 전송하지 않는다")
     void doesNotSendPushNotificationWhenTokenIsBlank() {
         // given
-        Member receiver = member(" ");
+        Long receiver = 1L;
+        givenTokenForMember(receiver, " ");
 
         // when
         pushNotificationService.send(
@@ -182,10 +185,4 @@ class PushNotificationServiceTest {
         }).given(eventPublisher).publishEvent(any(MemberFcmTokenQueryEvent.class));
     }
 
-    private Member member(String fcmToken) {
-        return Member.builder()
-                .id(1L)
-                .fcmToken(fcmToken)
-                .build();
-    }
 }

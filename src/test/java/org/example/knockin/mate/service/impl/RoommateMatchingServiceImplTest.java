@@ -151,7 +151,7 @@ class RoommateMatchingServiceImplTest {
                 () -> roomOfferProfileService);
         eventContext.registerBean(AuthenticationRepository.class, () -> authenticationRepository);
         eventContext.registerBean(DeclarationService.class,
-                () -> new DeclarationServiceImpl(memberDeclarationRepository, null));
+                () -> new DeclarationServiceImpl(memberDeclarationRepository, null, eventContext));
         eventContext.register(MatchingRoomProfilesQueryEventListener.class, MatchingRoomProfilesQueryService.class,
                 MemberAuthenticationsQueryEventListener.class, MemberAuthenticationsQueryService.class, MemberReportRequestedEventListener.class);
         eventContext.registerBean(MemberMateQueryEventListener.class,

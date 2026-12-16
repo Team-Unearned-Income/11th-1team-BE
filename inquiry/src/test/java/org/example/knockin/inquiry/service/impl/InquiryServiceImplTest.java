@@ -15,6 +15,9 @@ import org.example.knockin.inquiry.repository.InquiryCategoryRepository;
 import org.example.knockin.inquiry.repository.InquiryCommentRepository;
 import org.example.knockin.inquiry.repository.InquiryRepository;
 import org.example.knockin.alarm.event.InquiryReplyEvent;
+import org.example.knockin.member.event.MemberLatestNameQueryEvent;
+import org.example.knockin.member.event.MemberNamesQueryEvent;
+import org.example.knockin.member.repository.row.MemberWithNameRow;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -171,6 +174,7 @@ class InquiryServiceImplTest {
                 .build();
 
         given(inquiryRepository.findMyInquiryList(false, memberId, pageable)).willReturn(List.of(item));
+        stubLatestName();
 
         // when
         InquiryListDto.Response response = inquiriesService.findInquiryList(pageable, memberId);
@@ -195,6 +199,7 @@ class InquiryServiceImplTest {
                 .build();
 
         given(inquiryRepository.findMyInquiry(false, memberId, inquiryId)).willReturn(detail);
+        stubLatestName();
 
         // when
         InquiryDetailDto.Response response = inquiriesService.findInquiry(inquiryId, memberId);
@@ -298,7 +303,10 @@ class InquiryServiceImplTest {
         item.setTitle("백오피스 문의 제목");
         BoInquiryListDto.Request request = new BoInquiryListDto.Request();
 
-        given(inquiryRepository.findBackOfficeInquirieList(pageable, request)).willReturn(List.of(item));
+        given(inquiryRepository.findBackOfficeInquirieList(pageable, request, List.of())).willReturn(List.of(item));
+        given(inquiryRepository.findAllById(List.of(100L)))
+                .willReturn(List.of(Inquiry.builder().id(100L).memberId(1L).build()));
+        stubNames();
 
         // when
         List<BoInquiryListDto.Response.InquiryItem> result = inquiriesService.findBackOfficeInquirieList(pageable, request);
@@ -307,7 +315,7 @@ class InquiryServiceImplTest {
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getId()).isEqualTo(100L);
         assertThat(result.get(0).getTitle()).isEqualTo("백오피스 문의 제목");
-        verify(inquiryRepository).findBackOfficeInquirieList(pageable, request);
+        verify(inquiryRepository).findBackOfficeInquirieList(pageable, request, List.of());
     }
 
     @Test
@@ -325,6 +333,10 @@ class InquiryServiceImplTest {
 
         given(inquiryRepository.findBackOfficeInquirie(id)).willReturn(detail);
         given(inquiryRepository.findBackOfficeInquirieReply(id)).willReturn(List.of(reply));
+        given(inquiryRepository.findById(id)).willReturn(Optional.of(Inquiry.builder().id(id).memberId(1L).build()));
+        given(inquiryCommentRepository.findAllById(List.of(200L)))
+                .willReturn(List.of(InquiryComment.builder().id(200L).memberId(2L).build()));
+        stubNames();
 
         // when
         BoInquiryDetailDto.Response.InquiryDetail result = inquiriesService.findBackOfficeInquirie(id);
@@ -338,5 +350,21 @@ class InquiryServiceImplTest {
         assertThat(result.getReply().get(0).getContents()).isEqualTo("답변 내용");
         verify(inquiryRepository).findBackOfficeInquirie(id);
         verify(inquiryRepository).findBackOfficeInquirieReply(id);
+    }
+
+    private void stubLatestName() {
+        doAnswer(invocation -> {
+            MemberLatestNameQueryEvent event = invocation.getArgument(0);
+            event.complete("writer");
+            return null;
+        }).when(eventPublisher).publishEvent(any(Object.class));
+    }
+
+    private void stubNames() {
+        doAnswer(invocation -> {
+            MemberNamesQueryEvent event = invocation.getArgument(0);
+            event.complete(List.of(new MemberWithNameRow(1L, "writer"), new MemberWithNameRow(2L, "replier")));
+            return null;
+        }).when(eventPublisher).publishEvent(any(Object.class));
     }
 }

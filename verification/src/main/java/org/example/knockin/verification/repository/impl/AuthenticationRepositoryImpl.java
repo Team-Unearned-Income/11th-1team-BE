@@ -1,9 +1,7 @@
 package org.example.knockin.verification.repository.impl;
 
 import static org.example.knockin.verification.entity.QAuthentication.authentication;
-import static org.example.knockin.member.entity.QMember.member;
 import static org.example.knockin.verification.entity.QAuthenticationApprove.authenticationApprove;
-import static org.example.knockin.member.entity.QBasicInformation.basicInformation;
 
 import com.querydsl.core.types.Projections;
 import com.querydsl.jpa.JPAExpressions;
@@ -32,6 +30,14 @@ public class AuthenticationRepositoryImpl implements AuthenticationRepositoryCus
     private final JPAQueryFactory jpaQueryFactory;
 
     @Override
+    public List<Long> findMemberIdsByApprovalStatus(ApproveType status) {
+        return jpaQueryFactory.select(authentication.memberId).distinct()
+                .from(authenticationApprove)
+                .join(authenticationApprove.authentication, authentication)
+                .where(authenticationApprove.status.eq(status)).fetch();
+    }
+
+    @Override
     public List<AuthenticationType> getAcceptedAuthenticationTypeByMemberId(Long memberId) {
         return jpaQueryFactory
                 .select(authentication.type)
@@ -41,7 +47,6 @@ public class AuthenticationRepositoryImpl implements AuthenticationRepositoryCus
                         authentication.isAccepted.isTrue(),
                         authentication.isDeleted.isFalse()
                 )
-                .join(member).on(authentication.memberId.eq(member.id))
                 .fetch();
     }
 
@@ -67,14 +72,11 @@ public class AuthenticationRepositoryImpl implements AuthenticationRepositoryCus
     public List<BoVerificationApproveListDto.Response.EmployeeAuthItem> findVerificationApproves(Pageable pageable) {
         return jpaQueryFactory.select(Projections.fields(BoVerificationApproveListDto.Response.EmployeeAuthItem.class,
                     authentication.id,
-                    basicInformation.name,
                     authentication.type,
                     authentication.isAccepted,
                     authentication.email,
                     authenticationApprove.createdAt.as("createAt")
                 )).from(authenticationApprove).join(authenticationApprove.authentication, authentication)
-                .join(member).on(authentication.memberId.eq(member.id))
-                .leftJoin(basicInformation).on(basicInformation.member.eq(member))
                 .where(authenticationApprove.status.eq(ApproveType.ACCEPTED))
                 .offset(pageable.getOffset()).limit(pageable.getPageSize())
                 .fetch();
@@ -84,15 +86,12 @@ public class AuthenticationRepositoryImpl implements AuthenticationRepositoryCus
     public List<BoVerificationCancelListDto.Response.EmployeeAuthItem> findVerificationCancels(Pageable pageable) {
         return jpaQueryFactory.select(Projections.fields(BoVerificationCancelListDto.Response.EmployeeAuthItem.class,
                         authentication.id,
-                        basicInformation.name,
                         authentication.type,
                         authentication.isAccepted,
                         authentication.email,
                         authenticationApprove.createdAt.as("createAt"),
                         authenticationApprove.rejectReason.as("description")
                 )).from(authenticationApprove).join(authenticationApprove.authentication, authentication)
-                .join(member).on(authentication.memberId.eq(member.id))
-                .leftJoin(basicInformation).on(basicInformation.member.eq(member))
                 .where(authenticationApprove.status.eq(ApproveType.REJECT))
                 .offset(pageable.getOffset()).limit(pageable.getPageSize())
                 .fetch();
@@ -102,14 +101,11 @@ public class AuthenticationRepositoryImpl implements AuthenticationRepositoryCus
     public List<BoVerificationWaitingListDto.Response.EmployeeAuthItem> findVerificationsList(Pageable pageable) {
         return jpaQueryFactory.select(Projections.fields(BoVerificationWaitingListDto.Response.EmployeeAuthItem.class,
                         authentication.id,
-                        basicInformation.name,
                         authentication.type,
                         authentication.isAccepted,
                         authentication.email,
                         authenticationApprove.createdAt.as("createAt")
                 )).from(authenticationApprove).join(authenticationApprove.authentication, authentication)
-                .join(member).on(authentication.memberId.eq(member.id))
-                .leftJoin(basicInformation).on(basicInformation.member.eq(member))
                 .where(authenticationApprove.status.eq(ApproveType.PENDING))
                 .offset(pageable.getOffset()).limit(pageable.getPageSize())
                 .fetch();
@@ -119,15 +115,12 @@ public class AuthenticationRepositoryImpl implements AuthenticationRepositoryCus
     public BoVerificationWaitingDetailDto.Response findVerifications(Long id) {
         return jpaQueryFactory.select(Projections.fields(BoVerificationWaitingDetailDto.Response.class,
                         authentication.id,
-                        basicInformation.name,
                         authentication.type,
                         authentication.isAccepted,
                         authentication.email,
                         authenticationApprove.createdAt.as("createAt")
                 )).from(authenticationApprove)
                 .join(authenticationApprove.authentication, authentication)
-                .join(member).on(authentication.memberId.eq(member.id))
-                .leftJoin(basicInformation).on(basicInformation.member.eq(member))
                 .where(authentication.id.eq(id))
                 .fetchFirst();
     }

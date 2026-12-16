@@ -127,15 +127,17 @@ class ChatRequestServiceImplTest {
         MemberLifePatternService memberLifePatternService = new MemberLifePatternService(memberLifePatternRepository, null, null, null);
         ChattingRequiredAlarmServiceImpl chattingRequiredAlarmService =
                 new ChattingRequiredAlarmServiceImpl(
-                        basicInformationService,
+                        event -> events.publishEvent(event),
                         alarmService);
         ReflectionTestUtils.setField(chattingRequiredAlarmService, "requestAlarmExpireDays", 7);
 
         events = new ChatEventTestPublisher(
                 new MemberChatQueryEventListener(new MemberChatQueryService(memberRepository, null, null, basicInformationService)),
+                new org.example.knockin.member.event.MemberMateQueryEventListener(
+                        new org.example.knockin.member.service.impl.MemberMateQueryService(memberRepository, basicInformationService)),
                 new BoardChatQueryEventListener(new RoommateBoardServiceImpl(
                         roommateBoardRepository, null, null, null, null, null, null)),
-                new ChatAlarmEventListener(new ChatNotificationService(memberRepository, basicInformationService, chattingRequiredAlarmService, null)),
+                new ChatAlarmEventListener(new ChatNotificationService(event -> events.publishEvent(event), chattingRequiredAlarmService, null)),
                 new RoommateScoreQueryEventListener(new RoommateScoreQueryService(roommateScoreService)),
                 new LifeChatQueryEventListener(new LifeChatQueryService(memberLifePatternService, null, null, null, null, null)));
         chattingRequiredService = Mockito.spy(new ChattingRequiredServiceImpl(chattingRequiredRepository, events));

@@ -221,10 +221,12 @@ class ChatServiceImplTest {
 
         events = new ChatEventTestPublisher(
                 new MemberChatQueryEventListener(new MemberChatQueryService(memberRepository, stateRepository, blockRepository, basicInformationService)),
+                new org.example.knockin.member.event.MemberMateQueryEventListener(
+                        new org.example.knockin.member.service.impl.MemberMateQueryService(memberRepository, basicInformationService)),
                 new ChatRoommateEventListener(new ChatRoommateQueryService(myRoommateRepository,
                         new RoommateMatchingRequiredServiceImpl(roommateMatchingRequiredRepository), null)),
                 new ChatFileEventListener(new ChatFileService(fileService, fileRepository)),
-                new ChatAlarmEventListener(new ChatNotificationService(memberRepository, basicInformationService, null, pushNotificationService)),
+                new ChatAlarmEventListener(new ChatNotificationService(publisher, null, pushNotificationService)),
                 new MemberAuthenticationsQueryEventListener(new MemberAuthenticationsQueryService(authenticationRepository)),
                 new RoommateScoreQueryEventListener(new RoommateScoreQueryService(roommateScoreService)),
                 new LifeChatQueryEventListener(new LifeChatQueryService(null, memberLifePatternLogRepository, preferenceConditionLogRepository, preferenceConditionWeightLogRepository, null, null)));
@@ -784,7 +786,7 @@ class ChatServiceImplTest {
         assertThat(event.message()).isEqualTo("안녕하세요");
         assertThat(event.imageUrl()).isNull();
         verify(pushNotificationService).send(
-                opponent,
+                opponent.getId(),
                 AlarmSettingType.NOTIFICATION,
                 "김중민",
                 "안녕하세요",
@@ -848,7 +850,7 @@ class ChatServiceImplTest {
         assertThat(event.messageType()).isEqualTo(MessageType.IMAGE);
         assertThat(event.imageUrl()).isEqualTo("chat-image.jpg");
         verify(pushNotificationService).send(
-                opponent,
+                opponent.getId(),
                 AlarmSettingType.NOTIFICATION,
                 "김중민",
                 "사진을 보냈습니다.",

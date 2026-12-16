@@ -20,7 +20,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.example.knockin.inquiry.entity.QInquiry.inquiry;
-import static org.example.knockin.member.entity.QBasicInformation.basicInformation;
 import static org.example.knockin.inquiry.entity.QInquiryComment.inquiryComment;
 import static com.querydsl.core.group.GroupBy.groupBy;
 import static com.querydsl.core.group.GroupBy.list;
@@ -36,11 +35,10 @@ public class InquiryRepositoryImpl implements InquiryRepositoryCustom {
                 inquiry.id,
                 inquiry.title,
                 inquiry.createdAt,
-                inquiry.inquiryCategory.title.as("type"), basicInformation.name.as("writer"),
+                inquiry.inquiryCategory.title.as("type"),
                 new CaseBuilder().when(inquiryComment.id.isNull()).then("답변 대기중").otherwise("답변 완료").as("status")
                 )).from(inquiry).leftJoin(inquiry.inquiryCategory)
                 .leftJoin(inquiryComment).on(inquiryComment.inquiry.eq(inquiry))
-                .leftJoin(basicInformation).on(basicInformation.member.id.eq(inquiry.memberId))
                 .where(inquiry.isDeleted.eq(isDeleted), inquiry.memberId.eq(memberId))
                 .offset(pageable.getOffset()).limit(pageable.getPageSize()).fetch();
     }
@@ -51,14 +49,12 @@ public class InquiryRepositoryImpl implements InquiryRepositoryCustom {
                 .from(inquiry)
                 .leftJoin(inquiry.inquiryCategory)
                 .leftJoin(inquiryComment).on(inquiryComment.inquiry.eq(inquiry))
-                .leftJoin(basicInformation).on(basicInformation.member.id.eq(inquiry.memberId))
                 .where(inquiry.id.eq(inquiryId), inquiry.isDeleted.eq(isDeleted), inquiry.memberId.eq(memberId))
                 .transform(groupBy(inquiry.id).list(
                         Projections.fields(InquiryDetailDto.Response.InquiryDetail.class,
                                 inquiry.id,
                                 inquiry.title,
                                 inquiry.contents,
-                                basicInformation.name.as("writer"),
                                 new CaseBuilder().when(inquiryComment.id.isNull()).then("답변 대기중").otherwise("답변 완료").as("status"),
                                 inquiry.createdAt.as("createAt"),
                                 inquiry.inquiryCategory.title.as("type"),
@@ -70,17 +66,16 @@ public class InquiryRepositoryImpl implements InquiryRepositoryCustom {
     }
 
     @Override
-    public List<BoInquiryListDto.Response.InquiryItem> findBackOfficeInquirieList(Pageable pageable, BoInquiryListDto.Request request) {
+    public List<BoInquiryListDto.Response.InquiryItem> findBackOfficeInquirieList(Pageable pageable, BoInquiryListDto.Request request, List<Long> matchingMemberIds) {
         return jpaQueryFactory.select(Projections.fields(BoInquiryListDto.Response.InquiryItem.class,
                 inquiry.id,
                 inquiry.title,
                 inquiry.createdAt.as("createAt"),
-                inquiry.inquiryCategory.title.as("type"), basicInformation.name.as("writer"),
+                inquiry.inquiryCategory.title.as("type"),
                 new CaseBuilder().when(inquiryComment.id.isNull()).then("답변 대기중").otherwise("답변 완료").as("status")
                 )).from(inquiry).leftJoin(inquiry.inquiryCategory)
                 .leftJoin(inquiryComment).on(inquiryComment.inquiry.eq(inquiry))
-                .leftJoin(basicInformation).on(basicInformation.member.id.eq(inquiry.memberId))
-                .where(inquiry.isDeleted.eq(false), searchKeyword(request.getSearchKeyword()), searchState(request.getIsReply()), searchType(request.getCategoryId()))
+                .where(inquiry.isDeleted.eq(false), searchKeyword(request.getSearchKeyword(), matchingMemberIds), searchState(request.getIsReply()), searchType(request.getCategoryId()))
                 .offset(pageable.getOffset()).limit(pageable.getPageSize()).fetch();
     }
 
@@ -91,11 +86,10 @@ public class InquiryRepositoryImpl implements InquiryRepositoryCustom {
                         inquiry.title,
                         inquiry.contents,
                         inquiry.createdAt.as("createAt"),
-                        inquiry.inquiryCategory.title.as("type"), basicInformation.name.as("writer"),
+                        inquiry.inquiryCategory.title.as("type"),
                         new CaseBuilder().when(inquiryComment.id.isNull()).then("답변 대기중").otherwise("답변 완료").as("status")
                 )).from(inquiry).leftJoin(inquiry.inquiryCategory)
                 .leftJoin(inquiryComment).on(inquiryComment.inquiry.eq(inquiry))
-                .leftJoin(basicInformation).on(basicInformation.member.id.eq(inquiry.memberId))
                 .where(inquiry.id.eq(id), inquiry.isDeleted.eq(false)).fetchOne();
     }
 
@@ -105,19 +99,18 @@ public class InquiryRepositoryImpl implements InquiryRepositoryCustom {
                         BoInquiryDetailDto.Response.InquiryDetail.Reply.class,
                         inquiryComment.id,
                         inquiryComment.contents,
-                        basicInformation.name.as("writer"),
                         inquiryComment.createdAt.as("createAt")
                 ))
                 .from(inquiryComment)
                 .join(inquiryComment.inquiry, inquiry)
-                .join(basicInformation).on(basicInformation.member.id.eq(inquiryComment.memberId))
                 .where(inquiry.id.eq(id))
                 .fetch();
     }
 
-    private BooleanExpression searchKeyword(String keyword) {
+    private BooleanExpression searchKeyword(String keyword, List<Long> matchingMemberIds) {
         if (keyword == null || keyword.isBlank()) return null;
-        return inquiry.title.contains(keyword).or(basicInformation.name.contains(keyword));
+        BooleanExpression titleMatch = inquiry.title.contains(keyword);
+        return matchingMemberIds.isEmpty() ? titleMatch : titleMatch.or(inquiry.memberId.in(matchingMemberIds));
     }
 
     private BooleanExpression searchState(Boolean isReplied) {

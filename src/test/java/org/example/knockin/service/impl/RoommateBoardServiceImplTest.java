@@ -220,7 +220,7 @@ class RoommateBoardServiceImplTest {
         roommateBoardOptionService = spy(new RoommateBoardOptionServiceImpl(eventPublisher, roommateBoardOptionRepository));
         roommateBoardInterestService = spy(new RoommateBoardInterestServiceImpl(roommateBoardInterestRepository));
         DeclarationServiceImpl declarationService = new DeclarationServiceImpl(
-                mock(MemberDeclarationRepository.class), roommateBoardDeclarationRepository);
+                mock(MemberDeclarationRepository.class), roommateBoardDeclarationRepository, eventPublisher);
         roommateBoardPolicy = new RoommateBoardPolicy();
         roommateBoardPolicy.setImageMaxCount(10);
         roommateBoardPolicy.setThumbnailImageMaxCount(1);
@@ -235,7 +235,7 @@ class RoommateBoardServiceImplTest {
                 new MemberBoardLifestyleQueryEventListener(new BoardLifestyleQueryService(memberLifePatternService, preferenceConditionService)),
                 new RoommateScoreQueryEventListener(new RoommateScoreQueryService(roommateScoreService)),
                 new MemberAuthenticationsQueryEventListener(new MemberAuthenticationsQueryService(authenticationRepository)),
-                new BoardModerationAlarmEventListener(new BoardModerationNotificationService(memberRepository, alarmService, pushNotificationService)),
+                new BoardModerationAlarmEventListener(new BoardModerationNotificationService(eventPublisher, alarmService, pushNotificationService)),
                 new BoardReportEventListener(declarationService));
         Mockito.lenient().doAnswer(invocation -> {
             events.publishEvent(invocation.getArgument(0, Object.class));

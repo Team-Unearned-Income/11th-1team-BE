@@ -104,7 +104,9 @@ import org.example.knockin.verification.dto.BoVerificationWaitingDetailDto;
 import org.example.knockin.verification.dto.BoVerificationWaitingListDto;
 import org.example.knockin.verification.event.BackOfficeMemberVerificationQueryEventListener;
 import org.example.knockin.verification.event.VerificationBackOfficeEventListener;
-import org.example.knockin.verification.repository.BackOfficeMemberQueryRepository;
+import org.example.knockin.verification.repository.AuthenticationRepository;
+import org.example.knockin.member.event.MemberBackOfficeProfileQueryEvent;
+import org.springframework.context.event.EventListener;
 import org.example.knockin.verification.service.impl.AuthenticationServiceImpl;
 import org.example.knockin.verification.service.impl.BackOfficeMemberVerificationQueryService;
 import org.junit.jupiter.api.AfterEach;
@@ -148,7 +150,7 @@ class BackOfficeServiceImplTest {
     private MemberServiceImpl memberService;
 
     @Mock
-    private BackOfficeMemberQueryRepository backOfficeMemberQueryRepository;
+    private AuthenticationRepository authenticationRepository;
 
     @Mock
     private MemberDeclarationRepository memberDeclarationRepository;
@@ -167,6 +169,7 @@ class BackOfficeServiceImplTest {
 
     private AnnotationConfigApplicationContext eventContext;
     private BackOfficeServiceImpl backOfficeService;
+    private final MemberProfileStub memberProfileStub = new MemberProfileStub();
 
     @BeforeEach
     void registerBackOfficeListeners() {
@@ -179,7 +182,8 @@ class BackOfficeServiceImplTest {
         eventContext.registerBean(NotificationServiceImpl.class, () -> notificationService);
         eventContext.registerBean(InquiryServiceImpl.class, () -> inquirieService);
         eventContext.registerBean(MemberServiceImpl.class, () -> memberService);
-        eventContext.registerBean(BackOfficeMemberQueryRepository.class, () -> backOfficeMemberQueryRepository);
+        eventContext.registerBean(AuthenticationRepository.class, () -> authenticationRepository);
+        eventContext.registerBean(MemberProfileStub.class, () -> memberProfileStub);
         eventContext.registerBean(MemberDeclarationRepository.class, () -> memberDeclarationRepository);
         eventContext.registerBean(DeclarationService.class, () -> declarationService);
         eventContext.registerBean(RoommateBoardServiceImpl.class, () -> roommateBoardService);
@@ -784,14 +788,14 @@ class BackOfficeServiceImplTest {
         memberInfo.setName("홍길동");
         BoMemberListDto.Request request = new BoMemberListDto.Request();
 
-        given(backOfficeMemberQueryRepository.findBackOfficeMemberList(pageable, request)).willReturn(List.of(memberInfo));
+        memberProfileStub.listRows = List.of(memberInfo);
 
         // when
         BoMemberListDto.Response response = backOfficeService.findMemberList(pageable, request);
 
         // then
         assertThat(response.getMemberInfoList()).containsExactly(memberInfo);
-        verify(backOfficeMemberQueryRepository).findBackOfficeMemberList(pageable, request);
+        assertThat(memberProfileStub.listRequest).isSameAs(request);
     }
 
     @Test
@@ -803,7 +807,7 @@ class BackOfficeServiceImplTest {
         BoMemberDetailDto.Response expected = new BoMemberDetailDto.Response();
 
         given(memberService.findById(id)).willReturn(Optional.of(member));
-        given(backOfficeMemberQueryRepository.findBackOfficeMember(id)).willReturn(expected);
+        memberProfileStub.detail = Optional.of(expected);
         given(declarationService.countMemberReports(id)).willReturn(2);
 
         // when
@@ -812,7 +816,7 @@ class BackOfficeServiceImplTest {
         // then
         assertThat(response).isSameAs(expected);
         assertThat(response.getReportCount()).isEqualTo(2);
-        verify(backOfficeMemberQueryRepository).findBackOfficeMember(id);
+        assertThat(memberProfileStub.detailId).isEqualTo(id);
     }
 
     @Test
@@ -826,7 +830,7 @@ class BackOfficeServiceImplTest {
         assertThatThrownBy(() -> backOfficeService.findMember(id))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.MEMBER_NOT_FOUND);
-        verifyNoInteractions(backOfficeMemberQueryRepository, memberDeclarationRepository);
+        verifyNoInteractions(authenticationRepository, memberDeclarationRepository);
     }
 
     @Test
@@ -1213,5 +1217,24 @@ class BackOfficeServiceImplTest {
                 .willReturn(List.of(File.builder().id(200L).savedFileName("option.png").build()));
 
         assertThat(backOfficeService.findRoomAddOptions(1L).getImage()).isEqualTo("option.png");
+    }
+
+    static class MemberProfileStub {
+        private List<BoMemberListDto.Response.MemberInfo> listRows = List.of();
+        private BoMemberListDto.Request listRequest;
+        private Optional<BoMemberDetailDto.Response> detail = Optional.empty();
+        private Long detailId;
+
+        @EventListener
+        public void handle(MemberBackOfficeProfileQueryEvent.ListRows event) {
+            listRequest = event.getRequest();
+            event.complete(listRows);
+        }
+
+        @EventListener
+        public void handle(MemberBackOfficeProfileQueryEvent.Detail event) {
+            detailId = event.getMemberId();
+            event.complete(detail);
+        }
     }
 }

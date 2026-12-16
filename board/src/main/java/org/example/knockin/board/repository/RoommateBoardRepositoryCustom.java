@@ -25,7 +25,7 @@ public interface RoommateBoardRepositoryCustom {
     Optional<BoardDetailSourceRow> getBasicInfo(Long boardId);
     Page<BoardListSourceRow> findMyBoardList(Pageable page, Long memberId, List<Long> roomTypeIds, List<Long> regionIds);
     Optional<BoardEditSourceRow> getEditRow(Long boardId);
-    List<BackOfficeBoardListRow> findBackOfficeBoardList(Pageable pageable, BoBoardListDto.Request request, List<Long> keywordRegionIds);
+    List<BackOfficeBoardListRow> findBackOfficeBoardList(Pageable pageable, BoBoardListDto.Request request, List<Long> keywordRegionIds, List<Long> keywordMemberIds);
     Optional<BackOfficeBoardDetailRow> findBackOffcieBoard(Long id);
     int increaseHitsById(Long boardId);
     Optional<RoommateBoard> findByIdForUpdate(Long boardId);

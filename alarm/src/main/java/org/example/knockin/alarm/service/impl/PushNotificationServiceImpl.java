@@ -4,7 +4,6 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.alarm.entity.AlarmSettingType;
 import org.example.knockin.global.entity.AlarmMessageTemplate;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.alarm.repository.AlarmSettingRepository;
 import org.example.knockin.member.event.MemberFcmTokenQueryEvent;
 import org.springframework.context.ApplicationEventPublisher;
@@ -17,20 +16,6 @@ public class PushNotificationServiceImpl {
     private final AlarmSettingRepository alarmSettingRepository;
     private final FcmServiceImpl fcmService;
     private final ApplicationEventPublisher eventPublisher;
-
-    @Deprecated
-    public void send(Member receiver, AlarmSettingType alarmSettingType, String title, String body, String deepLink) {
-        String fcmToken = receiver.getFcmToken();
-        if (!StringUtils.hasText(fcmToken)) return;
-        boolean isEnabled = alarmSettingRepository.existsByMemberIdAndAlarmSettingTypeAndIsEnabledTrue(receiver.getId(), alarmSettingType);
-        if (!isEnabled) return;
-        fcmService.send(title, body, fcmToken, deepLink);
-    }
-
-    @Deprecated
-    public void send(Member receiver, AlarmSettingType alarmSettingType, AlarmMessageTemplate alarmMessageTemplate) {
-        send(receiver, alarmSettingType, alarmMessageTemplate.formatTitle(), alarmMessageTemplate.formatContents(), alarmMessageTemplate.formatDeepLink());
-    }
 
     public void send(Long receiverId, AlarmSettingType alarmSettingType, String title, String body, String deepLink) {
         Optional<String> fcmToken = new MemberFcmTokenQueryEvent(receiverId).publish(eventPublisher);

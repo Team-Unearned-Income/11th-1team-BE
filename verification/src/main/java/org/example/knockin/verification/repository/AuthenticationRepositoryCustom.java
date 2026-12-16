@@ -8,12 +8,14 @@ import org.example.knockin.verification.dto.BoVerificationWaitingDetailDto;
 import org.example.knockin.verification.dto.BoVerificationWaitingListDto;
 import org.example.knockin.verification.dto.MyVerificationListDto;
 import org.example.knockin.verification.entity.AuthenticationType;
+import org.example.knockin.verification.entity.ApproveType;
 import org.example.knockin.verification.repository.row.MemberAuthenticationRow;
 import org.springframework.data.domain.Pageable;
 
 import java.util.Optional;
 
 public interface AuthenticationRepositoryCustom {
+    List<Long> findMemberIdsByApprovalStatus(ApproveType status);
     List<AuthenticationType> getAcceptedAuthenticationTypeByMemberId(Long memberId);
 
     List<MemberAuthenticationRow> findAcceptedByMemberIds(List<Long> memberIds);

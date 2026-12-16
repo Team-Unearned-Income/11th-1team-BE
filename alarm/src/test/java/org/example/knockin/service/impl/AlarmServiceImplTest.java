@@ -6,12 +6,12 @@ import org.example.knockin.alarm.dto.AlarmReadDto;
 import org.example.knockin.alarm.entity.Alarm;
 import org.example.knockin.alarm.entity.AlarmType;
 import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.alarm.exception.AlarmErrorCode;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.alarm.repository.AlarmRepository;
-import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.member.event.ExistingMemberIdsQueryEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,7 +40,7 @@ import static org.mockito.Mockito.*;
 class AlarmServiceImplTest {
 
     @Mock
-    private MemberRepository memberRepository;
+    private ApplicationEventPublisher eventPublisher;
 
     @Mock
     private AlarmRepository alarmRepository;
@@ -53,8 +53,7 @@ class AlarmServiceImplTest {
     void subscribeSuccessTest() {
         // given
         Long memberId = 1L;
-        Member member = mock(Member.class);
-        given(memberRepository.findById(memberId)).willReturn(Optional.of(member));
+        givenMemberExists();
 
         // when
         SseEmitter emitter = alarmService.subscribe(memberId);
@@ -70,7 +69,7 @@ class AlarmServiceImplTest {
     void subscribeMemberNotFoundTest() {
         // given
         Long memberId = 1L;
-        given(memberRepository.findById(memberId)).willReturn(Optional.empty());
+        givenMemberMissing();
 
         // when & then
         assertThatThrownBy(() -> alarmService.subscribe(memberId))
@@ -164,7 +163,6 @@ class AlarmServiceImplTest {
     void findAlarmListSuccessTest() {
         // given
         Long memberId = 1L;
-        Member member = mock(Member.class);
         Pageable pageable = PageRequest.of(0, 10);
 
         Alarm alarm = Alarm.builder()
@@ -176,7 +174,7 @@ class AlarmServiceImplTest {
                 .build();
         ReflectionTestUtils.setField(alarm, "createdAt", LocalDateTime.now());
 
-        given(memberRepository.findById(memberId)).willReturn(Optional.of(member));
+        givenMemberExists();
         given(alarmRepository.findByMemberId(memberId, pageable)).willReturn(List.of(alarm));
 
         // when
@@ -194,14 +192,12 @@ class AlarmServiceImplTest {
         // given
         Long memberId = 1L;
         Long alarmId = 100L;
-        Member member = mock(Member.class);
-
         Alarm alarm = spy(Alarm.builder()
                 .id(alarmId)
                 .isRead(false)
                 .build());
 
-        given(memberRepository.findById(memberId)).willReturn(Optional.of(member));
+        givenMemberExists();
         given(alarmRepository.findByIdAndMemberId(alarmId, memberId)).willReturn(Optional.of(alarm));
 
         // when
@@ -219,9 +215,7 @@ class AlarmServiceImplTest {
         // given
         Long memberId = 1L;
         Long alarmId = 100L;
-        Member member = mock(Member.class);
-
-        given(memberRepository.findById(memberId)).willReturn(Optional.of(member));
+        givenMemberExists();
         given(alarmRepository.findByIdAndMemberId(alarmId, memberId)).willReturn(Optional.empty());
 
         // when & then
@@ -235,12 +229,10 @@ class AlarmServiceImplTest {
     void modifyAllAlarmReadSuccessTest() {
         // given
         Long memberId = 1L;
-        Member member = mock(Member.class);
-
         Alarm alarm1 = spy(Alarm.builder().id(100L).isRead(false).build());
         Alarm alarm2 = spy(Alarm.builder().id(101L).isRead(false).build());
 
-        given(memberRepository.findById(memberId)).willReturn(Optional.of(member));
+        givenMemberExists();
         given(alarmRepository.findByMemberIdAndIsRead(memberId, false)).willReturn(List.of(alarm1, alarm2));
 
         // when
@@ -251,5 +243,21 @@ class AlarmServiceImplTest {
         assertThat(response.getUpdatedAt()).isNotNull();
         verify(alarm1).readAlarm();
         verify(alarm2).readAlarm();
+    }
+
+    private void givenMemberExists() {
+        doAnswer(invocation -> {
+            ExistingMemberIdsQueryEvent event = invocation.getArgument(0);
+            event.complete(event.getMemberIds());
+            return null;
+        }).when(eventPublisher).publishEvent(any(Object.class));
+    }
+
+    private void givenMemberMissing() {
+        doAnswer(invocation -> {
+            ExistingMemberIdsQueryEvent event = invocation.getArgument(0);
+            event.complete(List.of());
+            return null;
+        }).when(eventPublisher).publishEvent(any(Object.class));
     }
 }

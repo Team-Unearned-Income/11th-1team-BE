@@ -9,8 +9,7 @@ import org.example.knockin.life.event.MatchingPreferencesQueryEvent;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
 import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeightRow;
 import org.springframework.context.ApplicationEventPublisher;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.member.event.ExistingMemberIdsQueryEvent;
 import org.example.knockin.util.dto.Compatibility;
 import org.example.knockin.util.service.LifePatternTypeScoreCalc;
 import org.example.knockin.util.service.RoommateScoreService;
@@ -25,7 +24,6 @@ import java.util.stream.Stream;
 public class JavaRoommateScoreV2Service implements RoommateScoreService {
     private final ApplicationEventPublisher eventPublisher;
     private final List<LifePatternTypeScoreCalc> lifePatternTypeScoreCalcList;
-    private final MemberRepository memberRepository;
 
     private static final Long TOTAL_POINT = 100L;
     private static final Integer NON_PREFERENCE_WEIGHT = 1;
@@ -36,7 +34,9 @@ public class JavaRoommateScoreV2Service implements RoommateScoreService {
         if (requesterId == null || targetMemberIds == null || targetMemberIds.isEmpty()) return Map.of();
 
         Map<Long, Compatibility> resultArray = new HashMap<>();
-        memberRepository.findById(requesterId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
+        if (new ExistingMemberIdsQueryEvent(List.of(requesterId)).publish(eventPublisher).isEmpty()) {
+            throw new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND);
+        }
         MatchingPreferencesQueryEvent.Details preferences = new MatchingPreferencesQueryEvent.ForScore(requesterId).publish(eventPublisher);
         List<MatchingLifestyleRow> myPreferenceList = preferences.conditions().stream()
                 .map(row -> new MatchingLifestyleRow(row.memberId(), row.conditionId(), row.lifePatternId(),
@@ -49,15 +49,15 @@ public class JavaRoommateScoreV2Service implements RoommateScoreService {
                         (preferenceVal, defaultVal) -> preferenceVal)).values().stream().toList();
         List<MatchingPreferenceConditionWeightRow> preferenceConditionWeightList = preferences.weights();
 
-        List<Member> targetList = memberRepository.findAllById(targetMemberIds);
+        List<Long> targetIds = new ExistingMemberIdsQueryEvent(targetMemberIds).publish(eventPublisher);
         Map<Long, List<MatchingLifestyleRow>> targetDefaultPatternMapById =
-                new MatchingLifestylesQueryEvent.ForScore(targetList.stream().map(Member::getId).toList()).publish(eventPublisher).stream()
+                new MatchingLifestylesQueryEvent.ForScore(targetIds).publish(eventPublisher).stream()
                         .collect(Collectors.groupingBy(MatchingLifestyleRow::memberId));
 
-        for(Member target : targetList) {
-            List<MatchingLifestyleRow> targetLifePatternInformation = targetDefaultPatternMapById.getOrDefault(target.getId(), List.of());
+        for(Long targetId : targetIds) {
+            List<MatchingLifestyleRow> targetLifePatternInformation = targetDefaultPatternMapById.getOrDefault(targetId, List.of());
             Compatibility compatibility = calculateScores(myFinalLifePatternInformationList, targetLifePatternInformation, preferenceConditionWeightList);
-            resultArray.put(target.getId(), compatibility);
+            resultArray.put(targetId, compatibility);
         }
 
         return resultArray;

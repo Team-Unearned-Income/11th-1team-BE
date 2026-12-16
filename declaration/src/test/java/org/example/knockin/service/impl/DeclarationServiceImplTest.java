@@ -13,6 +13,8 @@ import org.example.knockin.declaration.entity.DeclarationType;
 import org.example.knockin.global.util.ReportType;
 import org.example.knockin.declaration.repository.RoommateBoardDeclarationRepository;
 import org.example.knockin.declaration.repository.MemberDeclarationRepository;
+import org.example.knockin.member.event.MemberNamesQueryEvent;
+import org.example.knockin.member.repository.row.MemberWithNameRow;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +24,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -41,6 +44,9 @@ class DeclarationServiceImplTest {
 
     @Mock
     private RoommateBoardDeclarationRepository roommateBoardDeclarationRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private DeclarationServiceImpl declarationService;
@@ -103,14 +109,17 @@ class DeclarationServiceImplTest {
 
         BoReportWaitListDto.Response.ReportInfo memberReport = new BoReportWaitListDto.Response.ReportInfo();
         memberReport.setId(1L);
+        memberReport.setReporterId(10L);
         memberReport.setCreatedAt(now.minusHours(1));
 
         BoReportWaitListDto.Response.ReportInfo boardReport = new BoReportWaitListDto.Response.ReportInfo();
         boardReport.setId(2L);
+        boardReport.setReporterId(20L);
         boardReport.setCreatedAt(now);
 
         given(memberDeclarationRepository.findReportWaitList(pageable)).willReturn(List.of(memberReport));
         given(roommateBoardDeclarationRepository.findReportWaitList(pageable)).willReturn(List.of(boardReport));
+        stubMemberNames();
 
         // when
         List<BoReportWaitListDto.Response.ReportInfo> result = declarationService.findReportWaitList(pageable);
@@ -119,6 +128,8 @@ class DeclarationServiceImplTest {
         assertThat(result).hasSize(2);
         assertThat(result.get(0).getId()).isEqualTo(2L);
         assertThat(result.get(1).getId()).isEqualTo(1L);
+        assertThat(result).extracting(BoReportWaitListDto.Response.ReportInfo::getReporter)
+                .containsExactly("board reporter", "member reporter");
     }
 
     @Test
@@ -138,6 +149,11 @@ class DeclarationServiceImplTest {
 
         given(memberDeclarationRepository.findReportDoneList(pageable)).willReturn(List.of(memberReport));
         given(roommateBoardDeclarationRepository.findReportDoneList(pageable)).willReturn(List.of(boardReport));
+        given(memberDeclarationRepository.findAllById(List.of(1L)))
+                .willReturn(List.of(MemberDeclaration.builder().id(1L).reporterId(10L).build()));
+        given(roommateBoardDeclarationRepository.findAllById(List.of(2L)))
+                .willReturn(List.of(RoommateBoardDeclaration.builder().id(2L).memberId(20L).build()));
+        stubMemberNames();
 
         // when
         List<BoReportDoneListDto.Response.ReportInfo> result = declarationService.findReportDoneList(pageable);
@@ -146,6 +162,17 @@ class DeclarationServiceImplTest {
         assertThat(result).hasSize(2);
         assertThat(result.get(0).getId()).isEqualTo(2L);
         assertThat(result.get(1).getId()).isEqualTo(1L);
+        assertThat(result).extracting(BoReportDoneListDto.Response.ReportInfo::getReporter)
+                .containsExactly("board reporter", "member reporter");
+    }
+
+    private void stubMemberNames() {
+        doAnswer(invocation -> {
+            MemberNamesQueryEvent event = invocation.getArgument(0);
+            event.complete(List.of(new MemberWithNameRow(10L, "member reporter"),
+                    new MemberWithNameRow(20L, "board reporter")));
+            return null;
+        }).when(eventPublisher).publishEvent(any(Object.class));
     }
 
     @Test
