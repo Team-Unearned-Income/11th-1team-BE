@@ -13,10 +13,12 @@ import org.example.knockin.mate.dto.RepeatCalendarDto.RepeatCalendarInfo;
 import org.example.knockin.mate.dto.RepeatCalendarModifyDto.OriginalCalendar;
 import org.example.knockin.mate.entity.*;
 import org.example.knockin.mate.dto.DailyCalendarMemberDto;
+import org.example.knockin.mate.repository.row.CalendarBasicRow;
 import org.example.knockin.mate.repository.row.CalendarDetailRow;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
 import org.example.knockin.mate.repository.row.RepeatCalendarExcludeRow;
+import org.example.knockin.mate.service.model.CalendarOccurrence;
 import org.example.knockin.member.event.MemberNamesQueryEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.example.knockin.member.repository.row.MemberWithNameRow;
@@ -85,31 +87,93 @@ public class CalendarServiceImpl {
         return repeatRoommateCalendarService.save(calendar, repeatInfo);
     }
 
+    private <R extends CalendarBasicRow> List<CalendarOccurrence<R>> findOccurrences(List<R> rows, LocalDateTime from, LocalDateTime to) {
+        List<Long> repeatCalendarIds = rows.stream()
+                .map(CalendarBasicRow::repeatCalendarId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        return resolveOccurrences(rows, from, to, findRepeatExcludeMap(repeatCalendarIds));
+    }
+
+    private <R extends CalendarBasicRow> List<CalendarOccurrence<R>> resolveOccurrences(
+            List<R> rows,
+            LocalDateTime from,
+            LocalDateTime to,
+            Map<Long, Set<LocalDateTime>> excludeMap
+    ) {
+        List<CalendarOccurrence<R>> occurrences = new ArrayList<>();
+        for (R row : rows) {
+            if (!row.isRepeat()) {
+                CalendarOccurrence<R> occurrence = new CalendarOccurrence<>(row, row.startDate(), row.endDate());
+                if (occurrence.overlaps(from, to)) {
+                    occurrences.add(occurrence);
+                }
+                continue;
+            }
+
+            Set<LocalDateTime> excludedStarts = excludeMap.getOrDefault(row.repeatCalendarId(), Set.of());
+            Duration duration = Duration.between(row.startDate(), row.endDate());
+            // 조회 시작 전에 시작해 조회 기간까지 이어지는 회차도 포함한다.
+            LocalDateTime start = firstOccurrenceOnOrAfter(row.startDate(), from.minus(duration).toLocalDate(), row.repeatType());
+            while (start.isBefore(to) && isWithinRepeatEnd(start, row.repeatEndDate())) {
+                CalendarOccurrence<R> occurrence = new CalendarOccurrence<>(row, start, start.plus(duration));
+                if (!excludedStarts.contains(start) && occurrence.overlaps(from, to)) {
+                    occurrences.add(occurrence);
+                }
+                start = firstOccurrenceOnOrAfter(row.startDate(), start.toLocalDate().plusDays(1), row.repeatType());
+            }
+        }
+        return occurrences;
+    }
+
+    private LocalDateTime firstOccurrenceOnOrAfter(LocalDateTime seriesStart, LocalDate date, RepeatType repeatType) {
+        long daysSinceStart = ChronoUnit.DAYS.between(seriesStart.toLocalDate(), date);
+        if (daysSinceStart <= 0) {
+            return seriesStart;
+        }
+        return switch (repeatType) {
+            case WEEKLY -> seriesStart.plusWeeks(Math.ceilDiv(daysSinceStart, 7));
+            case BI_WEEKLY -> seriesStart.plusWeeks(Math.ceilDiv(daysSinceStart, 14) * 2);
+            case MONTHLY -> firstMonthlyOccurrence(seriesStart, date);
+        };
+    }
+
+    private LocalDateTime firstMonthlyOccurrence(LocalDateTime seriesStart, LocalDate date) {
+        int dayOfMonth = seriesStart.getDayOfMonth();
+        YearMonth month = YearMonth.from(date);
+        if (date.getDayOfMonth() > dayOfMonth) {
+            month = month.plusMonths(1);
+        }
+        while (!month.isValidDay(dayOfMonth)) {
+            month = month.plusMonths(1);
+        }
+        return month.atDay(dayOfMonth).atTime(seriesStart.toLocalTime());
+    }
+
+    private boolean isWithinRepeatEnd(LocalDateTime occurrenceStart, @Nullable LocalDateTime repeatEnd) {
+        return repeatEnd == null || !occurrenceStart.isAfter(repeatEnd);
+    }
+
     @Transactional
     public MyRoommateDailyCalendarListDto.Response findDailyList(MyRoommate myRoommate, Integer year, Integer month, Integer day) {
         LocalDate targetDate = LocalDate.of(year, month, day);
         LocalDateTime from = targetDate.atStartOfDay();
         LocalDateTime to = targetDate.plusDays(1).atStartOfDay();
-        List<DailyCalendarRow> dailyCalendarList = roommateCalendarService.findDailyCalendarList(myRoommate.getId(), from, to);
+        List<DailyCalendarRow> rows = roommateCalendarService.findDailyCalendarList(myRoommate.getId(), from, to);
+        List<CalendarOccurrence<DailyCalendarRow>> occurrences = findOccurrences(rows, from, to);
 
-        List<Long> calendarIds = dailyCalendarList.stream()
-                .map(DailyCalendarRow::calendarId)
+        List<Long> calendarIds = occurrences.stream()
+                .map(occurrence -> occurrence.row().calendarId())
                 .distinct()
                 .toList();
         Map<Long, List<MyRoommateDailyCalendarListDto.CalendarMember>> memberMap = findDailyCalendarMemberMap(calendarIds);
 
-        List<Long> repeatCalendarIds = dailyCalendarList.stream()
-                .map(DailyCalendarRow::repeatCalendarId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
-        Map<Long, Set<LocalDateTime>> excludeMap = findRepeatExcludeMap(repeatCalendarIds);
-
-        List<MyRoommateDailyCalendarListDto.CalendarItem> calendars = dailyCalendarList.stream()
-                .flatMap(calendar -> toDailyCalendarItems(calendar, from, to, memberMap, excludeMap).stream())
-                .sorted(Comparator
-                        .comparing((MyRoommateDailyCalendarListDto.CalendarItem item) -> item.getCalendarBasicInfo().getStartDate())
-                        .thenComparing(item -> item.getCalendarBasicInfo().getCalendarId()))
+        List<MyRoommateDailyCalendarListDto.CalendarItem> calendars = occurrences.stream()
+                .sorted(Comparator.comparing(CalendarOccurrence<DailyCalendarRow>::startDate)
+                        .thenComparing(occurrence -> occurrence.row().calendarId()))
+                .map(occurrence -> toDailyCalendarItem(
+                        occurrence, memberMap.getOrDefault(occurrence.row().calendarId(), List.of())))
                 .toList();
 
         return MyRoommateDailyCalendarListDto.Response.builder()
@@ -148,49 +212,14 @@ public class CalendarServiceImpl {
                 ));
     }
 
-    private List<MyRoommateDailyCalendarListDto.CalendarItem> toDailyCalendarItems(
-            DailyCalendarRow calendar,
-            LocalDateTime from,
-            LocalDateTime to,
-            Map<Long, List<MyRoommateDailyCalendarListDto.CalendarMember>> memberMap,
-            Map<Long, Set<LocalDateTime>> excludeMap
-    ) {
-        List<MyRoommateDailyCalendarListDto.CalendarMember> members = memberMap.getOrDefault(calendar.calendarId(), Collections.emptyList());
-        if (!calendar.isRepeat()) {
-            return List.of(toDailyCalendarItem(calendar, calendar.startDate(), calendar.endDate(), members));
-        }
-
-        Set<LocalDateTime> excludedStartDates = excludeMap.getOrDefault(calendar.repeatCalendarId(), Collections.emptySet());
-        List<MyRoommateDailyCalendarListDto.CalendarItem> calendarItems = new ArrayList<>();
-        Duration duration = Duration.between(calendar.startDate(), calendar.endDate());
-        LocalDateTime occurrenceStartDate = firstOccurrenceOnOrAfter(
-                calendar.startDate(), from.minus(duration).toLocalDate(), calendar.repeatType());
-
-        while (occurrenceStartDate.isBefore(to) && isWithinRepeatEnd(occurrenceStartDate, calendar.repeatEndDate())) {
-            LocalDateTime occurrenceEndDate = occurrenceStartDate.plus(duration);
-            if (occurrenceEndDate.isAfter(from)
-                    && !excludedStartDates.contains(occurrenceStartDate)) {
-                calendarItems.add(toDailyCalendarItem(calendar, occurrenceStartDate, occurrenceEndDate, members));
-            }
-            occurrenceStartDate = firstOccurrenceOnOrAfter(
-                    calendar.startDate(), occurrenceStartDate.toLocalDate().plusDays(1), calendar.repeatType());
-        }
-
-        return calendarItems;
-    }
-
-    private MyRoommateDailyCalendarListDto.CalendarItem toDailyCalendarItem(
-            DailyCalendarRow calendar,
-            LocalDateTime startDate,
-            LocalDateTime endDate,
-            List<MyRoommateDailyCalendarListDto.CalendarMember> members
-    ) {
+    private MyRoommateDailyCalendarListDto.CalendarItem toDailyCalendarItem(CalendarOccurrence<DailyCalendarRow> occurrence, List<MyRoommateDailyCalendarListDto.CalendarMember> members) {
+        DailyCalendarRow calendar = occurrence.row();
         CalendarBasicInfo calendarBasicInfo = CalendarBasicInfo.builder()
                 .calendarId(calendar.calendarId())
                 .title(calendar.title())
-                .isAllDay(RoommateCalendar.isAllDay(startDate, endDate))
-                .startDate(startDate)
-                .endDate(endDate)
+                .isAllDay(occurrence.isAllDay())
+                .startDate(occurrence.startDate())
+                .endDate(occurrence.endDate())
                 .repeatType(calendar.repeatType())
                 .build();
 
@@ -207,51 +236,15 @@ public class CalendarServiceImpl {
                 .build();
     }
 
-    // 최초 일정 시작일과 기준일을 비교한 뒤 반복 유형에 따라 다음 회차를 계산
-    private LocalDateTime firstOccurrenceOnOrAfter(LocalDateTime seriesStart, LocalDate date, RepeatType repeatType) {
-        long daysSinceStart = ChronoUnit.DAYS.between(seriesStart.toLocalDate(), date);
-        if (daysSinceStart <= 0) {
-            return seriesStart;
-        }
-        return switch (repeatType) {
-            case WEEKLY -> seriesStart.plusWeeks(Math.ceilDiv(daysSinceStart, 7));
-            case BI_WEEKLY -> seriesStart.plusWeeks(Math.ceilDiv(daysSinceStart, 14) * 2);
-            case MONTHLY -> firstMonthlyOccurrence(seriesStart, date);
-        };
-    }
-
-    // 최초 일정의 일자를 고정하고, 기준일이 속한 달부터 조회
-    private LocalDateTime firstMonthlyOccurrence(LocalDateTime seriesStart, LocalDate date) {
-        int dayOfMonth = seriesStart.getDayOfMonth();
-        YearMonth month = YearMonth.from(date);
-        if (date.getDayOfMonth() > dayOfMonth) {
-            month = month.plusMonths(1);
-        }
-        while (!month.isValidDay(dayOfMonth)) {
-            month = month.plusMonths(1);
-        }
-        return month.atDay(dayOfMonth).atTime(seriesStart.toLocalTime());
-    }
-
-    private boolean isWithinRepeatEnd(LocalDateTime occurrenceStart, @Nullable LocalDateTime repeatEnd) {
-        return repeatEnd == null || !occurrenceStart.isAfter(repeatEnd);
-    }
-
     @Transactional
     public MyRoommateMonthlyCalendarListDto.Response findMyMonthlyList(MyRoommate myRoommate, Integer year, Integer month) {
         YearMonth targetMonth = targetMonth(year, month);
         LocalDateTime from = targetMonth.atDay(1).atStartOfDay();
         LocalDateTime to = targetMonth.plusMonths(1).atDay(1).atStartOfDay();
-        List<MonthlyCalendarRow> calendarCandidates = roommateCalendarService.findMonthlyCalendarList(myRoommate.getId(), from, to);
+        List<MonthlyCalendarRow> rows = roommateCalendarService.findMonthlyCalendarList(myRoommate.getId(), from, to);
+        List<CalendarOccurrence<MonthlyCalendarRow>> occurrences = findOccurrences(rows, from, to);
 
-        List<Long> repeatCalendarIds = calendarCandidates.stream()
-                .map(MonthlyCalendarRow::repeatCalendarId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
-        Map<Long, Set<LocalDateTime>> excludeMap = findRepeatExcludeMap(repeatCalendarIds);
-
-        Map<LocalDate, Set<String>> colorsByDate = findExistingDates(calendarCandidates, from, to, excludeMap);
+        Map<LocalDate, Set<String>> colorsByDate = findExistingDates(occurrences, from, to);
         List<MyRoommateMonthlyCalendarListDto.CalendarDay> calendarDays = targetMonthDays(targetMonth).stream()
                 .map(targetDate -> MyRoommateMonthlyCalendarListDto.CalendarDay.builder()
                         .targetDate(targetDate)
@@ -280,40 +273,27 @@ public class CalendarServiceImpl {
                 .toList();
     }
 
-    private Map<LocalDate, Set<String>> findExistingDates(List<MonthlyCalendarRow> calendarCandidates, LocalDateTime from, LocalDateTime to, Map<Long, Set<LocalDateTime>> excludeMap) {
+    private Map<LocalDate, Set<String>> findExistingDates(
+            List<CalendarOccurrence<MonthlyCalendarRow>> occurrences,
+            LocalDateTime from,
+            LocalDateTime to
+    ) {
         Map<LocalDate, Set<String>> colorsByDate = new HashMap<>();
-        for (MonthlyCalendarRow calendar : calendarCandidates) {
-            if (!calendar.isRepeat()) {
-                addOccurrenceColor(calendar.startDate(), calendar.endDate(), from, to, calendar.color(), colorsByDate);
-                continue;
-            }
-
-            Set<LocalDateTime> excludedStarts = excludeMap.getOrDefault(calendar.repeatCalendarId(), Set.of());
-            Duration duration = Duration.between(calendar.startDate(), calendar.endDate());
-            LocalDateTime start = firstOccurrenceOnOrAfter(calendar.startDate(), from.minus(duration).toLocalDate(), calendar.repeatType());
-            while (start.isBefore(to) && isWithinRepeatEnd(start, calendar.repeatEndDate())) {
-                if (!excludedStarts.contains(start)) {
-                    addOccurrenceColor(start, start.plus(duration), from, to, calendar.color(), colorsByDate);
+        for (CalendarOccurrence<MonthlyCalendarRow> occurrence : occurrences) {
+            LocalDateTime start = occurrence.startDate();
+            LocalDate firstDay = start.isBefore(from) ? from.toLocalDate() : start.toLocalDate();
+            LocalDateTime end = occurrence.endExclusive();
+            LocalDateTime endExclusive = end.isAfter(to) ? to : end;
+            String color = occurrence.row().color();
+            for (LocalDate date = firstDay; date.atStartOfDay().isBefore(endExclusive); date = date.plusDays(1)) {
+                // 색상 매핑이 없는 일정도 날짜 키를 남겨 존재 여부를 표시한다.
+                Set<String> colors = colorsByDate.computeIfAbsent(date, ignored -> new LinkedHashSet<>());
+                if (color != null) {
+                    colors.add(color);
                 }
-                start = firstOccurrenceOnOrAfter(calendar.startDate(), start.toLocalDate().plusDays(1), calendar.repeatType());
             }
         }
         return colorsByDate;
-    }
-
-    private void addOccurrenceColor(LocalDateTime start, LocalDateTime end, LocalDateTime from, LocalDateTime to, @Nullable String color, Map<LocalDate, Set<String>> colorsByDate) {
-        if (RoommateCalendar.isAllDay(start, end)) {
-            end = start.toLocalDate().plusDays(1).atStartOfDay();
-        }
-        LocalDate firstDay = start.isBefore(from) ? from.toLocalDate() : start.toLocalDate();
-        LocalDateTime endExclusive = end.isAfter(to) ? to : end;
-        for (LocalDate date = firstDay; date.atStartOfDay().isBefore(endExclusive); date = date.plusDays(1)) {
-            // 색상 매핑이 없는 일정도 날짜 키를 남겨 존재 여부를 표시한다.
-            Set<String> colors = colorsByDate.computeIfAbsent(date, ignored -> new LinkedHashSet<>());
-            if (color != null) {
-                colors.add(color);
-            }
-        }
     }
 
     public MyRoommateCalendarDetailDto.Response findCalendarDetail(Long requesterMemberId, Long myRoommateId, Long calendarId, @Nullable LocalDate occurrenceDate) {

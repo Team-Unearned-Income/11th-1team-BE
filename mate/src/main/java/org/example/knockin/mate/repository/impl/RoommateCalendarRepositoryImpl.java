@@ -80,9 +80,6 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
     public List<MonthlyCalendarRow> findMonthlyCalendarList(Long myRoommateId, LocalDateTime from, LocalDateTime to) {
         QRoommateCalendarCategoryColor latestCategoryColor = new QRoommateCalendarCategoryColor("latestCategoryColor");
         QRepeatRoommateCalendar latestRepeat = new QRepeatRoommateCalendar("latestRepeat");
-        BooleanExpression allDayAtMonthStart = repeatRoommateCalendar.id.isNull()
-                .and(roommateCalendar.startDate.eq(from))
-                .and(roommateCalendar.endDate.eq(from));
 
         return jpaQueryFactory
                 .select(Projections.constructor(
@@ -116,7 +113,7 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
                 ))
                 .where(
                         roommateCalendar.myRoommate.id.eq(myRoommateId),
-                        calendarRange(from, to).or(allDayAtMonthStart),
+                        calendarRange(from, to),
                         roommateCalendar.isDeleted.isFalse()
                 )
                 .orderBy(roommateCalendar.startDate.asc(), roommateCalendar.id.asc())
@@ -124,9 +121,11 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
     }
 
     private BooleanExpression calendarRange(LocalDateTime from, LocalDateTime to) {
+        BooleanExpression allDayAtRangeStart = roommateCalendar.startDate.eq(from)
+                .and(roommateCalendar.endDate.eq(from));
         BooleanExpression basicCalendarRange = repeatRoommateCalendar.id.isNull()
                 .and(roommateCalendar.startDate.lt(to))
-                .and(roommateCalendar.endDate.gt(from));
+                .and(roommateCalendar.endDate.gt(from).or(allDayAtRangeStart));
 
         BooleanExpression repeatCalendarRange = repeatRoommateCalendar.id.isNotNull()
                 .and(roommateCalendar.startDate.lt(to))
