@@ -56,9 +56,9 @@ public class RoommateCalendar extends BaseEntity {
     @Column(name = "is_deleted", nullable = false)
     private Boolean isDeleted = false;
 
+    // FIXME: 기능 안정화 후 삭제 (시드 데이터, 수정 로직 리팩토링 등등)
     @PrePersist
     private void inferAllDayIfMissing() {
-        // 시드 데이터와 반복 일정 분리 등 기존 저장 경로에서만 시간 비교로 보완한다.
         if (isAllDay == null) {
             isAllDay = isAllDay(startDate, endDate);
         }
