@@ -12,7 +12,8 @@ import org.example.knockin.mate.dto.MyRoommateDailyCalendarListDto.CalendarBasic
 import org.example.knockin.mate.dto.RepeatCalendarDto.RepeatCalendarInfo;
 import org.example.knockin.mate.dto.RepeatCalendarModifyDto.OriginalCalendar;
 import org.example.knockin.mate.entity.*;
-import org.example.knockin.mate.dto.DailyCalendarMemberDto;
+import org.example.knockin.mate.event.DailyCalendarMemberDto;
+import org.example.knockin.mate.event.MyRoommateUpcomingCalendarListDto;
 import org.example.knockin.mate.repository.row.CalendarBasicRow;
 import org.example.knockin.mate.repository.row.CalendarDetailRow;
 import org.example.knockin.mate.repository.row.DailyCalendarRow;

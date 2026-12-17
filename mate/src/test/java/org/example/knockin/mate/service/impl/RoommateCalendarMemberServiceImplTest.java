@@ -8,7 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.ArgumentMatchers.any;
 
 import java.util.List;
-import org.example.knockin.mate.dto.DailyCalendarMemberDto;
+import org.example.knockin.mate.event.DailyCalendarMemberDto;
 import org.example.knockin.mate.repository.RoommateCalendarMemberRepository;
 import org.example.knockin.mate.repository.row.DailyCalendarMemberRow;
 import org.example.knockin.member.event.MemberNamesQueryEvent;

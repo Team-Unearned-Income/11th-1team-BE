@@ -1,4 +1,4 @@
-package org.example.knockin.mate.dto;
+package org.example.knockin.mate.event;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;

@@ -76,6 +76,36 @@ class RoommateUpcomingCalendarIntegrationTest {
     }
 
     @Test
+    void homeReturnsRoommateCardAndUpcomingCalendar() throws Exception {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        RoommateCalendarCategory category = RoommateCalendarCategory.builder().name("생활").build();
+        entityManager.persist(category);
+        schedule(category, "지난 일정", today.minusDays(1));
+        RoommateCalendar upcoming = schedule(category, "장보기", today.plusDays(1));
+        entityManager.flush();
+        entityManager.clear();
+
+        mvc.perform(get("/home"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(roommates.getId()))
+                .andExpect(jsonPath("$.data.myRoommateInfo.memberId").value(partnerId))
+                .andExpect(jsonPath("$.data.myRoommateInfo.memberName").value("수현"))
+                .andExpect(jsonPath("$.data.chatRoomId").value(910003L))
+                .andExpect(jsonPath("$.data.score").isNumber())
+                .andExpect(jsonPath("$.data.calendars.length()").value(1))
+                .andExpect(jsonPath("$.data.calendars[0].calendarId").value(upcoming.getId()))
+                .andExpect(jsonPath("$.data.calendars[0].title").value("장보기"));
+    }
+
+    @Test
+    void homeReturnsNotFoundWithoutActiveRoommates() throws Exception {
+        roommates.softDelete();
+        entityManager.flush();
+
+        mvc.perform(get("/home")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void returnsThreeUpcomingOccurrencesByDefaultAndAcceptsSmallerCount() throws Exception {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
         RoommateCalendarCategory category = RoommateCalendarCategory.builder().name("생활").build();
