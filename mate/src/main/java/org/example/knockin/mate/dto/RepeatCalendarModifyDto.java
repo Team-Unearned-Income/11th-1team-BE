@@ -2,10 +2,9 @@ package org.example.knockin.mate.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Positive;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.AllArgsConstructor;
@@ -21,10 +20,10 @@ public class RepeatCalendarModifyDto {
         @Schema(description = "캘린더 정보")
         private CalendarDto.CalendarInfoDto calendar;
 
-        @NotBlank
-        @Size(min = 1, max = 50)
-        @Schema(description = "카테고리명")
-        private String categoryName;
+        @NotNull
+        @Positive
+        @Schema(description = "내 룸메이트 그룹에 등록된 카테고리 ID")
+        private Long categoryId;
 
         @Valid
         @NotNull

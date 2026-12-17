@@ -33,6 +33,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.example.knockin.mate.dto.RepeatCalendarModifyDto;
+import org.example.knockin.mate.dto.RepeatCalendarModifyType;
+import org.example.knockin.mate.entity.RepeatRoommateCalendar;
+import org.example.knockin.mate.repository.RoommateCalendarRepository;
 import org.example.knockin.mate.dto.RepeatCalendarDto;
 import org.example.knockin.mate.entity.RepeatType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +61,7 @@ class RoommateCategoryIntegrationTest {
     @Autowired private MyRoomMateServiceImpl roommateService;
     @Autowired private CalendarServiceImpl calendarService;
     @Autowired private RoommateCalendarCategoryRepository categories;
+    @Autowired private RoommateCalendarRepository calendars;
     @Autowired private RoommateCalendarCategoryColorRepository categoryColors;
     @Autowired private WebApplicationContext context;
     private MockMvc mvc;
@@ -147,7 +153,6 @@ class RoommateCategoryIntegrationTest {
         info.setEndDate(LocalDateTime.of(2026, 12, 20, 11, 0));
         CalendarDto.Request request = new CalendarDto.Request();
         request.setCategoryId(category.getId());
-        request.setCategoryName(category.getName());
         request.setCalendar(info);
         request.setMemberIds(List.of(REQUESTER_ID));
 
@@ -178,6 +183,140 @@ class RoommateCategoryIntegrationTest {
                 .andExpect(jsonPath("$.data.categorys[0].categoryId").value(category.getId()))
                 .andExpect(jsonPath("$.data.categorys[0].name").value("새 카테고리"))
                 .andExpect(jsonPath("$.data.categorys[0].color").value("#C0FFEE"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(RepeatCalendarModifyType.class)
+    void repeatEditReusesSelectedCategoryAndPreservesSharedCategoryAndColor(RepeatCalendarModifyType type) {
+        RoommateCalendarCategory originalCategory = createCategory();
+        RoommateCalendar master = schedule(originalCategory);
+        RoommateCalendar otherSchedule = schedule(originalCategory);
+        persistRepeat(master);
+        RoommateCalendarCategory selectedCategory = selectedCategory();
+        long categoryCount = categories.count();
+        long mappingCount = categoryColors.count();
+        RepeatCalendarModifyDto.Request request = modifyRequest(type, selectedCategory.getId());
+
+        calendarService.modifyRepeat(REQUESTER_ID, master.getId(), roommates, request);
+        entityManager.flush();
+        entityManager.clear();
+
+        RoommateCalendar modified = calendars.findAll().stream()
+                .filter(calendar -> calendar.getMyRoommate().getId().equals(roommates.getId()))
+                .filter(calendar -> calendar.getTitle().equals("수정 일정"))
+                .findFirst().orElseThrow();
+        assertThat(modified.getRoommateCalendarCategory().getId()).isEqualTo(selectedCategory.getId());
+        assertThat(calendarService.findCalendarDetail(REQUESTER_ID, roommates.getId(), modified.getId(), null)
+                .getCalendarCategory().getColor()).isEqualTo("#FF0000");
+        assertThat(categories.count()).isEqualTo(categoryCount);
+        assertThat(categoryColors.count()).isEqualTo(mappingCount);
+        assertThat(categories.findById(originalCategory.getId()).orElseThrow().getName()).isEqualTo("새 카테고리");
+        assertThat(calendars.findById(otherSchedule.getId()).orElseThrow().getRoommateCalendarCategory().getId())
+                .isEqualTo(originalCategory.getId());
+        if (type != RepeatCalendarModifyType.ALL) {
+            assertThat(calendars.findById(master.getId()).orElseThrow().getRoommateCalendarCategory().getId())
+                    .isEqualTo(originalCategory.getId());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(RepeatCalendarModifyType.class)
+    void repeatEditRejectsDeletedCategory(RepeatCalendarModifyType type) {
+        RoommateCalendar master = schedule(createCategory());
+        persistRepeat(master);
+        RoommateCalendarCategory deleted = selectedCategory();
+        deleted.delete();
+        assertCategoryRejected(master, type, deleted.getId());
+    }
+
+    @ParameterizedTest
+    @EnumSource(RepeatCalendarModifyType.class)
+    void repeatEditRejectsCategoryFromAnotherRoommateGroup(RepeatCalendarModifyType type) {
+        RoommateCalendar master = schedule(createCategory());
+        persistRepeat(master);
+        RoommateMatchingRequired required = RoommateMatchingRequired.builder()
+                .requesterId(920001L).requesteeId(920002L).chattingRoomId(920003L)
+                .status(RoommateRequiredStatus.ACCEPTED).build();
+        entityManager.persist(required);
+        MyRoommate anotherGroup = MyRoommate.builder().roommateMatchingRequired(required).build();
+        entityManager.persist(anotherGroup);
+        RoommateCalendarCategory otherCategory = RoommateCalendarCategory.builder().name("다른 그룹").build();
+        entityManager.persist(otherCategory);
+        entityManager.persist(RoommateCalendarCategoryColor.builder().myRoommate(anotherGroup)
+                .roommateCalendarCategory(otherCategory).roommateCalendarColor(color).build());
+        assertCategoryRejected(master, type, otherCategory.getId());
+    }
+
+    @ParameterizedTest
+    @EnumSource(RepeatCalendarModifyType.class)
+    void repeatEditRejectsMissingCategory(RepeatCalendarModifyType type) {
+        RoommateCalendar master = schedule(createCategory());
+        persistRepeat(master);
+        assertCategoryRejected(master, type, Long.MAX_VALUE);
+    }
+
+    @Test
+    void normalEditChangesCategoryWithoutRenamingSharedCategory() {
+        RoommateCalendarCategory original = createCategory();
+        RoommateCalendar calendar = schedule(original);
+        RoommateCalendar other = schedule(original);
+        RoommateCalendarCategory selected = selectedCategory();
+        RepeatCalendarModifyDto.Request repeatRequest = modifyRequest(RepeatCalendarModifyType.ALL, selected.getId());
+        CalendarDto.Request request = new CalendarDto.Request();
+        request.setCalendar(repeatRequest.getCalendar());
+        request.setCategoryId(selected.getId());
+        request.setMemberIds(List.of(REQUESTER_ID));
+
+        calendarService.modifyCalendar(REQUESTER_ID, calendar.getId(), request);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(calendars.findById(other.getId()).orElseThrow().getRoommateCalendarCategory().getId()).isEqualTo(original.getId());
+        assertThat(categories.findById(original.getId()).orElseThrow().getName()).isEqualTo("새 카테고리");
+        assertThat(calendarService.findCalendarDetail(REQUESTER_ID, roommates.getId(), calendar.getId(), null)
+                .getCalendarCategory().getColor()).isEqualTo("#FF0000");
+    }
+
+    private void assertCategoryRejected(RoommateCalendar master, RepeatCalendarModifyType type, Long categoryId) {
+        long calendarCount = calendars.count();
+        assertThatThrownBy(() -> calendarService.modifyRepeat(REQUESTER_ID, master.getId(), roommates,
+                modifyRequest(type, categoryId)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(MyRoommateErrorCode.CALENDER_CATEGORY_NOT_FOUND));
+        assertThat(master.getTitle()).isEqualTo("기존 일정");
+        assertThat(calendars.count()).isEqualTo(calendarCount);
+    }
+
+    private RoommateCalendarCategory selectedCategory() {
+        RoommateCalendarCategory selected = RoommateCalendarCategory.builder().name("선택 카테고리").build();
+        entityManager.persist(selected);
+        RoommateCalendarColor selectedColor = RoommateCalendarColor.builder().color("#FF0000").build();
+        entityManager.persist(selectedColor);
+        entityManager.persist(RoommateCalendarCategoryColor.builder().myRoommate(roommates)
+                .roommateCalendarCategory(selected).roommateCalendarColor(selectedColor).build());
+        return selected;
+    }
+
+    private void persistRepeat(RoommateCalendar master) {
+        entityManager.persist(RepeatRoommateCalendar.builder().roommateCalendar(master)
+                .repeatType(RepeatType.WEEKLY).endDate(master.getEndDate().plusWeeks(8)).build());
+    }
+
+    private RepeatCalendarModifyDto.Request modifyRequest(RepeatCalendarModifyType type, Long categoryId) {
+        LocalDateTime start = LocalDateTime.of(2026, 12, 22, 10, 0);
+        RepeatCalendarModifyDto.Request request = new RepeatCalendarModifyDto.Request();
+        request.setModifyType(type);
+        request.setCategoryId(categoryId);
+        request.setCalendar(CalendarDto.CalendarInfoDto.builder().myRoommateId(roommates.getId())
+                .title("수정 일정").contents("수정 내용").startDate(start).endDate(start.plusHours(1)).build());
+        request.setMemberIds(List.of(REQUESTER_ID));
+        request.setRepeatInfo(RepeatCalendarDto.RepeatCalendarInfo.builder()
+                .repeatType(RepeatType.WEEKLY).endDate(start.plusWeeks(8)).build());
+        RepeatCalendarModifyDto.OriginalCalendar original = new RepeatCalendarModifyDto.OriginalCalendar();
+        original.setStartDate(start);
+        original.setEndDate(start.plusHours(1));
+        request.setOriginalCalendar(original);
+        return request;
     }
 
     private RoommateCalendarCategory createCategory() {

@@ -40,6 +40,7 @@ import org.example.knockin.mate.entity.RoommateRequiredStatus;
 import org.example.knockin.mate.repository.ExcludeRoommateCalendarRepository;
 import org.example.knockin.mate.repository.RepeatRoommateCalendarRepository;
 import org.example.knockin.mate.repository.RoommateCalendarCategoryRepository;
+import org.example.knockin.mate.repository.RoommateCalendarCategoryColorRepository;
 import org.example.knockin.mate.repository.RoommateCalendarMemberRepository;
 import org.example.knockin.mate.repository.RoommateCalendarRepository;
 import org.example.knockin.mate.repository.row.CalendarDetailRow;
@@ -91,6 +92,9 @@ class CalendarServiceImplTest {
     @Mock
     private ExcludeRoommateCalendarRepository excludeRoommateCalendarRepository;
 
+    @Mock
+    private RoommateCalendarCategoryColorRepository categoryColors;
+
     private CalendarServiceImpl calendarService;
     private ChatEventTestPublisher eventPublisher;
 
@@ -104,7 +108,7 @@ class CalendarServiceImplTest {
         eventPublisher = new ChatEventTestPublisher(new MemberMateQueryEventListener(
                 new MemberMateQueryService(memberRepository, null, null)));
         calendarService = new CalendarServiceImpl(
-                new RoommateCalendarCategoryServiceImpl(roommateCalendarCategoryRepository),
+                new RoommateCalendarCategoryServiceImpl(roommateCalendarCategoryRepository, categoryColors),
                 new RoommateCalendarServiceImpl(roommateCalendarRepository),
                 new RoommateCalendarMemberServiceImpl(roommateCalendarMemberRepository, eventPublisher),
                 new RepeatRoommateCalendarServiceImpl(repeatRoommateCalendarRepository),
@@ -886,10 +890,11 @@ class CalendarServiceImplTest {
                 "수정 내용",
                 LocalDateTime.of(2026, 7, 5, 11, 0),
                 LocalDateTime.of(2026, 7, 5, 12, 0),
-                "청소",
+                30L,
                 List.of(ownerId, newMemberId)
         );
 
+        stubCategory(myRoommate, 30L, "청소");
         given(roommateCalendarRepository.findById(calendarId)).willReturn(Optional.of(calendar));
         given(roommateCalendarMemberRepository.findByRoommateCalendar(calendar))
                 .willReturn(List.of(RoommateCalendarMember.of(calendar, ownerId)));
@@ -940,10 +945,11 @@ class CalendarServiceImplTest {
                 "수정 내용",
                 LocalDateTime.of(2026, 7, 5, 11, 0),
                 LocalDateTime.of(2026, 7, 5, 12, 0),
-                "청소",
+                30L,
                 List.of(ownerId)
         );
 
+        stubCategory(myRoommate, 30L, "청소");
         given(roommateCalendarRepository.findById(calendarId)).willReturn(Optional.of(calendar));
         given(roommateCalendarMemberRepository.findByRoommateCalendar(calendar))
                 .willReturn(List.of(
@@ -978,7 +984,7 @@ class CalendarServiceImplTest {
                 "수정 내용",
                 LocalDateTime.of(2026, 7, 5, 11, 0),
                 LocalDateTime.of(2026, 7, 5, 12, 0),
-                "청소",
+                30L,
                 List.of(memberId)
         )))
                 .isInstanceOfSatisfying(BusinessException.class,
@@ -1013,7 +1019,7 @@ class CalendarServiceImplTest {
                 "수정 내용",
                 LocalDateTime.of(2026, 7, 5, 11, 0),
                 LocalDateTime.of(2026, 7, 5, 12, 0),
-                "청소",
+                30L,
                 List.of(ownerId, requesterId)
         )))
                 .isInstanceOfSatisfying(BusinessException.class,
@@ -1043,6 +1049,7 @@ class CalendarServiceImplTest {
                 LocalDateTime.of(2026, 7, 4, 10, 0)
         );
 
+        stubCategory(myRoommate, 30L, "청소");
         given(roommateCalendarRepository.findById(calendarId)).willReturn(Optional.of(calendar));
 
         // When & Then
@@ -1051,7 +1058,7 @@ class CalendarServiceImplTest {
                 "수정 내용",
                 LocalDateTime.of(2026, 7, 5, 11, 0),
                 LocalDateTime.of(2026, 7, 5, 12, 0),
-                "청소",
+                30L,
                 List.of(ownerId, nonRoommateMemberId)
         )))
                 .isInstanceOfSatisfying(BusinessException.class,
@@ -1165,7 +1172,7 @@ class CalendarServiceImplTest {
                 "수정 내용",
                 LocalDateTime.of(2026, 7, 11, 12, 0),
                 LocalDateTime.of(2026, 7, 13, 20, 0),
-                "공과금",
+                30L,
                 LocalDateTime.of(2026, 9, 30, 20, 0),
                 RepeatType.BI_WEEKLY,
                 List.of(ownerId, roommateMemberId),
@@ -1173,10 +1180,9 @@ class CalendarServiceImplTest {
                 LocalDateTime.of(2026, 7, 12, 18, 0)
         );
 
+        stubCategory(myRoommate, 30L, "공과금");
         given(roommateCalendarRepository.findById(calendarId)).willReturn(Optional.of(masterCalendar));
         given(repeatRoommateCalendarRepository.findOneByRoommateCalendar(masterCalendar)).willReturn(Optional.of(repeatCalendar));
-        given(roommateCalendarCategoryRepository.save(any(RoommateCalendarCategory.class)))
-                .willAnswer(invocation -> invocation.getArgument(0));
         given(roommateCalendarRepository.save(any(RoommateCalendar.class)))
                 .willAnswer(invocation -> savedCalendar(300L, invocation.getArgument(0)));
 
@@ -1230,7 +1236,7 @@ class CalendarServiceImplTest {
                 "수정 내용",
                 LocalDateTime.of(2026, 7, 11, 12, 0),
                 LocalDateTime.of(2026, 7, 13, 20, 0),
-                "공과금",
+                30L,
                 LocalDateTime.of(2026, 9, 30, 20, 0),
                 RepeatType.BI_WEEKLY,
                 List.of(ownerId, roommateMemberId),
@@ -1238,10 +1244,9 @@ class CalendarServiceImplTest {
                 LocalDateTime.of(2026, 7, 12, 18, 0)
         );
 
+        stubCategory(myRoommate, 30L, "공과금");
         given(roommateCalendarRepository.findById(calendarId)).willReturn(Optional.of(masterCalendar));
         given(repeatRoommateCalendarRepository.findOneByRoommateCalendar(masterCalendar)).willReturn(Optional.of(repeatCalendar));
-        given(roommateCalendarCategoryRepository.save(any(RoommateCalendarCategory.class)))
-                .willAnswer(invocation -> invocation.getArgument(0));
         given(roommateCalendarRepository.save(any(RoommateCalendar.class)))
                 .willAnswer(invocation -> savedCalendar(300L, invocation.getArgument(0)));
 
@@ -1296,7 +1301,7 @@ class CalendarServiceImplTest {
                 "수정 내용",
                 LocalDateTime.of(2026, 7, 19, 12, 0),
                 LocalDateTime.of(2026, 7, 19, 20, 0),
-                "공과금",
+                30L,
                 LocalDateTime.of(2026, 9, 30, 20, 0),
                 RepeatType.WEEKLY,
                 List.of(ownerId, roommateMemberId),
@@ -1304,10 +1309,9 @@ class CalendarServiceImplTest {
                 LocalDateTime.of(2026, 7, 19, 18, 0)
         );
 
+        stubCategory(myRoommate, 30L, "공과금");
         given(roommateCalendarRepository.findById(calendarId)).willReturn(Optional.of(masterCalendar));
         given(repeatRoommateCalendarRepository.findOneByRoommateCalendar(masterCalendar)).willReturn(Optional.of(repeatCalendar));
-        given(roommateCalendarCategoryRepository.save(any(RoommateCalendarCategory.class)))
-                .willAnswer(invocation -> invocation.getArgument(0));
         given(roommateCalendarRepository.save(any(RoommateCalendar.class)))
                 .willAnswer(invocation -> savedCalendar(300L, invocation.getArgument(0)));
 
@@ -1349,7 +1353,7 @@ class CalendarServiceImplTest {
                 "수정 내용",
                 LocalDateTime.of(2026, 8, 31, 12, 0),
                 LocalDateTime.of(2026, 8, 31, 20, 0),
-                "공과금",
+                30L,
                 LocalDateTime.of(2026, 12, 31, 20, 0),
                 RepeatType.MONTHLY,
                 List.of(ownerId, roommateMemberId),
@@ -1357,10 +1361,9 @@ class CalendarServiceImplTest {
                 LocalDateTime.of(2026, 8, 31, 18, 0)
         );
 
+        stubCategory(myRoommate, 30L, "공과금");
         given(roommateCalendarRepository.findById(calendarId)).willReturn(Optional.of(masterCalendar));
         given(repeatRoommateCalendarRepository.findOneByRoommateCalendar(masterCalendar)).willReturn(Optional.of(repeatCalendar));
-        given(roommateCalendarCategoryRepository.save(any(RoommateCalendarCategory.class)))
-                .willAnswer(invocation -> invocation.getArgument(0));
         given(roommateCalendarRepository.save(any(RoommateCalendar.class)))
                 .willAnswer(invocation -> savedCalendar(300L, invocation.getArgument(0)));
 
@@ -1402,7 +1405,7 @@ class CalendarServiceImplTest {
                 "수정 내용",
                 LocalDateTime.of(2026, 7, 11, 12, 0),
                 LocalDateTime.of(2026, 7, 13, 20, 0),
-                "공과금",
+                30L,
                 LocalDateTime.of(2026, 9, 30, 20, 0),
                 RepeatType.BI_WEEKLY,
                 List.of(ownerId, roommateMemberId),
@@ -1410,6 +1413,7 @@ class CalendarServiceImplTest {
                 LocalDateTime.of(2026, 7, 12, 18, 0)
         );
 
+        stubCategory(myRoommate, 30L, "공과금");
         given(roommateCalendarRepository.findById(calendarId)).willReturn(Optional.of(masterCalendar));
         given(repeatRoommateCalendarRepository.findOneByRoommateCalendar(masterCalendar)).willReturn(Optional.of(repeatCalendar));
         given(roommateCalendarMemberRepository.findByRoommateCalendar(masterCalendar))
@@ -1432,17 +1436,23 @@ class CalendarServiceImplTest {
         verify(excludeRoommateCalendarRepository, never()).save(any(ExcludeRoommateCalendar.class));
     }
 
+    private void stubCategory(MyRoommate myRoommate, Long categoryId, String name) {
+        RoommateCalendarCategory category = RoommateCalendarCategory.builder().id(categoryId).name(name).build();
+        given(roommateCalendarCategoryRepository.findByIdAndIsDeletedFalse(categoryId)).willReturn(Optional.of(category));
+        given(categoryColors.existsByMyRoommateAndRoommateCalendarCategory(myRoommate, category)).willReturn(true);
+    }
+
     private CalendarDto.Request calendarRequest(
             String title,
             String contents,
             LocalDateTime startDate,
             LocalDateTime endDate,
-            String categoryName,
+            Long categoryId,
             List<Long> memberIds
     ) {
         CalendarDto.Request request = new CalendarDto.Request();
         request.setCalendar(calendarInfo(title, contents, startDate, endDate));
-        request.setCategoryName(categoryName);
+        request.setCategoryId(categoryId);
         request.setMemberIds(memberIds);
         return request;
     }
@@ -1483,7 +1493,7 @@ class CalendarServiceImplTest {
             String contents,
             LocalDateTime startDate,
             LocalDateTime endDate,
-            String categoryName,
+            Long categoryId,
             LocalDateTime repeatEndDate,
             RepeatType repeatType,
             List<Long> memberIds,
@@ -1493,7 +1503,7 @@ class CalendarServiceImplTest {
         RepeatCalendarModifyDto.Request request = new RepeatCalendarModifyDto.Request();
         request.setModifyType(modifyType);
         request.setCalendar(calendarInfo(title, contents, startDate, endDate));
-        request.setCategoryName(categoryName);
+        request.setCategoryId(categoryId);
         request.setRepeatInfo(repeatCalendarInfo(repeatEndDate, repeatType));
         request.setMemberIds(memberIds);
         request.setOriginalCalendar(originalCalendar(originalStartDate, originalEndDate));

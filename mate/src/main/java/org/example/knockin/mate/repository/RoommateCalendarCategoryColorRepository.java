@@ -11,4 +11,6 @@ public interface RoommateCalendarCategoryColorRepository extends JpaRepository<R
     List<RoommateCalendarCategoryColor> findByMyRoommateAndRoommateCalendarCategory(MyRoommate myRoommate, RoommateCalendarCategory roommateCalendarCategory);
 
     List<RoommateCalendarCategoryColor> findByMyRoommate(MyRoommate myRoommate);
+
+    boolean existsByMyRoommateAndRoommateCalendarCategory(MyRoommate myRoommate, RoommateCalendarCategory category);
 }

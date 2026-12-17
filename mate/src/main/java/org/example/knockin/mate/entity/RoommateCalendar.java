@@ -60,6 +60,10 @@ public class RoommateCalendar extends BaseEntity {
         this.endDate = calendarInfo.getEndDate();
     }
 
+    public void changeCategory(RoommateCalendarCategory category) {
+        this.roommateCalendarCategory = category;
+    }
+
     public boolean isOwner(Long memberId) {
         return Objects.equals(this.memberId, memberId);
     }
