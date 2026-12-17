@@ -18,6 +18,6 @@ public class MyRoommateEventListener {
 
     @EventListener
     public void handle(UpcomingCalendarListEvent event) {
-        myRoomMateService.findUpcomingCalendarList(event.getMemberId());
+        event.complete(myRoomMateService.findUpcomingCalendarList(event.getMemberId()));
     }
 }

@@ -215,7 +215,7 @@ public class MyRoomMateServiceImpl {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
 
         LocalDate startOfThisWeek = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
-        LocalDate endOfNextWeek = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)).plusWeeks(1);
+        LocalDate endOfNextWeek = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)).plusWeeks(1);
 
         validateUpcomingDuration(startOfThisWeek, endOfNextWeek, today);
 
