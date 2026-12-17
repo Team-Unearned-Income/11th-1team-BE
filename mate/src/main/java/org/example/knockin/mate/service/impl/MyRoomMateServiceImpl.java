@@ -1,7 +1,10 @@
 package org.example.knockin.mate.service.impl;
 
+import java.time.DayOfWeek;
+import java.time.temporal.TemporalAdjusters;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.alarm.event.RoommateDeleteAlarmEvent;
+import org.example.knockin.mate.event.MyRoommateUpcomingCalendarListDto;
 import org.example.knockin.member.event.MemberChatProfileQueryEvent;
 import org.example.knockin.member.event.MemberPrivacyChangeEvent;
 import org.example.knockin.member.event.MemberLatestNameQueryEvent;
@@ -205,6 +208,23 @@ public class MyRoomMateServiceImpl {
         if (days < 1 || days > 14) {
             throw new BusinessException(CommonErrorCode.BAD_REQUEST);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public MyRoommateUpcomingCalendarListDto.Response findUpcomingCalendarList(Long memberId) {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        LocalDate endOfNextWeek = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)).plusWeeks(1);
+        validateUpcomingDuration(today, endOfNextWeek, today);
+
+        MyRoommate myRoommate = findWithRequiredByMemberId(memberId);
+        return calendarService.findUpcomingList(myRoommate, today, endOfNextWeek, 3);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MyRoommateMonthlyCalendarListDto.CalendarDay> findTwoWeekCalendarDays(Long myRoommateId) {
+        LocalDate start = LocalDate.now(ZoneId.of("Asia/Seoul"))
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
+        return calendarService.findCalendarDays(myRoommateId, start, start.plusWeeks(2));
     }
 
     @Transactional

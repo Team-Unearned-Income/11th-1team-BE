@@ -10,6 +10,7 @@ import org.example.knockin.global.api.CommonResponse;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
 import org.example.knockin.mate.dto.*;
 import org.example.knockin.mate.dto.HouseRuleDto.Response;
+import org.example.knockin.mate.event.MyRoommateUpcomingCalendarListDto;
 import org.example.knockin.mate.service.impl.MyRoomMateServiceImpl;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;

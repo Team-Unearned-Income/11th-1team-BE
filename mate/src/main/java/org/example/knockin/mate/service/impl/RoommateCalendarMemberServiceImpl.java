@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.mate.dto.DailyCalendarMemberDto;
+import org.example.knockin.mate.event.DailyCalendarMemberDto;
 import org.example.knockin.mate.entity.RoommateCalendar;
 import org.example.knockin.mate.entity.RoommateCalendarMember;
 import org.example.knockin.mate.entity.RoommateCalendarMemberId;

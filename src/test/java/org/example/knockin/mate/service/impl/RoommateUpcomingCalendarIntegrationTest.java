@@ -5,8 +5,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.persistence.EntityManager;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
 import org.example.knockin.global.auth.dto.MemberPrincipalDto;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
 import org.example.knockin.mate.entity.MyRoommate;
@@ -76,14 +78,77 @@ class RoommateUpcomingCalendarIntegrationTest {
     }
 
     @Test
-    void returnsThreeUpcomingOccurrencesByDefaultAndAcceptsSmallerCount() throws Exception {
+    void homeReturnsRoommateCardAndUpcomingCalendar() throws Exception {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        LocalDate nextSaturday = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)).plusWeeks(1);
         RoommateCalendarCategory category = RoommateCalendarCategory.builder().name("생활").build();
         entityManager.persist(category);
-        RoommateCalendarColor color = RoommateCalendarColor.builder().color("#0000FF").build();
-        entityManager.persist(color);
-        entityManager.persist(RoommateCalendarCategoryColor.builder().myRoommate(roommates)
-                .roommateCalendarCategory(category).roommateCalendarColor(color).build());
+        schedule(category, "지난 일정", today.minusDays(1));
+        RoommateCalendar upcoming = schedule(category, "장보기", today.plusDays(1));
+        schedule(category, "다음 주 마지막 일정", nextSaturday);
+        schedule(category, "다다음 주 일정", nextSaturday.plusDays(1));
+        entityManager.flush();
+        entityManager.clear();
+
+        mvc.perform(get("/home"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(roommates.getId()))
+                .andExpect(jsonPath("$.data.myRoommateInfo.memberId").value(partnerId))
+                .andExpect(jsonPath("$.data.myRoommateInfo.memberName").value("수현"))
+                .andExpect(jsonPath("$.data.chatRoomId").value(910003L))
+                .andExpect(jsonPath("$.data.score").isNumber())
+                .andExpect(jsonPath("$.data.calendars.length()").value(2))
+                .andExpect(jsonPath("$.data.calendars[0].calendarId").value(upcoming.getId()))
+                .andExpect(jsonPath("$.data.calendars[0].title").value("장보기"))
+                .andExpect(jsonPath("$.data.calendars[1].targetDate").value(nextSaturday.toString()));
+    }
+
+    @Test
+    void homeShowsAllCalendarColorsForTwoWeeksBeyondThreeUpcomingItems() throws Exception {
+        LocalDate start = LocalDate.now(ZoneId.of("Asia/Seoul")).with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
+        LocalDate lastDay = start.plusDays(13);
+        RoommateCalendarCategory basic = RoommateCalendarCategory.builder().name("기타").build();
+        entityManager.persist(basic);
+        RoommateCalendarCategory cleaning = categoryWithColor("청소", "#0000FF");
+        RoommateCalendarCategory shopping = categoryWithColor("장보기", "#FF0000");
+        schedule(basic, "이번 주 일요일", start);
+        schedule(cleaning, "거실", start.plusWeeks(1));
+        schedule(cleaning, "주방", start.plusWeeks(1));
+        schedule(cleaning, "욕실", start.plusWeeks(1));
+        schedule(cleaning, "분리수거", lastDay);
+        schedule(cleaning, "빨래", lastDay);
+        schedule(shopping, "생필품", lastDay);
+        entityManager.flush();
+        entityManager.clear();
+
+        mvc.perform(get("/home"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.calendars.length()").value(3))
+                .andExpect(jsonPath("$.data.calendarDays.length()").value(14))
+                .andExpect(jsonPath("$.data.calendarDays[0].targetDate").value(start.toString()))
+                .andExpect(jsonPath("$.data.calendarDays[0].exists").value(true))
+                .andExpect(jsonPath("$.data.calendarDays[0].colors").isEmpty())
+                .andExpect(jsonPath("$.data.calendarDays[1].exists").value(false))
+                .andExpect(jsonPath("$.data.calendarDays[1].colors").isEmpty())
+                .andExpect(jsonPath("$.data.calendarDays[13].targetDate").value(lastDay.toString()))
+                .andExpect(jsonPath("$.data.calendarDays[13].exists").value(true))
+                .andExpect(jsonPath("$.data.calendarDays[13].colors.length()").value(2))
+                .andExpect(jsonPath("$.data.calendarDays[13].colors[0]").value("#0000FF"))
+                .andExpect(jsonPath("$.data.calendarDays[13].colors[1]").value("#FF0000"));
+    }
+
+    @Test
+    void homeReturnsNotFoundWithoutActiveRoommates() throws Exception {
+        roommates.softDelete();
+        entityManager.flush();
+
+        mvc.perform(get("/home")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void returnsThreeUpcomingOccurrencesByDefaultAndAcceptsSmallerCount() throws Exception {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        RoommateCalendarCategory category = categoryWithColor("생활", "#0000FF");
         RoommateCalendar weekly = schedule(category, "청소", today.minusWeeks(1));
         entityManager.persist(RepeatRoommateCalendar.builder().roommateCalendar(weekly)
                 .repeatType(RepeatType.WEEKLY).build());
@@ -160,6 +225,16 @@ class RoommateUpcomingCalendarIntegrationTest {
         entityManager.persist(BasicInformation.builder().member(member).name(name)
                 .birth(LocalDate.of(2000, 1, 1)).gender(Gender.MALE).build());
         return member.getId();
+    }
+
+    private RoommateCalendarCategory categoryWithColor(String name, String code) {
+        RoommateCalendarCategory category = RoommateCalendarCategory.builder().name(name).build();
+        entityManager.persist(category);
+        RoommateCalendarColor color = RoommateCalendarColor.builder().color(code).build();
+        entityManager.persist(color);
+        entityManager.persist(RoommateCalendarCategoryColor.builder().myRoommate(roommates)
+                .roommateCalendarCategory(category).roommateCalendarColor(color).build());
+        return category;
     }
 
     private RoommateCalendar schedule(RoommateCalendarCategory category, String title, LocalDate day) {
