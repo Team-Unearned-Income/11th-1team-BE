@@ -17,6 +17,7 @@ public class RepeatCalendarDto {
     @Data
     public static class Request {
         @Valid
+        @NotNull
         @Schema(description = "캘린더 정보")
         private CalendarDto.CalendarInfoDto calendar;
 

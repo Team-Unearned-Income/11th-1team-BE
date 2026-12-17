@@ -15,6 +15,7 @@ import org.example.knockin.mate.service.impl.MyRoomMateServiceImpl;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -180,7 +181,7 @@ public class RoomMatesController {
     @Operation(summary = "내 룸메이트 캘린더 일정 저장")
     public CommonResponse<CalendarDto.Response> saveMyRoomMateCalendar(
             @AuthenticationPrincipal PrincipalDetails principalDetails,
-            @Valid @RequestBody CalendarDto.Request request
+            @Validated(CalendarDto.Create.class) @RequestBody CalendarDto.Request request
     ) {
         CalendarDto.Response response = myRoomMateService.saveBasicCalendar(principalDetails.getMemberId(), request);
         return CommonResponse.status(HttpStatus.OK).body(response);
@@ -190,7 +191,7 @@ public class RoomMatesController {
     @Operation(summary = "내 룸메이트 캘린더 반복 일정 저장")
     public CommonResponse<RepeatCalendarDto.Response> saveMyRepeatRoomMateCalendar(
             @AuthenticationPrincipal PrincipalDetails principalDetails,
-            @Valid @RequestBody RepeatCalendarDto.Request request
+            @Validated(CalendarDto.Create.class) @RequestBody RepeatCalendarDto.Request request
     ) {
         RepeatCalendarDto.Response response = myRoomMateService.saveRepeatCalendar(principalDetails.getMemberId(), request);
         return CommonResponse.status(HttpStatus.OK).body(response);
