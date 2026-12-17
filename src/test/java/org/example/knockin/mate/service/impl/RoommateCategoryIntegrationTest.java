@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -32,11 +34,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.example.knockin.mate.dto.RepeatCalendarDto;
 import org.example.knockin.mate.entity.RepeatType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
@@ -131,6 +135,64 @@ class RoommateCategoryIntegrationTest {
         assertThat(existing.getIsDeleted()).isFalse();
         assertThat(calendarService.findCalendarDetail(REQUESTER_ID, roommates.getId(), calendar.getId(), null)
                 .getCalendarCategory().getName()).isEqualTo("새 카테고리");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false,true", "false,false", "true,true", "true,false"})
+    void savesExplicitAllDayFlagRegardlessOfTimeRange(boolean repeat, boolean allDay) throws Exception {
+        RoommateCalendarCategory category = createCategory();
+        String url = repeat ? "/roommates/me/calendar/repeat" : "/roommates/me/calendar";
+        // 기존 시간 비교 방식과 반대되는 값을 보낸다.
+        String end = allDay ? "2026-12-21T00:00:00" : "2026-12-20T00:00:00";
+
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON)
+                        .content(scheduleRequest(category, repeat, end, allDay)))
+                .andExpect(status().isOk());
+        entityManager.flush();
+        entityManager.clear();
+
+        RoommateCalendar saved = entityManager.createQuery(
+                        "select c from RoommateCalendar c where c.roommateCalendarCategory.id = :categoryId",
+                        RoommateCalendar.class)
+                .setParameter("categoryId", category.getId()).getSingleResult();
+        assertThat(saved.getIsAllDay()).isEqualTo(allDay);
+        assertThat(saved.getEndDate()).isEqualTo(LocalDateTime.parse(end));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void requiresAllDayFlagWhenCreatingSchedule(boolean repeat) throws Exception {
+        RoommateCalendarCategory category = createCategory();
+        String url = repeat ? "/roommates/me/calendar/repeat" : "/roommates/me/calendar";
+
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON)
+                        .content(scheduleRequest(category, repeat, "2026-12-20T11:00:00", null)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void existingScheduleCanStillBeUpdatedWithoutAllDayFlag() throws Exception {
+        RoommateCalendarCategory category = createCategory();
+        RoommateCalendar calendar = schedule(category);
+
+        mvc.perform(put("/roommates/me/calendar/{id}", calendar.getId()).contentType(MediaType.APPLICATION_JSON)
+                        .content(scheduleRequest(category, false, "2026-12-20T11:00:00", null)))
+                .andExpect(status().isOk());
+        assertThat(calendar.getIsAllDay()).isFalse();
+    }
+
+    private String scheduleRequest(RoommateCalendarCategory category, boolean repeat, String end, Boolean allDay) {
+        String options = repeat ? "\"repeatInfo\":{\"repeatType\":\"WEEKLY\"}" : "\"categoryName\":\"새 카테고리\"";
+        String flag = allDay == null ? "" : ",\"isAllDay\":" + allDay;
+        return """
+                {
+                  "calendar": {
+                    "myRoommateId": %d, "title": "청소", "contents": "거실 청소",
+                    "startDate": "2026-12-20T00:00:00", "endDate": "%s"%s
+                  },
+                  "categoryId": %d, "memberIds": [%d], %s
+                }
+                """.formatted(roommates.getId(), end, flag, category.getId(), REQUESTER_ID, options);
     }
 
     @ParameterizedTest

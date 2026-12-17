@@ -48,10 +48,21 @@ public class RoommateCalendar extends BaseEntity {
     @Column(name = "end_date", nullable = false)
     private LocalDateTime endDate;
 
+    @Column(name = "is_all_day", nullable = false)
+    private Boolean isAllDay;
+
     @Builder.Default
     @ColumnDefault("false")
     @Column(name = "is_deleted", nullable = false)
     private Boolean isDeleted = false;
+
+    @PrePersist
+    private void inferAllDayIfMissing() {
+        // 시드 데이터와 반복 일정 분리 등 기존 저장 경로에서만 시간 비교로 보완한다.
+        if (isAllDay == null) {
+            isAllDay = isAllDay(startDate, endDate);
+        }
+    }
 
     public void modify(CalendarDto.CalendarInfoDto calendarInfo) {
         this.title = calendarInfo.getTitle();
@@ -66,10 +77,6 @@ public class RoommateCalendar extends BaseEntity {
 
     public void softDelete() {
         this.isDeleted = true;
-    }
-
-    public Boolean isAllDay() {
-        return isAllDay(startDate, endDate);
     }
 
     public static boolean isAllDay(LocalDateTime startDate, LocalDateTime endDate) {
