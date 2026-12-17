@@ -699,6 +699,36 @@ class CalendarServiceImplTest {
     }
 
     @Test
+    @DisplayName("2주 미리보기는 연도를 넘어도 기간 전체를 한 번에 조회하고 제외된 회차는 표시하지 않는다")
+    void calendarDaysSpanYearBoundaryAndSkipExcludedOccurrences() {
+        LocalDate start = LocalDate.of(2026, 12, 27);
+        LocalDateTime from = start.atStartOfDay();
+        LocalDateTime to = from.plusWeeks(2);
+        LocalDateTime weekly = from.plusDays(6);
+        given(roommateCalendarRepository.findMonthlyCalendarList(10L, from, to))
+                .willReturn(List.of(
+                        monthlyCalendarRow(100L, from.minusHours(1), from.plusHours(1), "#0000FF", null, null, null),
+                        monthlyCalendarRow(101L, weekly, weekly, "#FF0000", 300L, null, RepeatType.WEEKLY)
+                ));
+        given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(300L)))
+                .willReturn(List.of(new RepeatCalendarExcludeRow(300L, weekly)));
+
+        var days = calendarService.findCalendarDays(10L, start, start.plusWeeks(2));
+
+        assertThat(days).extracting(MyRoommateMonthlyCalendarListDto.CalendarDay::getTargetDate)
+                .containsExactlyElementsOf(start.datesUntil(start.plusWeeks(2)).toList());
+        assertThat(days).filteredOn(MyRoommateMonthlyCalendarListDto.CalendarDay::getExists)
+                .extracting(MyRoommateMonthlyCalendarListDto.CalendarDay::getTargetDate,
+                        MyRoommateMonthlyCalendarListDto.CalendarDay::getColors)
+                .containsExactly(
+                        tuple(start, List.of("#0000FF")),
+                        tuple(LocalDate.of(2027, 1, 9), List.of("#FF0000"))
+                );
+        verify(roommateCalendarRepository).findMonthlyCalendarList(10L, from, to);
+        verifyNoInteractions(roommateCalendarMemberRepository, memberRepository);
+    }
+
+    @Test
     @DisplayName("월별 조회는 일반 일정과 반복 일정이 걸치는 날짜에 색상을 표시하고 제외된 회차는 건너뛴다")
     void findMyMonthlyListReturnsColorsForBasicAndRepeatCalendars() {
         // Given

@@ -9,6 +9,7 @@ import org.example.knockin.mate.dto.CalendarEditDto.MemberInfo;
 import org.example.knockin.mate.dto.MyRoommateCalendarDetailDto.CalendarCategory;
 import org.example.knockin.mate.dto.MyRoommateCalendarDetailDto.CalendarMember;
 import org.example.knockin.mate.dto.MyRoommateDailyCalendarListDto.CalendarBasicInfo;
+import org.example.knockin.mate.dto.MyRoommateMonthlyCalendarListDto.CalendarDay;
 import org.example.knockin.mate.dto.RepeatCalendarDto.RepeatCalendarInfo;
 import org.example.knockin.mate.dto.RepeatCalendarModifyDto.OriginalCalendar;
 import org.example.knockin.mate.entity.*;
@@ -35,7 +36,6 @@ import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 @Service
 @RequiredArgsConstructor
@@ -239,24 +239,27 @@ public class CalendarServiceImpl {
     @Transactional
     public MyRoommateMonthlyCalendarListDto.Response findMyMonthlyList(MyRoommate myRoommate, Integer year, Integer month) {
         YearMonth targetMonth = targetMonth(year, month);
-        LocalDateTime from = targetMonth.atDay(1).atStartOfDay();
-        LocalDateTime to = targetMonth.plusMonths(1).atDay(1).atStartOfDay();
-        List<MonthlyCalendarRow> rows = roommateCalendarService.findMonthlyCalendarList(myRoommate.getId(), from, to);
+        LocalDate start = targetMonth.atDay(1);
+        return MyRoommateMonthlyCalendarListDto.Response.builder()
+                .targetMonth(targetMonth)
+                .calendarDays(findCalendarDays(myRoommate.getId(), start, start.plusMonths(1)))
+                .build();
+    }
+
+    public List<CalendarDay> findCalendarDays(Long myRoommateId, LocalDate start, LocalDate endExclusive) {
+        LocalDateTime from = start.atStartOfDay();
+        LocalDateTime to = endExclusive.atStartOfDay();
+        List<MonthlyCalendarRow> rows = roommateCalendarService.findMonthlyCalendarList(myRoommateId, from, to);
         List<CalendarOccurrence<MonthlyCalendarRow>> occurrences = findOccurrences(rows, from, to);
 
         Map<LocalDate, Set<String>> colorsByDate = findExistingDates(occurrences, from, to);
-        List<MyRoommateMonthlyCalendarListDto.CalendarDay> calendarDays = targetMonthDays(targetMonth).stream()
-                .map(targetDate -> MyRoommateMonthlyCalendarListDto.CalendarDay.builder()
+        return start.datesUntil(endExclusive)
+                .map(targetDate -> CalendarDay.builder()
                         .targetDate(targetDate)
                         .exists(colorsByDate.containsKey(targetDate))
                         .colors(List.copyOf(colorsByDate.getOrDefault(targetDate, Set.of())))
                         .build())
                 .toList();
-
-        return MyRoommateMonthlyCalendarListDto.Response.builder()
-                .targetMonth(targetMonth)
-                .calendarDays(calendarDays)
-                .build();
     }
 
     private YearMonth targetMonth(Integer year, Integer month) {
@@ -265,12 +268,6 @@ public class CalendarServiceImpl {
                 year != null ? year : now.getYear(),
                 month != null ? month : now.getMonthValue()
         );
-    }
-
-    private List<LocalDate> targetMonthDays(YearMonth targetMonth) {
-        return IntStream.rangeClosed(1, targetMonth.lengthOfMonth())
-                .mapToObj(targetMonth::atDay)
-                .toList();
     }
 
     private Map<LocalDate, Set<String>> findExistingDates(

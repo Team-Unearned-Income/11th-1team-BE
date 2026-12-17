@@ -213,14 +213,18 @@ public class MyRoomMateServiceImpl {
     @Transactional(readOnly = true)
     public MyRoommateUpcomingCalendarListDto.Response findUpcomingCalendarList(Long memberId) {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
-
-        LocalDate startOfThisWeek = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
         LocalDate endOfNextWeek = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)).plusWeeks(1);
-
-        validateUpcomingDuration(startOfThisWeek, endOfNextWeek, today);
+        validateUpcomingDuration(today, endOfNextWeek, today);
 
         MyRoommate myRoommate = findWithRequiredByMemberId(memberId);
-        return calendarService.findUpcomingList(myRoommate, startOfThisWeek, endOfNextWeek, 3);
+        return calendarService.findUpcomingList(myRoommate, today, endOfNextWeek, 3);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MyRoommateMonthlyCalendarListDto.CalendarDay> findTwoWeekCalendarDays(Long myRoommateId) {
+        LocalDate start = LocalDate.now(ZoneId.of("Asia/Seoul"))
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
+        return calendarService.findCalendarDays(myRoommateId, start, start.plusWeeks(2));
     }
 
     @Transactional

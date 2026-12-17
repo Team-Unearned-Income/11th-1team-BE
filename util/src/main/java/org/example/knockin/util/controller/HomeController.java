@@ -19,7 +19,9 @@ public class HomeController {
     private final HomeServiceImpl homeService;
 
     @GetMapping("/home")
-    @Operation(description = "홈 화면 조회 (최초 조회시 사용, 캘린더 재로딩은 `GET /me/calendar/upcoming` 참고)")
+    @Operation(summary = "홈 화면 조회",
+            description = "룸메이트 정보, 다가오는 일정 최대 3건과 2주 달력 미리보기를 조회합니다. "
+                    + "다가오는 일정만 다시 조회할 때는 `GET /roommates/me/calendar/upcoming`을 사용합니다.")
     public CommonResponse<HomeDto.Response> getHome(@AuthenticationPrincipal AuthenticatedMember member) {
         Response response = homeService.home(member.getMemberId());
         return CommonResponse.status(HttpStatus.OK).body(response);

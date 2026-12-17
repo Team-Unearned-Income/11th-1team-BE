@@ -7,6 +7,7 @@ import lombok.Builder;
 import lombok.Data;
 import org.example.knockin.mate.dto.MyRoommateCardDto;
 import org.example.knockin.mate.dto.MyRoommateCardDto.Response.MyRoommateInfo;
+import org.example.knockin.mate.dto.MyRoommateMonthlyCalendarListDto.CalendarDay;
 import org.example.knockin.mate.event.MyRoommateUpcomingCalendarListDto.CalendarItem;
 
 public class HomeDto {
@@ -31,16 +32,20 @@ public class HomeDto {
         @Schema(description = "궁합 점수")
         private Integer score;
 
-        @Schema(description = "다가오는 일정 목록")
-        private List<CalendarItem> calendars;
+        @Schema(description = "이번 주 일요일부터 다음 주 토요일까지 14일간의 날짜별 일정 유무와 카테고리 색상 (한국 시간)")
+        private List<CalendarDay> calendarDays;
 
-        public static Response of(MyRoommateCardDto.Response roommateCard, List<CalendarItem> calendars) {
+        @Schema(description = "오늘부터 다음 주 토요일까지 시작하는 일정 최대 3건 (한국 시간)")
+        private List<CalendarItem> upComings;
+
+        public static Response of(MyRoommateCardDto.Response roommateCard, List<CalendarDay> calendarDays, List<CalendarItem> upcomings) {
             return Response.builder()
                     .id(roommateCard.getId())
                     .myRoommateInfo(roommateCard.getMyRoommateInfo())
                     .chatRoomId(roommateCard.getChatRoomId())
                     .score(roommateCard.getScore())
-                    .calendars(calendars)
+                    .calendarDays(calendarDays)
+                    .upComings(upcomings)
                     .build();
         }
     }

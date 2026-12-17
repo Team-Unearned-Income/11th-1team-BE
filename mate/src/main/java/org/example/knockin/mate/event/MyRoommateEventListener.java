@@ -20,4 +20,9 @@ public class MyRoommateEventListener {
     public void handle(UpcomingCalendarListEvent event) {
         event.complete(myRoomMateService.findUpcomingCalendarList(event.getMemberId()));
     }
+
+    @EventListener
+    public void handle(TwoWeekCalendarDaysQueryEvent event) {
+        event.complete(myRoomMateService.findTwoWeekCalendarDays(event.getMyRoommateId()));
+    }
 }
