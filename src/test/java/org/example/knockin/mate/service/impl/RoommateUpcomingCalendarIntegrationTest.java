@@ -97,10 +97,10 @@ class RoommateUpcomingCalendarIntegrationTest {
                 .andExpect(jsonPath("$.data.myRoommateInfo.memberName").value("수현"))
                 .andExpect(jsonPath("$.data.chatRoomId").value(910003L))
                 .andExpect(jsonPath("$.data.score").isNumber())
-                .andExpect(jsonPath("$.data.calendars.length()").value(2))
-                .andExpect(jsonPath("$.data.calendars[0].calendarId").value(upcoming.getId()))
-                .andExpect(jsonPath("$.data.calendars[0].title").value("장보기"))
-                .andExpect(jsonPath("$.data.calendars[1].targetDate").value(nextSaturday.toString()));
+                .andExpect(jsonPath("$.data.upComings.length()").value(2))
+                .andExpect(jsonPath("$.data.upComings[0].calendarId").value(upcoming.getId()))
+                .andExpect(jsonPath("$.data.upComings[0].title").value("장보기"))
+                .andExpect(jsonPath("$.data.upComings[1].targetDate").value(nextSaturday.toString()));
     }
 
     @Test
@@ -123,7 +123,7 @@ class RoommateUpcomingCalendarIntegrationTest {
 
         mvc.perform(get("/home"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.calendars.length()").value(3))
+                .andExpect(jsonPath("$.data.upComings.length()").value(3))
                 .andExpect(jsonPath("$.data.calendarDays.length()").value(14))
                 .andExpect(jsonPath("$.data.calendarDays[0].targetDate").value(start.toString()))
                 .andExpect(jsonPath("$.data.calendarDays[0].exists").value(true))

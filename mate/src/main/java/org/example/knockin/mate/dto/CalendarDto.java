@@ -21,7 +21,7 @@ public class CalendarDto {
     @Data
     public static class Request {
         @Valid
-        @NotNull(groups = Create.class)
+        @NotNull
         @Schema(description = "캘린더 정보")
         private CalendarInfoDto calendar;
 
@@ -29,11 +29,9 @@ public class CalendarDto {
         @Schema(description = "카테고리 고유 식별 ID")
         private Long categoryId;
 
-        // TODO: 별도의 DTO 분리 고려
-        @NotBlank
-        @Size(min = 1, max = 50)
-        @Schema(description = "카테고리명")
-        private String categoryName;
+        @Valid
+        @Schema(description = "일반 일정 수정 시 반복 전환 설정. 생략하면 일반 일정 유지")
+        private RepeatCalendarDto.RepeatCalendarInfo repeatInfo;
 
         @NotEmpty
         @Schema(description = "담당자 목록")
@@ -73,11 +71,11 @@ public class CalendarDto {
         private LocalDateTime startDate;
 
         @NotNull
-        @Schema(description = "일정 종료일")
+        @Schema(description = "일정 종료일 (하루종일 일정은 종료 날짜까지 포함)")
         private LocalDateTime endDate;
 
         @NotNull(groups = Create.class)
-        @Schema(description = "하루 종일 여부 (일반·반복 일정 등록 시 필수)")
+        @Schema(description = "하루 종일 여부 (등록 시 필수, 수정 시 생략하면 기존 값 유지)")
         private Boolean isAllDay;
     }
 }

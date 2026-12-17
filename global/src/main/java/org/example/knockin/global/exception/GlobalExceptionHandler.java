@@ -12,6 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.stream.Collectors;
@@ -40,6 +41,16 @@ public class GlobalExceptionHandler {
     })
     public CommonResponse<?> handleBadRequestException(Exception e, HttpServletRequest request) {
         log.warn("[{}] {} - Bad request: {}", request.getMethod(), request.getRequestURI(), e.getMessage(), e);
+        return handleExceptionInternal(CommonErrorCode.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public CommonResponse<?> handleHandlerMethodValidationException(HandlerMethodValidationException e, HttpServletRequest request) {
+        if (e.isForReturnValue()) {
+            log.error("[{}] {} - Return value validation failed", request.getMethod(), request.getRequestURI(), e);
+            return handleExceptionInternal(CommonErrorCode.INTERNAL_SERVER_ERROR);
+        }
+        log.warn("[{}] {} - Request parameter validation failed: {}", request.getMethod(), request.getRequestURI(), e.getMessage());
         return handleExceptionInternal(CommonErrorCode.BAD_REQUEST);
     }
 

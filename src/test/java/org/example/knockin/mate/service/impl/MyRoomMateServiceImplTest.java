@@ -720,7 +720,7 @@ class MyRoomMateServiceImplTest {
 
         RepeatCalendarModifyDto.Request request = new RepeatCalendarModifyDto.Request();
         request.setCalendar(calendarInfo("청소", "거실 청소"));
-        request.setCategoryName("청소");
+        request.setCategoryId(30L);
         request.setRepeatInfo(RepeatCalendarDto.RepeatCalendarInfo.builder()
                 .endDate(LocalDateTime.of(2026, 8, 12, 10, 0))
                 .repeatType(RepeatType.WEEKLY)

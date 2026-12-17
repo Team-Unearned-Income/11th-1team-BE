@@ -1,7 +1,6 @@
 package org.example.knockin.mate.service.model;
 
 import java.time.LocalDateTime;
-import org.example.knockin.mate.entity.RoommateCalendar;
 import org.example.knockin.mate.repository.row.CalendarBasicRow;
 
 public record CalendarOccurrence<R extends CalendarBasicRow>(
@@ -10,14 +9,15 @@ public record CalendarOccurrence<R extends CalendarBasicRow>(
         LocalDateTime endDate
 ) {
     public boolean isAllDay() {
-        return RoommateCalendar.isAllDay(startDate, endDate);
+        return Boolean.TRUE.equals(row.isAllDay());
     }
 
     public LocalDateTime endExclusive() {
-        return isAllDay() ? startDate.toLocalDate().plusDays(1).atStartOfDay() : endDate;
+        return isAllDay() ? endDate.toLocalDate().plusDays(1).atStartOfDay() : endDate;
     }
 
     public boolean overlaps(LocalDateTime from, LocalDateTime to) {
-        return startDate.isBefore(to) && endExclusive().isAfter(from);
+        LocalDateTime start = isAllDay() ? startDate.toLocalDate().atStartOfDay() : startDate;
+        return start.isBefore(to) && endExclusive().isAfter(from);
     }
 }

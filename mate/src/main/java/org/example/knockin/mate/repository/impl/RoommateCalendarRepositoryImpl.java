@@ -44,7 +44,8 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
                 roommateCalendarColor.color,
                 repeatRoommateCalendar.id,
                 repeatRoommateCalendar.endDate,
-                repeatRoommateCalendar.repeatType
+                repeatRoommateCalendar.repeatType,
+                roommateCalendar.isAllDay
         ));
     }
 
@@ -58,7 +59,8 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
                 roommateCalendarColor.color,
                 repeatRoommateCalendar.id,
                 repeatRoommateCalendar.endDate,
-                repeatRoommateCalendar.repeatType
+                repeatRoommateCalendar.repeatType,
+                roommateCalendar.isAllDay
         ));
     }
 
@@ -73,7 +75,8 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
                 roommateCalendarColor.color,
                 repeatRoommateCalendar.id,
                 repeatRoommateCalendar.endDate,
-                repeatRoommateCalendar.repeatType
+                repeatRoommateCalendar.repeatType,
+                roommateCalendar.isAllDay
         ));
     }
 
@@ -114,8 +117,8 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
     }
 
     private BooleanExpression calendarRange(LocalDateTime from, LocalDateTime to) {
-        BooleanExpression allDayAtRangeStart = roommateCalendar.startDate.eq(from)
-                .and(roommateCalendar.endDate.eq(from));
+        BooleanExpression allDayAtRangeStart = roommateCalendar.isAllDay.isTrue()
+                .and(roommateCalendar.endDate.goe(from.toLocalDate().atStartOfDay()));
         BooleanExpression basicCalendarRange = repeatRoommateCalendar.id.isNull()
                 .and(roommateCalendar.startDate.lt(to))
                 .and(roommateCalendar.endDate.gt(from).or(allDayAtRangeStart));
@@ -146,7 +149,8 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
                         repeatRoommateCalendar.repeatType,
                         roommateCalendarCategory.id,
                         roommateCalendarCategory.name,
-                        roommateCalendarColor.color
+                        roommateCalendarColor.color,
+                        roommateCalendar.isAllDay
                 ))
                 .from(roommateCalendar)
                 .join(roommateCalendar.roommateCalendarCategory, roommateCalendarCategory)

@@ -2,6 +2,7 @@ package org.example.knockin.mate.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.CommonErrorCode;
 import org.example.knockin.global.exception.MyRoommateErrorCode;
 import org.example.knockin.mate.dto.*;
 import org.example.knockin.mate.dto.CalendarDto.CalendarInfoDto;
@@ -43,7 +44,7 @@ import java.util.stream.Collectors;
 public class CalendarServiceImpl {
 
     private static final Comparator<CalendarOccurrence<?>> OCCURRENCE_ORDER =
-            Comparator.comparing(CalendarOccurrence<?>::startDate)
+            Comparator.comparing((CalendarOccurrence<?> occurrence) -> occurrence.startDate())
                     .thenComparing(occurrence -> occurrence.row().calendarId());
 
     private final RoommateCalendarCategoryServiceImpl roommateCalendarCategoryService;
@@ -60,10 +61,6 @@ public class CalendarServiceImpl {
         RoommateCalendar roommateCalendar = roommateCalendarService.save(myRoommate, memberId, roommateCalendarCategory, request.getCalendar());
         saveCalendarMembers(roommateCalendar, roommateMatchingRequired, request.getMemberIds());
         return CalendarDto.Response.builder().updatedAt(LocalDateTime.now()).build();
-    }
-
-    private RoommateCalendarCategory saveCalendarCategory(String name) {
-        return roommateCalendarCategoryService.save(name);
     }
 
     private void saveCalendarMembers(RoommateCalendar calendar, RoommateMatchingRequired required, List<Long> memberIds) {
@@ -305,7 +302,7 @@ public class CalendarServiceImpl {
                 .calendarId(calendarDetailRow.calendarId())
                 .title(calendarDetailRow.title())
                 .contents(calendarDetailRow.contents())
-                .isAllDay(RoommateCalendar.isAllDay(calendarDetailRow.startDate(), calendarDetailRow.endDate()))
+                .isAllDay(calendarDetailRow.isAllDay())
                 .startDate(startDate)
                 .endDate(startDate.plus(duration))
                 .repeatType(calendarDetailRow.repeatType())
@@ -434,17 +431,21 @@ public class CalendarServiceImpl {
             throw new BusinessException(MyRoommateErrorCode.CALENDER_ACCESS_DENIED);
         }
 
+        RoommateCalendarCategory category = roommateCalendarCategoryService.findForRoommateOrThrow(
+                request.getCategoryId(), roommateCalendar.getMyRoommate());
+        // Existing series must use the endpoint that specifies the edit scope.
+        if (repeatRoommateCalendarService.exists(roommateCalendar)) {
+            throw new BusinessException(CommonErrorCode.BAD_REQUEST);
+        }
+        validateEdit(request.getCalendar(), request.getRepeatInfo());
         roommateCalendar.modify(request.getCalendar());
-        modifyCalendarCategory(roommateCalendar, request.getCategoryName());
+        roommateCalendar.changeCategory(category);
         modifyCalendarMember(roommateCalendar, request.getMemberIds());
+        if (request.getRepeatInfo() != null) {
+            saveRepeatRoommateCalendar(roommateCalendar, request.getRepeatInfo());
+        }
 
         return CalendarDto.Response.builder().updatedAt(LocalDateTime.now()).build();
-    }
-
-    // TODO: 스펙 확정 후 수정
-    private void modifyCalendarCategory(RoommateCalendar calendar, String categoryName) {
-        RoommateCalendarCategory roommateCalendarCategory = calendar.getRoommateCalendarCategory();
-        roommateCalendarCategory.rename(categoryName);
     }
 
     private void modifyCalendarMember(RoommateCalendar calendar, List<Long> requestMemberIds) {
@@ -475,47 +476,62 @@ public class CalendarServiceImpl {
     @Transactional
     public RepeatCalendarModifyDto.Response modifyRepeat(Long memberId, Long calendarId, MyRoommate myRoommate, RepeatCalendarModifyDto.Request request) {
         RoommateCalendar calendar = roommateCalendarService.findByIdOrThrow(calendarId);
-        if (!calendar.isOwner(memberId)) throw new BusinessException(MyRoommateErrorCode.CALENDER_ACCESS_DENIED);
+        if (!calendar.isOwner(memberId) || !calendar.getMyRoommate().getId().equals(myRoommate.getId())) {
+            throw new BusinessException(MyRoommateErrorCode.CALENDER_ACCESS_DENIED);
+        }
+        RoommateCalendarCategory category = roommateCalendarCategoryService.findForRoommateOrThrow(
+                request.getCategoryId(), calendar.getMyRoommate());
 
         RepeatRoommateCalendar repeatCalendar = repeatRoommateCalendarService.findOneByRoommateCalendarOrThrow(calendar);
 
         RepeatCalendarModifyType modifyType = request.getModifyType();
+        validateEdit(request.getCalendar(), modifyType == RepeatCalendarModifyType.THIS ? null : request.getRepeatInfo());
+        // Older clients may omit the flag; splitting a series must retain its stored value.
+        if (request.getCalendar().getIsAllDay() == null) {
+            request.getCalendar().setIsAllDay(calendar.getIsAllDay());
+        }
         switch (modifyType) {
-            case THIS -> modifyOnlyThisRepeatCalendar(memberId, myRoommate, repeatCalendar, request);
-            case THIS_AND_FOLLOWING -> modifyThisAndFollowingRepeatCalendar(memberId, myRoommate, repeatCalendar, request);
-            case ALL -> modifyAllRepeatCalendar(calendar, repeatCalendar, request);
+            case THIS -> modifyOnlyThisRepeatCalendar(memberId, myRoommate, repeatCalendar, request, category);
+            case THIS_AND_FOLLOWING -> modifyThisAndFollowingRepeatCalendar(memberId, myRoommate, repeatCalendar, request, category);
+            case ALL -> modifyAllRepeatCalendar(calendar, repeatCalendar, request, category);
         }
 
         return RepeatCalendarModifyDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 
-    private void modifyOnlyThisRepeatCalendar(Long memberId, MyRoommate myRoommate, RepeatRoommateCalendar repeatCalendar, RepeatCalendarModifyDto.Request request) {
+    private void modifyOnlyThisRepeatCalendar(Long memberId, MyRoommate myRoommate, RepeatRoommateCalendar repeatCalendar, RepeatCalendarModifyDto.Request request, RoommateCalendarCategory category) {
         RoommateMatchingRequired roommateMatchingRequired = myRoommate.getRoommateMatchingRequired();
-        RoommateCalendarCategory roommateCalendarCategory = saveCalendarCategory(request.getCategoryName());
-        RoommateCalendar newCalendar = roommateCalendarService.save(myRoommate, memberId, roommateCalendarCategory, request.getCalendar());
+        RoommateCalendar newCalendar = roommateCalendarService.save(myRoommate, memberId, category, request.getCalendar());
         saveCalendarMembers(newCalendar, roommateMatchingRequired, request.getMemberIds());
         excludeRoommateCalendarService.save(repeatCalendar, request.getOriginalCalendar().getStartDate());
     }
 
-    private void modifyThisAndFollowingRepeatCalendar(Long memberId, MyRoommate myRoommate, RepeatRoommateCalendar repeatCalendar, RepeatCalendarModifyDto.Request request) {
+    private void modifyThisAndFollowingRepeatCalendar(Long memberId, MyRoommate myRoommate, RepeatRoommateCalendar repeatCalendar, RepeatCalendarModifyDto.Request request, RoommateCalendarCategory category) {
         LocalDateTime updatedEndDate = previousOccurrenceEndDate(request.getOriginalCalendar(), repeatCalendar.getRepeatType());
         repeatCalendar.modify(updatedEndDate, repeatCalendar.getRepeatType());
 
-        RoommateCalendarCategory category = saveCalendarCategory(request.getCategoryName());
         RoommateCalendar newCalendar = roommateCalendarService.save(myRoommate, memberId, category, request.getCalendar());
         saveCalendarMembers(newCalendar, myRoommate.getRoommateMatchingRequired(), request.getMemberIds());
 
-        saveRepeatRoommateCalendar(newCalendar, request.getRepeatInfo());
+        if (request.getRepeatInfo() != null) {
+            saveRepeatRoommateCalendar(newCalendar, request.getRepeatInfo());
+        }
     }
 
-    private void modifyAllRepeatCalendar(RoommateCalendar calendar, RepeatRoommateCalendar repeatCalendar, RepeatCalendarModifyDto.Request request) {
-        CalendarInfoDto calendarInfo = applyOriginalOccurrenceDelta(calendar, request);
+    private void modifyAllRepeatCalendar(RoommateCalendar calendar, RepeatRoommateCalendar repeatCalendar, RepeatCalendarModifyDto.Request request, RoommateCalendarCategory category) {
+        CalendarInfoDto calendarInfo = request.getRepeatInfo() == null
+                ? request.getCalendar() : applyOriginalOccurrenceDelta(calendar, request);
         calendar.modify(calendarInfo);
-        modifyCalendarCategory(calendar, request.getCategoryName());
+        calendar.changeCategory(category);
         modifyCalendarMember(calendar, request.getMemberIds());
 
         RepeatCalendarInfo repeatInfo = request.getRepeatInfo();
-        repeatCalendar.modify(repeatInfo.getEndDate(), repeatInfo.getRepeatType());
+        if (repeatInfo == null) {
+            excludeRoommateCalendarService.deleteAll(repeatCalendar);
+            repeatRoommateCalendarService.delete(repeatCalendar);
+        } else {
+            repeatCalendar.modify(repeatInfo.getEndDate(), repeatInfo.getRepeatType());
+        }
     }
 
     private CalendarInfoDto applyOriginalOccurrenceDelta(RoommateCalendar calendar, RepeatCalendarModifyDto.Request request) {
@@ -531,7 +547,17 @@ public class CalendarServiceImpl {
                 .contents(calendarDto.getContents())
                 .startDate(calendar.getStartDate().plus(startDelta))
                 .endDate(calendar.getEndDate().plus(endDelta))
+                .isAllDay(calendarDto.getIsAllDay())
                 .build();
+    }
+
+    private void validateEdit(CalendarInfoDto calendar, RepeatCalendarInfo repeatInfo) {
+        if (calendar == null || calendar.getStartDate() == null || calendar.getEndDate() == null
+                || calendar.getEndDate().isBefore(calendar.getStartDate())
+                || (repeatInfo != null && (repeatInfo.getRepeatType() == null
+                || (repeatInfo.getEndDate() != null && repeatInfo.getEndDate().isBefore(calendar.getStartDate()))))) {
+            throw new BusinessException(CommonErrorCode.BAD_REQUEST);
+        }
     }
 
     private LocalDateTime previousOccurrenceEndDate(OriginalCalendar originalCalendar, RepeatType repeatType) {
@@ -541,7 +567,9 @@ public class CalendarServiceImpl {
             case BI_WEEKLY -> originalCalendar.getStartDate().minusWeeks(2);
             case MONTHLY -> originalCalendar.getStartDate().minusMonths(1);
         };
-        return previousStartDate.plus(duration);
+        LocalDateTime previousEnd = previousStartDate.plus(duration);
+        LocalDateTime cutoff = originalCalendar.getStartDate().minusNanos(1);
+        return previousEnd.isBefore(cutoff) ? previousEnd : cutoff;
     }
 
     @Transactional

@@ -15,7 +15,8 @@ public record CalendarDetailRow(
         RepeatType repeatType,
         Long categoryId,
         String categoryName,
-        String categoryColor
+        String categoryColor,
+        Boolean isAllDay
 ) {
 
     public boolean isRepeat() {
