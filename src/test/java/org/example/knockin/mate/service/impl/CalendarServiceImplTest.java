@@ -19,11 +19,11 @@ import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.MyRoommateErrorCode;
 import org.example.knockin.mate.dto.CalendarDto;
 import org.example.knockin.mate.dto.CalendarEditDto;
-import org.example.knockin.mate.dto.DailyCalendarMemberDto;
+import org.example.knockin.mate.event.DailyCalendarMemberDto;
 import org.example.knockin.mate.dto.MyRoommateCalendarDetailDto;
 import org.example.knockin.mate.dto.MyRoommateDailyCalendarListDto;
 import org.example.knockin.mate.dto.MyRoommateMonthlyCalendarListDto;
-import org.example.knockin.mate.dto.MyRoommateUpcomingCalendarListDto;
+import org.example.knockin.mate.event.MyRoommateUpcomingCalendarListDto;
 import org.example.knockin.mate.dto.RepeatCalendarDto;
 import org.example.knockin.mate.dto.RepeatCalendarModifyDto;
 import org.example.knockin.mate.dto.RepeatCalendarModifyType;
@@ -49,12 +49,6 @@ import org.example.knockin.mate.repository.row.DailyCalendarRow;
 import org.example.knockin.mate.repository.row.MonthlyCalendarRow;
 import org.example.knockin.mate.repository.row.RepeatCalendarExcludeRow;
 import org.example.knockin.mate.repository.row.UpcomingCalendarRow;
-import org.example.knockin.mate.service.impl.CalendarServiceImpl;
-import org.example.knockin.mate.service.impl.ExcludeRoommateCalendarServiceImpl;
-import org.example.knockin.mate.service.impl.RepeatRoommateCalendarServiceImpl;
-import org.example.knockin.mate.service.impl.RoommateCalendarCategoryServiceImpl;
-import org.example.knockin.mate.service.impl.RoommateCalendarMemberServiceImpl;
-import org.example.knockin.mate.service.impl.RoommateCalendarServiceImpl;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.event.MemberMateQueryEventListener;
 import org.example.knockin.member.repository.MemberRepository;
@@ -706,6 +700,36 @@ class CalendarServiceImplTest {
         assertThat(response.getCalendars().getFirst().getCalendarBasicInfo().getStartDate()).isEqualTo(LocalDateTime.of(2026, 7, 12, 14, 0));
         assertThat(response.getCalendars().getFirst().getCalendarBasicInfo().getEndDate()).isEqualTo(LocalDateTime.of(2026, 7, 14, 16, 0));
         assertThat(response.getCalendars().getFirst().getCalendarBasicInfo().getRepeatType()).isEqualTo(RepeatType.WEEKLY);
+    }
+
+    @Test
+    @DisplayName("2주 미리보기는 연도를 넘어도 기간 전체를 한 번에 조회하고 제외된 회차는 표시하지 않는다")
+    void calendarDaysSpanYearBoundaryAndSkipExcludedOccurrences() {
+        LocalDate start = LocalDate.of(2026, 12, 27);
+        LocalDateTime from = start.atStartOfDay();
+        LocalDateTime to = from.plusWeeks(2);
+        LocalDateTime weekly = from.plusDays(6);
+        given(roommateCalendarRepository.findMonthlyCalendarList(10L, from, to))
+                .willReturn(List.of(
+                        monthlyCalendarRow(100L, from.minusHours(1), from.plusHours(1), "#0000FF", null, null, null),
+                        monthlyCalendarRow(101L, weekly, weekly, "#FF0000", 300L, null, RepeatType.WEEKLY)
+                ));
+        given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(300L)))
+                .willReturn(List.of(new RepeatCalendarExcludeRow(300L, weekly)));
+
+        var days = calendarService.findCalendarDays(10L, start, start.plusWeeks(2));
+
+        assertThat(days).extracting(MyRoommateMonthlyCalendarListDto.CalendarDay::getTargetDate)
+                .containsExactlyElementsOf(start.datesUntil(start.plusWeeks(2)).toList());
+        assertThat(days).filteredOn(MyRoommateMonthlyCalendarListDto.CalendarDay::getExists)
+                .extracting(MyRoommateMonthlyCalendarListDto.CalendarDay::getTargetDate,
+                        MyRoommateMonthlyCalendarListDto.CalendarDay::getColors)
+                .containsExactly(
+                        tuple(start, List.of("#0000FF")),
+                        tuple(LocalDate.of(2027, 1, 9), List.of("#FF0000"))
+                );
+        verify(roommateCalendarRepository).findMonthlyCalendarList(10L, from, to);
+        verifyNoInteractions(roommateCalendarMemberRepository, memberRepository);
     }
 
     @Test

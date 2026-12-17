@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.groups.Default;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,9 +16,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public class CalendarDto {
+    public interface Create extends Default {}
+
     @Data
     public static class Request {
         @Valid
+        @NotNull(groups = Create.class)
         @Schema(description = "캘린더 정보")
         private CalendarInfoDto calendar;
 
@@ -63,7 +67,11 @@ public class CalendarDto {
         private LocalDateTime startDate;
 
         @NotNull
-        @Schema(description = "일정 종료일 (당일치기면 일정 시작일과 동일)")
+        @Schema(description = "일정 종료일")
         private LocalDateTime endDate;
+
+        @NotNull(groups = Create.class)
+        @Schema(description = "하루 종일 여부 (일반·반복 일정 등록 시 필수)")
+        private Boolean isAllDay;
     }
 }

@@ -31,6 +31,7 @@ public class RoommateCalendarServiceImpl {
                 .contents(dto.getContents())
                 .startDate(dto.getStartDate())
                 .endDate(dto.getEndDate())
+                .isAllDay(dto.getIsAllDay())
                 .build();
 
         return roommateCalendarRepository.save(roommateCalendar);
