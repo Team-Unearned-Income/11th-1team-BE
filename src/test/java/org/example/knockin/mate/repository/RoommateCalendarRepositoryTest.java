@@ -189,8 +189,8 @@ class RoommateCalendarRepositoryTest {
         assertThat(roommateCalendarRepository.findUpcomingCalendarList(relationship.getId(), dayStart, dayStart.plusDays(14)))
                 .containsExactly(
                         new UpcomingCalendarRow(calendar.getId(), "청소", start, end, "#0000FF",
-                                repeat.getId(), null, RepeatType.WEEKLY),
-                        new UpcomingCalendarRow(legacyCalendar.getId(), "장보기", start, end, null, null, null, null)
+                                repeat.getId(), null, RepeatType.WEEKLY, false),
+                        new UpcomingCalendarRow(legacyCalendar.getId(), "장보기", start, end, null, null, null, null, false)
                 );
 
         LocalDateTime monthStart = dayStart.withDayOfMonth(1);

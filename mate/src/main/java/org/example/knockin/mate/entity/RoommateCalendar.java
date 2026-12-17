@@ -69,6 +69,9 @@ public class RoommateCalendar extends BaseEntity {
         this.contents = calendarInfo.getContents();
         this.startDate = calendarInfo.getStartDate();
         this.endDate = calendarInfo.getEndDate();
+        if (calendarInfo.getIsAllDay() != null) {
+            this.isAllDay = calendarInfo.getIsAllDay();
+        }
     }
 
     public void changeCategory(RoommateCalendarCategory category) {

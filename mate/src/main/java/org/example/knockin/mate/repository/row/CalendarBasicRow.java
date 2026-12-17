@@ -5,6 +5,7 @@ import org.example.knockin.mate.entity.RepeatType;
 
 public interface CalendarBasicRow {
     Long calendarId();
+    Boolean isAllDay();
     LocalDateTime startDate();
     LocalDateTime endDate();
     Long repeatCalendarId();

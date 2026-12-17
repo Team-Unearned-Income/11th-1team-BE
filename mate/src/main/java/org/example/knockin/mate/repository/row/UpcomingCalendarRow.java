@@ -11,6 +11,7 @@ public record UpcomingCalendarRow(
         String categoryColor,
         Long repeatCalendarId,
         LocalDateTime repeatEndDate,
-        RepeatType repeatType
+        RepeatType repeatType,
+        Boolean isAllDay
 ) implements CalendarBasicRow {
 }

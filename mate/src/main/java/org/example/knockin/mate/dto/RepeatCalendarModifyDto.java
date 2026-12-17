@@ -17,6 +17,7 @@ public class RepeatCalendarModifyDto {
     @Data
     public static class Request {
         @Valid
+        @NotNull
         @Schema(description = "캘린더 정보")
         private CalendarDto.CalendarInfoDto calendar;
 
@@ -26,8 +27,7 @@ public class RepeatCalendarModifyDto {
         private Long categoryId;
 
         @Valid
-        @NotNull
-        @Schema(description = "반복 정보")
+        @Schema(description = "변경할 반복 정보. null이면 반복 해제. THIS에서는 적용하지 않음")
         private RepeatCalendarDto.RepeatCalendarInfo repeatInfo;
 
         @NotEmpty

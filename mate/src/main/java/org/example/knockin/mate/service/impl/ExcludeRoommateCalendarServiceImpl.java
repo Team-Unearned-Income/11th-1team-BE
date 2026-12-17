@@ -15,12 +15,16 @@ public class ExcludeRoommateCalendarServiceImpl {
 
     private final ExcludeRoommateCalendarRepository excludeRoommateCalendarRepository;
 
-        public ExcludeRoommateCalendar save(RepeatRoommateCalendar repeatCalendar, LocalDateTime excludeAt) {
-            ExcludeRoommateCalendar excludeCalendar = ExcludeRoommateCalendar.builder()
-                    .repeatRoommateCalendar(repeatCalendar)
-                    .excludeAt(excludeAt)
-                    .build();
-            return excludeRoommateCalendarRepository.save(excludeCalendar);
+    public ExcludeRoommateCalendar save(RepeatRoommateCalendar repeatCalendar, LocalDateTime excludeAt) {
+        ExcludeRoommateCalendar excludeCalendar = ExcludeRoommateCalendar.builder()
+                .repeatRoommateCalendar(repeatCalendar)
+                .excludeAt(excludeAt)
+                .build();
+        return excludeRoommateCalendarRepository.save(excludeCalendar);
+    }
+
+    public void deleteAll(RepeatRoommateCalendar repeatCalendar) {
+        excludeRoommateCalendarRepository.deleteByRepeatRoommateCalendar(repeatCalendar);
     }
 
     public List<RepeatCalendarExcludeRow> findRepeatCalendarExcludes(List<Long> repeatCalendarIds) {

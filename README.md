@@ -290,6 +290,22 @@ KnockIn/
 
 각 기능 모듈은 자체 `build.gradle`, `src/main/java`와 필요한 테스트를 갖습니다. 구현 패키지는 역할에 따라 `controller`, `dto`, `entity`, `event`, `service`, `repository`로 나뉩니다. 공유 이벤트·DTO 중에는 패키지명이 기능 도메인을 따르더라도 실제 파일은 `common`에 있는 타입이 있습니다.
 
+## 캘린더 수정 API
+
+일반 일정은 `PUT /roommates/me/calendar/{id}`, 기존 반복 일정은 `PUT /roommates/me/calendar/repeat/{id}`를 사용합니다. 공통으로 `calendar`, `categoryId`, `memberIds`를 전달합니다.
+
+- `calendar.isAllDay`: `true`/`false`로 하루종일 설정을 변경합니다. 수정에서 생략하거나 `null`로 보내면 기존 값을 유지합니다. 조회도 저장된 값을 사용합니다. 하루종일 일정은 시작 날짜부터 종료 날짜까지 포함합니다.
+- 일반 일정 수정의 `repeatInfo`: `{ "repeatType": "WEEKLY", "endDate": null }`처럼 전달하면 반복 일정으로 전환합니다. 주기는 `WEEKLY`, `BI_WEEKLY`, `MONTHLY`이며 종료일 `null`은 무기한 반복입니다. `repeatInfo` 자체가 없거나 `null`이면 일반 일정을 유지합니다.
+- 반복 일정 수정은 `modifyType`과 선택 회차의 기존 시작·종료 시각인 `originalCalendar`도 전달합니다. 일반 수정 API로 기존 반복 일정을 수정하면 400을 반환합니다.
+
+| `modifyType` | `repeatInfo`가 있는 경우 | `repeatInfo`가 없거나 `null`인 경우 |
+| --- | --- | --- |
+| `THIS` | 해당 회차를 단일 일정으로 분리하며 반복 정보는 적용하지 않음 | 해당 회차를 단일 일정으로 분리 |
+| `THIS_AND_FOLLOWING` | 이전 회차를 유지하고 선택 회차부터 새 반복 설정 적용 | 이전 회차를 유지하고 선택 회차만 단일 일정으로 저장, 이후 반복 해제 |
+| `ALL` | 전체 반복의 주기·종료일과 일정 정보를 수정 | 반복 및 제외 회차 정보를 제거하고 요청한 날짜의 단일 일정으로 전환 |
+
+`THIS`로 이미 분리한 단일 일정은 이후 원래 반복 일정을 수정하거나 해제해도 별도 일정으로 유지됩니다. 반복을 유지하려면 `THIS_AND_FOLLOWING`과 `ALL` 요청에 `repeatInfo`를 반드시 포함해야 합니다.
+
 ## 🚀 Local Setup & Run (로컬 실행 가이드)
 
 ### 1. 실행 환경 준비

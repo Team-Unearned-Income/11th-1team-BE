@@ -24,6 +24,14 @@ public class RepeatRoommateCalendarServiceImpl {
         return repeatRoommateCalendarRepository.save(repeatRoommateCalendar);
     }
 
+    public boolean exists(RoommateCalendar calendar) {
+        return repeatRoommateCalendarRepository.findOneByRoommateCalendar(calendar).isPresent();
+    }
+
+    public void delete(RepeatRoommateCalendar repeatCalendar) {
+        repeatRoommateCalendarRepository.delete(repeatCalendar);
+    }
+
     public RepeatRoommateCalendar findOneByRoommateCalendarOrThrow(RoommateCalendar calendar) {
         return repeatRoommateCalendarRepository.findOneByRoommateCalendar(calendar)
                 .orElseThrow(() -> new BusinessException(MyRoommateErrorCode.CALENDER_NOT_REPEAT));

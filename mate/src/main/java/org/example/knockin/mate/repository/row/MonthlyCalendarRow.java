@@ -10,6 +10,7 @@ public record MonthlyCalendarRow(
         String color,
         Long repeatCalendarId,
         LocalDateTime repeatEndDate,
-        RepeatType repeatType
+        RepeatType repeatType,
+        Boolean isAllDay
 ) implements CalendarBasicRow {
 }
