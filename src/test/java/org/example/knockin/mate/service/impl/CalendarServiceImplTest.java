@@ -145,6 +145,7 @@ class CalendarServiceImplTest {
         assertThat(savedCalendar.getContents()).isEqualTo("저녁 재료 사오기");
         assertThat(savedCalendar.getStartDate()).isEqualTo(LocalDateTime.of(2026, 7, 4, 10, 0));
         assertThat(savedCalendar.getEndDate()).isEqualTo(LocalDateTime.of(2026, 7, 4, 11, 0));
+        assertThat(savedCalendar.getIsAllDay()).isFalse();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<RoommateCalendarMember>> membersCaptor = ArgumentCaptor.forClass(List.class);
@@ -224,6 +225,7 @@ class CalendarServiceImplTest {
         assertThat(savedCalendar.getContents()).isEqualTo("거실 청소하기");
         assertThat(savedCalendar.getStartDate()).isEqualTo(LocalDateTime.of(2026, 7, 4, 9, 0));
         assertThat(savedCalendar.getEndDate()).isEqualTo(LocalDateTime.of(2026, 7, 4, 10, 0));
+        assertThat(savedCalendar.getIsAllDay()).isFalse();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<RoommateCalendarMember>> membersCaptor = ArgumentCaptor.forClass(List.class);
@@ -278,7 +280,7 @@ class CalendarServiceImplTest {
         LocalDateTime start = LocalDateTime.of(2026, 7, 12, 9, 0);
         CalendarDetailRow row = new CalendarDetailRow(calendarId, "장보기", "저녁 재료", start, start,
                 1L, null, null, null, 20L, "생활", null, true);
-        RoommateCalendar calendar = RoommateCalendar.builder().id(calendarId).build();
+        RoommateCalendar calendar = RoommateCalendar.builder().id(calendarId).isAllDay(true).build();
         given(roommateCalendarRepository.findDetail(10L, calendarId)).willReturn(Optional.of(row));
         given(roommateCalendarMemberRepository.findByRoommateCalendarId(calendarId))
                 .willReturn(List.of(RoommateCalendarMember.of(calendar, 2L)));
@@ -394,7 +396,7 @@ class CalendarServiceImplTest {
         MyRoommate myRoommate = myRoommate(10L, requesterId, requesteeId);
         LocalDateTime from = LocalDateTime.of(2026, 7, 12, 0, 0);
         LocalDateTime to = LocalDateTime.of(2026, 7, 13, 0, 0);
-        DailyCalendarRow basicCalendar = dailyCalendarRow(
+        DailyCalendarRow basicCalendar = new DailyCalendarRow(
                 100L,
                 "장보기",
                 LocalDateTime.of(2026, 7, 12, 9, 0),
@@ -404,9 +406,10 @@ class CalendarServiceImplTest {
                 null,
                 null,
                 null,
-                null
+                null,
+                true
         );
-        DailyCalendarRow repeatCalendar = dailyCalendarRow(
+        DailyCalendarRow repeatCalendar = new DailyCalendarRow(
                 200L,
                 "청소",
                 LocalDateTime.of(2026, 7, 5, 14, 0),
@@ -416,7 +419,8 @@ class CalendarServiceImplTest {
                 "#0000FF",
                 300L,
                 LocalDateTime.of(2026, 7, 26, 16, 0),
-                RepeatType.WEEKLY
+                RepeatType.WEEKLY,
+                false
         );
         given(roommateCalendarRepository.findDailyCalendarList(myRoommate.getId(), from, to))
                 .willReturn(List.of(basicCalendar, repeatCalendar));
@@ -472,7 +476,7 @@ class CalendarServiceImplTest {
         MyRoommate myRoommate = myRoommate(10L, requesterId, requesteeId);
         LocalDateTime from = LocalDateTime.of(2026, 7, 12, 0, 0);
         LocalDateTime to = LocalDateTime.of(2026, 7, 13, 0, 0);
-        DailyCalendarRow replacementCalendar = dailyCalendarRow(
+        DailyCalendarRow replacementCalendar = new DailyCalendarRow(
                 201L,
                 "수정된 청소",
                 LocalDateTime.of(2026, 7, 12, 12, 0),
@@ -482,9 +486,10 @@ class CalendarServiceImplTest {
                 "#0000FF",
                 null,
                 null,
-                null
+                null,
+                false
         );
-        DailyCalendarRow repeatCalendar = dailyCalendarRow(
+        DailyCalendarRow repeatCalendar = new DailyCalendarRow(
                 200L,
                 "청소",
                 LocalDateTime.of(2026, 7, 5, 14, 0),
@@ -494,7 +499,8 @@ class CalendarServiceImplTest {
                 "#0000FF",
                 300L,
                 LocalDateTime.of(2026, 7, 26, 16, 0),
-                RepeatType.WEEKLY
+                RepeatType.WEEKLY,
+                false
         );
         given(roommateCalendarRepository.findDailyCalendarList(myRoommate.getId(), from, to))
                 .willReturn(List.of(replacementCalendar, repeatCalendar));
@@ -525,8 +531,8 @@ class CalendarServiceImplTest {
         LocalDateTime previous = from.minusMonths(1);
         given(roommateCalendarRepository.findDailyCalendarList(myRoommate.getId(), from, from.plusDays(1)))
                 .willReturn(List.of(
-                        dailyCalendarRow(200L, "청소", previous, previous, 20L, "생활", "#0000FF", 300L, from, RepeatType.MONTHLY),
-                        dailyCalendarRow(100L, "장보기", from, from, 21L, "기타", "#FFFFFF", null, null, null)
+                        new DailyCalendarRow(200L, "청소", previous, previous, 20L, "생활", "#0000FF", 300L, from, RepeatType.MONTHLY, true),
+                        new DailyCalendarRow(100L, "장보기", from, from, 21L, "기타", "#FFFFFF", null, null, null, true)
                 ));
         given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(300L))).willReturn(List.of());
 
@@ -626,8 +632,8 @@ class CalendarServiceImplTest {
         LocalDateTime from = LocalDate.of(2026, 7, 12).atStartOfDay();
         LocalDateTime previous = from.minusWeeks(1).plusHours(9);
         given(roommateCalendarRepository.findDailyCalendarList(myRoommate.getId(), from, from.plusDays(1)))
-                .willReturn(List.of(dailyCalendarRow(200L, "청소", previous, previous.plusHours(1),
-                        21L, "청소", "#0000FF", 300L, null, RepeatType.WEEKLY)));
+                .willReturn(List.of(new DailyCalendarRow(200L, "청소", previous, previous.plusHours(1),
+                        21L, "청소", "#0000FF", 300L, null, RepeatType.WEEKLY, false)));
         given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(300L)))
                 .willReturn(List.of(new RepeatCalendarExcludeRow(300L, previous.plusWeeks(1))));
 
@@ -646,12 +652,12 @@ class CalendarServiceImplTest {
         LocalDateTime previous = from.minusWeeks(2).minusHours(1);
         given(roommateCalendarRepository.findDailyCalendarList(myRoommate.getId(), from, to))
                 .willReturn(List.of(
-                        dailyCalendarRow(1L, "야간 일정", previous, previous.plusHours(2),
-                                21L, "생활", "#FF0000", 10L, null, RepeatType.BI_WEEKLY),
-                        dailyCalendarRow(2L, "전날 일정", previous, previous.plusHours(1),
-                                21L, "생활", "#FF0000", 20L, null, RepeatType.BI_WEEKLY),
-                        dailyCalendarRow(3L, "다음 날 일정", to, to.plusHours(1),
-                                21L, "생활", "#FF0000", null, null, null)
+                        new DailyCalendarRow(1L, "야간 일정", previous, previous.plusHours(2),
+                                21L, "생활", "#FF0000", 10L, null, RepeatType.BI_WEEKLY, false),
+                        new DailyCalendarRow(2L, "전날 일정", previous, previous.plusHours(1),
+                                21L, "생활", "#FF0000", 20L, null, RepeatType.BI_WEEKLY, false),
+                        new DailyCalendarRow(3L, "다음 날 일정", to, to.plusHours(1),
+                                21L, "생활", "#FF0000", null, null, null, false)
                 ));
         given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(10L, 20L))).willReturn(List.of());
 
@@ -673,7 +679,7 @@ class CalendarServiceImplTest {
         MyRoommate myRoommate = myRoommate(10L, requesterId, requesteeId);
         LocalDateTime from = LocalDateTime.of(2026, 7, 13, 0, 0);
         LocalDateTime to = LocalDateTime.of(2026, 7, 14, 0, 0);
-        DailyCalendarRow repeatCalendar = dailyCalendarRow(
+        DailyCalendarRow repeatCalendar = new DailyCalendarRow(
                 200L,
                 "여행",
                 LocalDateTime.of(2026, 7, 5, 14, 0),
@@ -683,7 +689,8 @@ class CalendarServiceImplTest {
                 null,
                 300L,
                 LocalDateTime.of(2026, 7, 26, 16, 0),
-                RepeatType.WEEKLY
+                RepeatType.WEEKLY,
+                false
         );
         given(roommateCalendarRepository.findDailyCalendarList(myRoommate.getId(), from, to))
                 .willReturn(List.of(repeatCalendar));
@@ -711,8 +718,8 @@ class CalendarServiceImplTest {
         LocalDateTime weekly = from.plusDays(6);
         given(roommateCalendarRepository.findMonthlyCalendarList(10L, from, to))
                 .willReturn(List.of(
-                        monthlyCalendarRow(100L, from.minusHours(1), from.plusHours(1), "#0000FF", null, null, null),
-                        monthlyCalendarRow(101L, weekly, weekly, "#FF0000", 300L, null, RepeatType.WEEKLY)
+                        new MonthlyCalendarRow(100L, from.minusHours(1), from.plusHours(1), "#0000FF", null, null, null, false),
+                        new MonthlyCalendarRow(101L, weekly, weekly, "#FF0000", 300L, null, RepeatType.WEEKLY, true)
                 ));
         given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(300L)))
                 .willReturn(List.of(new RepeatCalendarExcludeRow(300L, weekly)));
@@ -741,32 +748,35 @@ class CalendarServiceImplTest {
         MyRoommate myRoommate = myRoommate(10L, requesterId, requesteeId);
         LocalDateTime from = LocalDateTime.of(2026, 7, 1, 0, 0);
         LocalDateTime to = LocalDateTime.of(2026, 8, 1, 0, 0);
-        MonthlyCalendarRow multiDayCalendar = monthlyCalendarRow(
+        MonthlyCalendarRow multiDayCalendar = new MonthlyCalendarRow(
                 100L,
                 LocalDateTime.of(2026, 6, 30, 12, 0),
                 LocalDateTime.of(2026, 7, 2, 12, 0),
                 "#FF0000",
                 null,
                 null,
-                null
+                null,
+                false
         );
-        MonthlyCalendarRow basicCalendar = monthlyCalendarRow(
+        MonthlyCalendarRow basicCalendar = new MonthlyCalendarRow(
                 101L,
                 LocalDateTime.of(2026, 7, 10, 9, 0),
                 LocalDateTime.of(2026, 7, 10, 10, 0),
                 null,
                 null,
                 null,
-                null
+                null,
+                false
         );
-        MonthlyCalendarRow repeatCalendar = monthlyCalendarRow(
+        MonthlyCalendarRow repeatCalendar = new MonthlyCalendarRow(
                 200L,
                 LocalDateTime.of(2026, 7, 5, 14, 0),
                 LocalDateTime.of(2026, 7, 7, 0, 0),
                 "#0000FF",
                 300L,
                 LocalDateTime.of(2026, 7, 19, 14, 0),
-                RepeatType.WEEKLY
+                RepeatType.WEEKLY,
+                false
         );
         given(roommateCalendarRepository.findMonthlyCalendarList(myRoommate.getId(), from, to))
                 .willReturn(List.of(multiDayCalendar, basicCalendar, repeatCalendar));
@@ -808,9 +818,9 @@ class CalendarServiceImplTest {
         LocalDateTime previous = start.minusWeeks(2);
         given(roommateCalendarRepository.findMonthlyCalendarList(myRoommate.getId(), from, from.plusMonths(1)))
                 .willReturn(List.of(
-                        monthlyCalendarRow(100L, previous, previous.plusHours(1), "#FF0000", 300L, null, RepeatType.BI_WEEKLY),
-                        monthlyCalendarRow(101L, start, start.plusHours(1), "#0000FF", null, null, null),
-                        monthlyCalendarRow(102L, start, start.plusHours(2), "#FF0000", null, null, null)
+                        new MonthlyCalendarRow(100L, previous, previous.plusHours(1), "#FF0000", 300L, null, RepeatType.BI_WEEKLY, false),
+                        new MonthlyCalendarRow(101L, start, start.plusHours(1), "#0000FF", null, null, null, false),
+                        new MonthlyCalendarRow(102L, start, start.plusHours(2), "#FF0000", null, null, null, false)
                 ));
         given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(300L)))
                 .willReturn(List.of(new RepeatCalendarExcludeRow(300L, start.plusWeeks(2))));
@@ -837,8 +847,8 @@ class CalendarServiceImplTest {
         LocalDateTime marchStart = LocalDate.of(2026, 3, 1).atStartOfDay();
         LocalDateTime mayStart = LocalDate.of(2026, 5, 1).atStartOfDay();
         List<MonthlyCalendarRow> rows = List.of(
-                monthlyCalendarRow(1L, start, start.plusHours(1), "#FF0000", 10L, may, RepeatType.MONTHLY),
-                monthlyCalendarRow(2L, start, start.plusHours(1), "#0000FF", 20L, march, RepeatType.MONTHLY)
+                new MonthlyCalendarRow(1L, start, start.plusHours(1), "#FF0000", 10L, may, RepeatType.MONTHLY, false),
+                new MonthlyCalendarRow(2L, start, start.plusHours(1), "#0000FF", 20L, march, RepeatType.MONTHLY, false)
         );
         given(roommateCalendarRepository.findMonthlyCalendarList(myRoommate.getId(), marchStart, marchStart.plusMonths(1)))
                 .willReturn(rows);
@@ -871,9 +881,9 @@ class CalendarServiceImplTest {
         LocalDateTime january31 = from.minusDays(1);
         given(roommateCalendarRepository.findMonthlyCalendarList(myRoommate.getId(), from, from.plusMonths(1)))
                 .willReturn(List.of(
-                        monthlyCalendarRow(100L, january29, january29, "#0000FF", 300L, null, RepeatType.MONTHLY),
-                        monthlyCalendarRow(101L, january31, january31, "#FF0000", 301L, null, RepeatType.MONTHLY),
-                        monthlyCalendarRow(102L, from, from, "#FFFFFF", null, null, null)
+                        new MonthlyCalendarRow(100L, january29, january29, "#0000FF", 300L, null, RepeatType.MONTHLY, true),
+                        new MonthlyCalendarRow(101L, january31, january31, "#FF0000", 301L, null, RepeatType.MONTHLY, true),
+                        new MonthlyCalendarRow(102L, from, from, "#FFFFFF", null, null, null, true)
                 ));
         given(excludeRoommateCalendarRepository.findRepeatCalendarExcludes(List.of(300L, 301L)))
                 .willReturn(List.of());
@@ -1546,6 +1556,7 @@ class CalendarServiceImplTest {
         calendarInfo.setContents(contents);
         calendarInfo.setStartDate(startDate);
         calendarInfo.setEndDate(endDate);
+        calendarInfo.setIsAllDay(false);
         return calendarInfo;
     }
 
@@ -1561,52 +1572,6 @@ class CalendarServiceImplTest {
         originalCalendar.setStartDate(startDate);
         originalCalendar.setEndDate(endDate);
         return originalCalendar;
-    }
-
-    private DailyCalendarRow dailyCalendarRow(
-            Long calendarId,
-            String title,
-            LocalDateTime startDate,
-            LocalDateTime endDate,
-            Long categoryId,
-            String categoryName,
-            String categoryColor,
-            Long repeatCalendarId,
-            LocalDateTime repeatEndDate,
-            RepeatType repeatType
-    ) {
-        return new DailyCalendarRow(
-                calendarId,
-                title,
-                startDate,
-                endDate,
-                categoryId,
-                categoryName,
-                categoryColor,
-                repeatCalendarId,
-                repeatEndDate,
-                repeatType,
-                startDate.equals(endDate));
-    }
-
-    private MonthlyCalendarRow monthlyCalendarRow(
-            Long calendarId,
-            LocalDateTime startDate,
-            LocalDateTime endDate,
-            String color,
-            Long repeatCalendarId,
-            LocalDateTime repeatEndDate,
-            RepeatType repeatType
-    ) {
-        return new MonthlyCalendarRow(
-                calendarId,
-                startDate,
-                endDate,
-                color,
-                repeatCalendarId,
-                repeatEndDate,
-                repeatType,
-                startDate.equals(endDate));
     }
 
     private MyRoommate myRoommate(Long id, Long requesterId, Long requesteeId) {
@@ -1646,6 +1611,7 @@ class CalendarServiceImplTest {
                 .contents(contents)
                 .startDate(startDate)
                 .endDate(endDate)
+                .isAllDay(false)
                 .isDeleted(false)
                 .build();
     }
@@ -1674,6 +1640,7 @@ class CalendarServiceImplTest {
                 .contents(calendar.getContents())
                 .startDate(calendar.getStartDate())
                 .endDate(calendar.getEndDate())
+                .isAllDay(calendar.getIsAllDay())
                 .isDeleted(calendar.getIsDeleted())
                 .build();
     }
@@ -1690,6 +1657,7 @@ class CalendarServiceImplTest {
         dto.setContents("저녁 전까지");
         dto.setStartDate(LocalDateTime.of(2026, 7, 10, 10, 0));
         dto.setEndDate(LocalDateTime.of(2026, 7, 10, 11, 0));
+        dto.setIsAllDay(true);
         when(roommateCalendarRepository.save(any(RoommateCalendar.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -1702,6 +1670,7 @@ class CalendarServiceImplTest {
         assertThat(saved.getRoommateCalendarCategory()).isSameAs(category);
         assertThat(saved.getTitle()).isEqualTo("거실 청소");
         assertThat(saved.getContents()).isEqualTo("저녁 전까지");
+        assertThat(saved.getIsAllDay()).isTrue();
         verify(roommateCalendarRepository).save(saved);
     }
 
@@ -1723,7 +1692,7 @@ class CalendarServiceImplTest {
     void repeatRoommateCalendarServiceSavesRepeatInfo() {
         // Given
         RepeatRoommateCalendarServiceImpl service = new RepeatRoommateCalendarServiceImpl(repeatRoommateCalendarRepository);
-        RoommateCalendar calendar = RoommateCalendar.builder().id(100L).build();
+        RoommateCalendar calendar = RoommateCalendar.builder().id(100L).isAllDay(false).build();
         RepeatCalendarDto.RepeatCalendarInfo repeatInfo = new RepeatCalendarDto.RepeatCalendarInfo();
         repeatInfo.setEndDate(LocalDateTime.of(2026, 8, 1, 10, 0));
         repeatInfo.setRepeatType(RepeatType.WEEKLY);
