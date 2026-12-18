@@ -1,7 +1,6 @@
 package org.example.knockin.mate.entity;
 
 import jakarta.persistence.*;
-import java.time.Duration;
 import lombok.*;
 import org.example.knockin.global.entity.BaseEntity;
 import org.example.knockin.mate.dto.CalendarDto;
@@ -56,14 +55,6 @@ public class RoommateCalendar extends BaseEntity {
     @Column(name = "is_deleted", nullable = false)
     private Boolean isDeleted = false;
 
-    // FIXME: 기능 안정화 후 삭제 (시드 데이터, 수정 로직 리팩토링 등등)
-    @PrePersist
-    private void inferAllDayIfMissing() {
-        if (isAllDay == null) {
-            isAllDay = isAllDay(startDate, endDate);
-        }
-    }
-
     public void modify(CalendarDto.CalendarInfoDto calendarInfo) {
         this.title = calendarInfo.getTitle();
         this.contents = calendarInfo.getContents();
@@ -84,9 +75,5 @@ public class RoommateCalendar extends BaseEntity {
 
     public void softDelete() {
         this.isDeleted = true;
-    }
-
-    public static boolean isAllDay(LocalDateTime startDate, LocalDateTime endDate) {
-        return Duration.between(startDate, endDate).isZero();
     }
 }

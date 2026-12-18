@@ -240,7 +240,7 @@ class RoommateUpcomingCalendarIntegrationTest {
     private RoommateCalendar schedule(RoommateCalendarCategory category, String title, LocalDate day) {
         RoommateCalendar calendar = RoommateCalendar.builder().myRoommate(roommates).memberId(memberId)
                 .roommateCalendarCategory(category).title(title)
-                .startDate(day.atStartOfDay()).endDate(day.atStartOfDay()).build();
+                .startDate(day.atStartOfDay()).endDate(day.atStartOfDay()).isAllDay(true).build();
         entityManager.persist(calendar);
         entityManager.persist(RoommateCalendarMember.of(calendar, memberId));
         return calendar;

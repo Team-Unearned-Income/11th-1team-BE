@@ -710,6 +710,7 @@ class MyRoomMateServiceImplTest {
                 .contents(contents)
                 .startDate(LocalDateTime.of(2026, 7, 12, 9, 0))
                 .endDate(LocalDateTime.of(2026, 7, 12, 10, 0))
+                .isAllDay(false)
                 .build();
     }
 

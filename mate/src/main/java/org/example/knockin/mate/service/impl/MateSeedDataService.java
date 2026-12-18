@@ -1,6 +1,7 @@
 package org.example.knockin.mate.service.impl;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -93,32 +94,39 @@ public class MateSeedDataService {
                 .build();
         roommateCalendarCategoryRepository.save(calCat);
 
+        LocalDateTime startDate = calendarStart();
         RoommateCalendar calendar = RoommateCalendar.builder()
                 .myRoommate(myRoommate)
                 .memberId(firstUserId)
                 .roommateCalendarCategory(calCat)
                 .title("거실 및 주방 청소")
                 .contents("주말 맞이 대청소")
-                .startDate(LocalDateTime.now())
-                .endDate(LocalDateTime.now().plusHours(2))
-                .isDeleted(false)
+                .startDate(startDate)
+                .endDate(startDate.plusHours(2))
+                .isAllDay(false)
                 .build();
-        roommateCalendarRepository.save(calendar);
 
-        RoommateCalendarMember calMem1 = RoommateCalendarMember.of(calendar, firstUserId);
-        RoommateCalendarMember calMem2 = RoommateCalendarMember.of(calendar, secondUserId);
-        roommateCalendarMemberRepository.saveAll(List.of(calMem1, calMem2));
+        LocalDateTime tomorrow = startDate.toLocalDate().plusDays(1).atStartOfDay();
+        RoommateCalendar allDayCalendar = RoommateCalendar.builder()
+                .myRoommate(myRoommate)
+                .memberId(firstUserId)
+                .roommateCalendarCategory(calCat)
+                .title("냉장고 정리의 날")
+                .contents("유통기한이 지난 식재료 정리")
+                .startDate(tomorrow)
+                .endDate(tomorrow)
+                .isAllDay(true)
+                .build();
+        roommateCalendarRepository.saveAll(List.of(calendar, allDayCalendar));
+        roommateCalendarMemberRepository.saveAll(List.of(
+                RoommateCalendarMember.of(calendar, firstUserId),
+                RoommateCalendarMember.of(calendar, secondUserId),
+                RoommateCalendarMember.of(allDayCalendar, firstUserId),
+                RoommateCalendarMember.of(allDayCalendar, secondUserId)
+        ));
 
-        RepeatRoommateCalendar repeatCal = repeatRoommateCalendarRepository.save(RepeatRoommateCalendar.builder()
-                .roommateCalendar(calendar)
-                .repeatType(RepeatType.WEEKLY)
-                .endDate(LocalDateTime.now().plusMonths(3))
-                .build());
-
-        excludeRoommateCalendarRepository.save(ExcludeRoommateCalendar.builder()
-                .repeatRoommateCalendar(repeatCal)
-                .excludeAt(LocalDateTime.now().plusDays(7))
-                .build());
+        RepeatRoommateCalendar repeatCal = repeatRoommateCalendarRepository.save(weeklyRepeat(calendar));
+        excludeRoommateCalendarRepository.save(excludeNextWeek(repeatCal));
 
         return new SeedDataEvents.MatchIds(matchingReq.getId(), calendar.getId());
     }
@@ -137,6 +145,7 @@ public class MateSeedDataService {
         List<RepeatRoommateCalendar> repeatingCalendars = new ArrayList<>(recordCount);
         List<ExcludeRoommateCalendar> excludedCalendarOccurrences = new ArrayList<>(recordCount);
 
+        LocalDateTime startDate = calendarStart();
         for (int i = 0; i < recordCount; i++) {
             Long memberId = memberIds.get(i);
             RoommateMatchingRequired matching = RoommateMatchingRequired.builder()
@@ -155,16 +164,14 @@ public class MateSeedDataService {
             RoommateCalendar calendar = RoommateCalendar.builder().myRoommate(roommate).memberId(memberId)
                     .roommateCalendarCategory(category).title("부하 테스트 일정 " + (i + 1))
                     .contents("nGrinder 일정 조회 테스트 데이터입니다.")
-                    .startDate(LocalDateTime.now()).endDate(LocalDateTime.now().plusHours(1))
-                    .isDeleted(false).build();
+                    .startDate(startDate).endDate(startDate.plusHours(1))
+                    .isAllDay(false).build();
             calendars.add(calendar);
             calendarMembers.add(RoommateCalendarMember.of(calendar, memberId));
             calendarMembers.add(RoommateCalendarMember.of(calendar, supportMemberId));
-            RepeatRoommateCalendar repeat = RepeatRoommateCalendar.builder().roommateCalendar(calendar)
-                    .repeatType(RepeatType.WEEKLY).endDate(LocalDateTime.now().plusMonths(3)).build();
+            RepeatRoommateCalendar repeat = weeklyRepeat(calendar);
             repeatingCalendars.add(repeat);
-            excludedCalendarOccurrences.add(ExcludeRoommateCalendar.builder().repeatRoommateCalendar(repeat)
-                    .excludeAt(LocalDateTime.now().plusDays(7)).build());
+            excludedCalendarOccurrences.add(excludeNextWeek(repeat));
         }
 
         roommateMatchingRequiredRepository.saveAll(matchingRequirements);
@@ -189,4 +196,22 @@ public class MateSeedDataService {
         return List.copyOf(matchIds);
     }
 
+    private static LocalDateTime calendarStart() {
+        return LocalDateTime.now(ZoneId.of("Asia/Seoul")).withNano(0);
+    }
+
+    private static RepeatRoommateCalendar weeklyRepeat(RoommateCalendar calendar) {
+        return RepeatRoommateCalendar.builder()
+                .roommateCalendar(calendar)
+                .repeatType(RepeatType.WEEKLY)
+                .endDate(calendar.getStartDate().plusMonths(3))
+                .build();
+    }
+
+    private static ExcludeRoommateCalendar excludeNextWeek(RepeatRoommateCalendar repeat) {
+        return ExcludeRoommateCalendar.builder()
+                .repeatRoommateCalendar(repeat)
+                .excludeAt(repeat.getRoommateCalendar().getStartDate().plusWeeks(1))
+                .build();
+    }
 }

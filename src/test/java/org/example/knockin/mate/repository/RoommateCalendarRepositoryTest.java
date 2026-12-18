@@ -74,7 +74,8 @@ class RoommateCalendarRepositoryTest {
                 "장보기",
                 "저녁 재료",
                 LocalDateTime.of(2026, 7, 12, 9, 0),
-                LocalDateTime.of(2026, 7, 12, 10, 0)
+                LocalDateTime.of(2026, 7, 12, 10, 0),
+                false
         );
         RoommateCalendar repeatMaster = persistCalendar(
                 myRoommate,
@@ -83,7 +84,8 @@ class RoommateCalendarRepositoryTest {
                 "청소",
                 "거실 청소",
                 LocalDateTime.of(2026, 7, 5, 14, 0),
-                LocalDateTime.of(2026, 7, 5, 16, 0)
+                LocalDateTime.of(2026, 7, 5, 16, 0),
+                false
         );
         RepeatRoommateCalendar repeatCalendar = persistRepeatCalendar(
                 repeatMaster,
@@ -151,10 +153,10 @@ class RoommateCalendarRepositoryTest {
         RoommateCalendarCategory legacyCategory = persistCategory("기타");
         LocalDateTime start = LocalDateTime.of(2026, 7, 12, 9, 0);
         LocalDateTime end = start.plusHours(1);
-        RoommateCalendar calendar = persistCalendar(relationship, owner, sharedCategory, "청소", "거실", start, end);
-        RoommateCalendar legacyCalendar = persistCalendar(relationship, owner, legacyCategory, "장보기", "저녁 재료", start, end);
-        RoommateCalendar deletedCalendar = persistCalendar(relationship, owner, sharedCategory, "삭제 일정", "메모", start, end);
-        RoommateCalendar otherCalendar = persistCalendar(otherRelationship, otherOwner, sharedCategory, "다른 관계의 일정", "메모", start, end);
+        RoommateCalendar calendar = persistCalendar(relationship, owner, sharedCategory, "청소", "거실", start, end, false);
+        RoommateCalendar legacyCalendar = persistCalendar(relationship, owner, legacyCategory, "장보기", "저녁 재료", start, end, false);
+        RoommateCalendar deletedCalendar = persistCalendar(relationship, owner, sharedCategory, "삭제 일정", "메모", start, end, false);
+        RoommateCalendar otherCalendar = persistCalendar(otherRelationship, otherOwner, sharedCategory, "다른 관계의 일정", "메모", start, end, false);
         RepeatRoommateCalendar repeat = persistRepeatCalendar(calendar, null, RepeatType.WEEKLY);
         persistCategoryColor(relationship, sharedCategory, "#FFFF00");
         persistCategoryColor(relationship, sharedCategory, "#0000FF");
@@ -223,9 +225,10 @@ class RoommateCalendarRepositoryTest {
         persistCategoryColor(relationship, category, "#FFFFFF");
         LocalDateTime from = LocalDate.of(2028, 2, 1).atStartOfDay();
         LocalDateTime to = from.plusMonths(1);
-        persistCalendar(relationship, owner, category, "전월 일정", null, from.minusHours(1), from);
-        RoommateCalendar allDay = persistCalendar(relationship, owner, category, "하루 종일", null, from, from);
-        persistCalendar(relationship, owner, category, "다음 달 일정", null, to, to);
+        persistCalendar(relationship, owner, category, "전월 일정", null, from.minusHours(1), from, false);
+        persistCalendar(relationship, owner, category, "자정의 일반 일정", null, from, from, false);
+        RoommateCalendar allDay = persistCalendar(relationship, owner, category, "하루 종일", null, from, from, true);
+        persistCalendar(relationship, owner, category, "다음 달 일정", null, to, to, true);
 
         assertThat(roommateCalendarRepository.findDailyCalendarList(relationship.getId(), from, from.plusDays(1)))
                 .extracting(DailyCalendarRow::calendarId, DailyCalendarRow::categoryColor)
@@ -308,7 +311,8 @@ class RoommateCalendarRepositoryTest {
             String title,
             String contents,
             LocalDateTime startDate,
-            LocalDateTime endDate
+            LocalDateTime endDate,
+            boolean isAllDay
     ) {
         RoommateCalendar calendar = RoommateCalendar.builder()
                 .myRoommate(myRoommate)
@@ -318,6 +322,7 @@ class RoommateCalendarRepositoryTest {
                 .contents(contents)
                 .startDate(startDate)
                 .endDate(endDate)
+                .isAllDay(isAllDay)
                 .isDeleted(false)
                 .build();
         entityManager.persist(calendar);

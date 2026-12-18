@@ -363,7 +363,8 @@ class MemberDeleteBatchIntegrationTest {
                 List<Long> calendarOwnerIds = index < 3 ? List.of(secondSurvivor.getId()) : List.of(target.getId(), secondSurvivor.getId());
                 for (Long ownerId : calendarOwnerIds) {
                     RoommateCalendar calendar = RoommateCalendar.builder().myRoommate(roommate).memberId(ownerId)
-                            .roommateCalendarCategory(category).title("일정").startDate(start).endDate(start.plusHours(1)).build();
+                            .roommateCalendarCategory(category).title("일정").startDate(start).endDate(start.plusHours(1))
+                            .isAllDay(false).build();
                     entityManager.persist(calendar);
                     RoommateCalendarAlarm calendarAlarm = RoommateCalendarAlarm.builder()
                             .memberId(secondSurvivor.getId()).roommateCalendarId(calendar.getId())

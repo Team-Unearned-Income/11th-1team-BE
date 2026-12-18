@@ -63,6 +63,34 @@ class SeedAlarmIntegrationTest {
     }
 
     @Test
+    void baseCalendarIncludesOneSharedAllDayScheduleForTheNextDay() {
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(DISTINCT m.member_id)
+                FROM roommate_calendar c
+                JOIN roommate_calendar_member m ON m.my_roommate_id = c.id
+                JOIN roommate_calendar cleaning ON cleaning.my_roommate_id = c.my_roommate_id
+                WHERE cleaning.title = '거실 및 주방 청소'
+                  AND c.is_all_day = TRUE
+                  AND c.start_date = CAST(cleaning.start_date AS DATE) + INTERVAL '1' DAY
+                  AND c.end_date = c.start_date
+                GROUP BY c.id
+                """, Long.class)).isEqualTo(2L);
+    }
+
+    @Test
+    void timedCalendarsUseTheirStartForRepeatAndExcludedDates() {
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*)
+                FROM roommate_calendar c
+                JOIN repeat_roommate_calendar r ON r.roommate_calendar_id = c.id
+                JOIN exclude_roommate_calendar e ON e.repeat_roommate_calendar_id = r.id
+                WHERE c.is_all_day = FALSE
+                  AND r.end_date = c.start_date + INTERVAL '3' MONTH
+                  AND e.exclude_at = c.start_date + INTERVAL '7' DAY
+                """, Long.class)).isEqualTo(4L); // 기본 일정 1건과 부하 테스트 일정 3건
+    }
+
+    @Test
     void loadTestAlarmsReferencePersistedRequestsAndCalendars() {
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM roommate_matching_required_alarm a

@@ -90,6 +90,18 @@ class CalendarEditIntegrationTest {
         assertAllDay(calendar.getId(), true, START);
     }
 
+    @ParameterizedTest
+    @EnumSource(value = RepeatCalendarModifyType.class, names = {"THIS", "THIS_AND_FOLLOWING"})
+    void splitOccurrenceInheritsAllDayFlagWhenOmitted(RepeatCalendarModifyType type) {
+        RoommateCalendar master = calendar(true);
+        repeat(master);
+
+        service.modifyRepeat(OWNER, master.getId(), group, repeatRequest(type, null));
+        flush();
+
+        assertAllDay(edited().getId(), true, START.plusWeeks(1));
+    }
+
     static Stream<Arguments> repeatEdits() {
         return Stream.of(RepeatCalendarModifyType.values())
                 .flatMap(type -> Stream.of(Arguments.of(type, true), Arguments.of(type, false)));

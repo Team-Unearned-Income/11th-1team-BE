@@ -213,6 +213,7 @@ class RoommateCategoryIntegrationTest {
         info.setContents("새 일정 내용");
         info.setStartDate(LocalDateTime.of(2026, 12, 20, 10, 0));
         info.setEndDate(LocalDateTime.of(2026, 12, 20, 11, 0));
+        info.setIsAllDay(false);
         CalendarDto.Request request = new CalendarDto.Request();
         request.setCategoryId(category.getId());
         request.setCalendar(info);
@@ -370,7 +371,8 @@ class RoommateCategoryIntegrationTest {
         request.setModifyType(type);
         request.setCategoryId(categoryId);
         request.setCalendar(CalendarDto.CalendarInfoDto.builder().myRoommateId(roommates.getId())
-                .title("수정 일정").contents("수정 내용").startDate(start).endDate(start.plusHours(1)).build());
+                .title("수정 일정").contents("수정 내용").startDate(start).endDate(start.plusHours(1))
+                .isAllDay(false).build());
         request.setMemberIds(List.of(REQUESTER_ID));
         request.setRepeatInfo(RepeatCalendarDto.RepeatCalendarInfo.builder()
                 .repeatType(RepeatType.WEEKLY).endDate(start.plusWeeks(8)).build());
@@ -394,7 +396,8 @@ class RoommateCategoryIntegrationTest {
     private RoommateCalendar schedule(RoommateCalendarCategory category) {
         RoommateCalendar calendar = RoommateCalendar.builder().myRoommate(roommates).memberId(REQUESTER_ID)
                 .roommateCalendarCategory(category).title("기존 일정").contents("유지할 일정")
-                .startDate(LocalDateTime.of(2026, 12, 15, 10, 0)).endDate(LocalDateTime.of(2026, 12, 15, 11, 0)).build();
+                .startDate(LocalDateTime.of(2026, 12, 15, 10, 0)).endDate(LocalDateTime.of(2026, 12, 15, 11, 0))
+                .isAllDay(false).build();
         entityManager.persist(calendar);
         return calendar;
     }
