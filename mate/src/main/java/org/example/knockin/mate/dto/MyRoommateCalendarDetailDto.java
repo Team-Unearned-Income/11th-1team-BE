@@ -68,6 +68,10 @@ public class MyRoommateCalendarDetailDto {
         @Nullable
         @Schema(description = "반복 타입 (단일 일정은 null 입니다)")
         private RepeatType repeatType;
+
+        @Nullable
+        @Schema(description = "반복 종료일 (무기한 반복 또는 단일 일정은 null 입니다)")
+        private LocalDateTime repeatEndDate;
     }
 
     @Data

@@ -18,6 +18,9 @@ public record CalendarOccurrence<R extends CalendarBasicRow>(
 
     public boolean overlaps(LocalDateTime from, LocalDateTime to) {
         LocalDateTime start = isAllDay() ? startDate.toLocalDate().atStartOfDay() : startDate;
+        if (!isAllDay() && startDate.equals(endDate)) {
+            return !startDate.isBefore(from) && startDate.isBefore(to);
+        }
         return start.isBefore(to) && endExclusive().isAfter(from);
     }
 }

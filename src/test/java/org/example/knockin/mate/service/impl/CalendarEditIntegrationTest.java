@@ -51,6 +51,7 @@ class CalendarEditIntegrationTest {
     @Autowired private CalendarServiceImpl service;
     @Autowired private RoommateCalendarRepository calendars;
     @Autowired private RepeatRoommateCalendarRepository repeats;
+    @Autowired private org.springframework.transaction.support.TransactionTemplate transactions;
     private MyRoommate group;
     private RoommateCalendarCategory category;
 
@@ -105,7 +106,7 @@ class CalendarEditIntegrationTest {
         service.modifyRepeat(OWNER, master.getId(), group, request);
         flush();
         RoommateCalendar edited = edited();
-        LocalDateTime expectedStart = type == RepeatCalendarModifyType.ALL ? START : START.plusWeeks(1);
+        LocalDateTime expectedStart = START.plusWeeks(1);
         assertAllDay(edited.getId(), allDay, expectedStart);
         if (type != RepeatCalendarModifyType.ALL) {
             assertThat(calendars.findById(master.getId()).orElseThrow().getIsAllDay()).isEqualTo(!allDay);
@@ -117,6 +118,194 @@ class CalendarEditIntegrationTest {
             assertThat(repeats.findOneByRoommateCalendar(edited)).get().satisfies(repeat -> {
                 assertThat(repeat.getRepeatType()).isEqualTo(RepeatType.BI_WEEKLY);
                 assertThat(repeat.getEndDate()).isNull();
+            });
+        }
+    }
+
+    @Test
+    void allScopeTimeShiftMovesExcludedOccurrenceWithTheSeries() {
+        RoommateCalendar master = calendar(false);
+        RepeatRoommateCalendar repeat = repeat(master);
+        LocalDateTime selectedOccurrence = START.plusWeeks(1);
+        LocalDateTime excludedOccurrence = START.plusWeeks(2);
+        em.persist(ExcludeRoommateCalendar.builder().repeatRoommateCalendar(repeat)
+                .excludeAt(excludedOccurrence).build());
+
+        RepeatCalendarModifyDto.Request request = repeatRequest(RepeatCalendarModifyType.ALL, false);
+        request.getRepeatInfo().setRepeatType(RepeatType.WEEKLY);
+        request.getCalendar().setStartDate(selectedOccurrence.plusHours(1));
+        request.getCalendar().setEndDate(selectedOccurrence.plusHours(2));
+
+        service.modifyRepeat(OWNER, master.getId(), group, request);
+        flush();
+
+        List<ExcludeRoommateCalendar> exclusions = em.createQuery(
+                        "select e from ExcludeRoommateCalendar e where e.repeatRoommateCalendar.id = :id",
+                        ExcludeRoommateCalendar.class)
+                .setParameter("id", repeat.getId())
+                .getResultList();
+        assertThat(exclusions).extracting(ExcludeRoommateCalendar::getExcludeAt)
+                .containsExactly(excludedOccurrence.plusHours(1));
+        assertThat(daily(8)).hasSize(1);
+        assertThat(daily(15)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1})
+    void splitSeriesPreservesFutureExclusions(int shiftedHours) {
+        RoommateCalendar master = calendar(false);
+        repeat(master);
+        // First detach December 15, then edit December 8 and following.
+        var single = repeatRequest(RepeatCalendarModifyType.THIS, false);
+        single.getOriginalCalendar().setStartDate(START.plusWeeks(2));
+        single.getOriginalCalendar().setEndDate(START.plusWeeks(2).plusHours(1));
+        single.getCalendar().setStartDate(START.plusWeeks(2));
+        single.getCalendar().setEndDate(START.plusWeeks(2).plusHours(1));
+        service.modifyRepeat(OWNER, master.getId(), group, single);
+        var split = repeatRequest(RepeatCalendarModifyType.THIS_AND_FOLLOWING, true);
+        split.getRepeatInfo().setRepeatType(RepeatType.WEEKLY);
+        split.getCalendar().setStartDate(START.plusWeeks(1).plusHours(shiftedHours));
+        split.getCalendar().setEndDate(START.plusWeeks(1).plusHours(shiftedHours + 1));
+        service.modifyRepeat(OWNER, master.getId(), group, split);
+        flush();
+        assertThat(daily(15)).hasSize(1);
+        assertThat(daily(8)).hasSize(1);
+        assertThat(daily(22)).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void deletedCalendarCannotBeEdited(boolean recurring) {
+        RoommateCalendar master = calendar(false);
+        if (recurring) repeat(master);
+        master.softDelete();
+        flush();
+        assertThatThrownBy(() -> {
+            if (recurring) {
+                service.modifyRepeat(OWNER, master.getId(), group,
+                        repeatRequest(RepeatCalendarModifyType.THIS, false));
+            } else {
+                service.modifyCalendar(OWNER, master.getId(), normalRequest(true));
+            }
+        }).isInstanceOf(BusinessException.class);
+    }
+
+    @ParameterizedTest
+    @EnumSource(RepeatType.class)
+    void splitSeriesCanBeEditedAgainAsSingleOccurrence(RepeatType type) {
+        RoommateCalendar master = calendar(false);
+        repeat(master);
+        var split = repeatRequest(RepeatCalendarModifyType.THIS_AND_FOLLOWING, true);
+        split.getRepeatInfo().setRepeatType(type);
+        service.modifyRepeat(OWNER, master.getId(), group, split);
+        flush();
+        Long newId = edited().getId();
+        var single = repeatRequest(RepeatCalendarModifyType.THIS, false);
+        service.modifyRepeat(OWNER, newId, group, single);
+        flush();
+        assertThat(daily(1)).hasSize(1);
+        assertThat(daily(8)).hasSize(1);
+        LocalDateTime next = switch (type) {
+            case WEEKLY -> START.plusWeeks(2);
+            case BI_WEEKLY -> START.plusWeeks(3);
+            case MONTHLY -> START.plusWeeks(1).plusMonths(1);
+        };
+        assertThat(service.findDailyList(group, next.getYear(), next.getMonthValue(), next.getDayOfMonth())
+                .getCalendars()).hasSize(1);
+    }
+
+    static Stream<Arguments> monthlyMoves() {
+        return Stream.of(RepeatCalendarModifyType.ALL, RepeatCalendarModifyType.THIS_AND_FOLLOWING)
+                .flatMap(scope -> Stream.of(Arguments.of(scope, 1), Arguments.of(scope, 31)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("monthlyMoves")
+    void monthlyDateMoveAcrossFebruaryPreservesRequestedDayAndExclusions(RepeatCalendarModifyType scope, int day) {
+        RoommateCalendar master = calendar(false);
+        var initial = normalRequest(false).getCalendar();
+        initial.setStartDate(LocalDateTime.of(2027, 1, 28, 10, 0));
+        initial.setEndDate(initial.getStartDate().plusHours(1));
+        master.modify(initial);
+        RepeatRoommateCalendar rule = repeat(master);
+        rule.modify(null, RepeatType.MONTHLY);
+        em.persist(ExcludeRoommateCalendar.builder().repeatRoommateCalendar(rule)
+                .excludeAt(LocalDateTime.of(2027, 3, 28, 10, 0)).build());
+        var request = repeatRequest(scope, false);
+        request.getOriginalCalendar().setStartDate(LocalDateTime.of(2027, 2, 28, 10, 0));
+        request.getOriginalCalendar().setEndDate(LocalDateTime.of(2027, 2, 28, 11, 0));
+        request.getCalendar().setStartDate(LocalDateTime.of(2027, 3, day, 10, 0));
+        request.getCalendar().setEndDate(LocalDateTime.of(2027, 3, day, 11, 0));
+        request.getRepeatInfo().setRepeatType(RepeatType.MONTHLY);
+        service.modifyRepeat(OWNER, master.getId(), group, request);
+        flush();
+        assertThat(service.findDailyList(group, 2027, 3, day).getCalendars()).hasSize(1);
+        assertThat(service.findDailyList(group, 2027, 4, 1).getCalendars()).isEmpty();
+        assertThat(service.findDailyList(group, 2027, 5, day).getCalendars()).hasSize(1);
+    }
+
+    @Test
+    void concurrentSingleOccurrenceEditsCreateOnlyOneDetachedCalendar() throws Exception {
+        RoommateCalendar master = calendar(false);
+        repeat(master);
+        Long masterId = master.getId();
+        Long groupId = group.getId();
+        Long requiredId = group.getRoommateMatchingRequired().getId();
+        Long categoryId = category.getId();
+        Long colorId = em.createQuery("select c.roommateCalendarColor.id from RoommateCalendarCategoryColor c "
+                        + "where c.myRoommate.id = :id", Long.class)
+                .setParameter("id", groupId).getSingleResult();
+        org.springframework.test.context.transaction.TestTransaction.flagForCommit();
+        org.springframework.test.context.transaction.TestTransaction.end();
+        var ready = new java.util.concurrent.CountDownLatch(4);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+            var results = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+            for (int i = 0; i < 4; i++) {
+                results.add(executor.submit(() -> {
+                    var request = repeatRequest(RepeatCalendarModifyType.THIS, false);
+                    ready.countDown();
+                    if (!start.await(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                        throw new AssertionError("Concurrent edits did not start");
+                    }
+                    try {
+                        service.modifyRepeat(OWNER, masterId, group, request);
+                        return true;
+                    } catch (BusinessException rejected) {
+                        assertThat(rejected.getErrorCode())
+                                .isEqualTo(org.example.knockin.global.exception.CommonErrorCode.BAD_REQUEST);
+                        return false;
+                    }
+                }));
+            }
+            assertThat(ready.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            int successes = 0;
+            for (var result : results) {
+                if (result.get(20, java.util.concurrent.TimeUnit.SECONDS)) successes++;
+            }
+            assertThat(successes).isEqualTo(1);
+            transactions.executeWithoutResult(status -> {
+                assertThat(em.createQuery("select count(c) from RoommateCalendar c where c.myRoommate.id = :id", Long.class)
+                        .setParameter("id", groupId).getSingleResult()).isEqualTo(2L);
+                assertThat(em.createQuery("select count(e) from ExcludeRoommateCalendar e "
+                                + "where e.repeatRoommateCalendar.roommateCalendar.id = :id", Long.class)
+                        .setParameter("id", masterId).getSingleResult()).isEqualTo(1L);
+            });
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+            executor.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS);
+            transactions.executeWithoutResult(status -> {
+                // These fixture rows were committed so the worker transactions could see them.
+                em.createQuery("delete from RoommateCalendarCategoryColor c where c.myRoommate.id = :id")
+                        .setParameter("id", groupId).executeUpdate();
+                em.remove(em.find(MyRoommate.class, groupId));
+                em.flush();
+                em.remove(em.find(RoommateMatchingRequired.class, requiredId));
+                em.remove(em.find(RoommateCalendarCategory.class, categoryId));
+                em.remove(em.find(RoommateCalendarColor.class, colorId));
             });
         }
     }
@@ -237,6 +426,59 @@ class CalendarEditIntegrationTest {
         } finally {
             SecurityContextHolder.clearContext();
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RepeatType.class, names = {"BI_WEEKLY", "MONTHLY"})
+    void allCadenceChangeKeepsRequestedOccurrence(RepeatType newType) {
+        RoommateCalendar master = calendar(false);
+        repeat(master);
+        var request = repeatRequest(RepeatCalendarModifyType.ALL, false);
+        request.getRepeatInfo().setRepeatType(newType);
+        service.modifyRepeat(OWNER, master.getId(), group, request);
+        flush();
+        assertThat(daily(8)).hasSize(1);
+        assertThat(daily(1)).isEmpty();
+        assertThat(calendars.findById(master.getId()).orElseThrow().getStartDate()).isEqualTo(START.plusWeeks(1));
+    }
+
+    static Stream<Arguments> cadenceChanges() {
+        return Stream.of(RepeatType.values()).flatMap(oldType -> Stream.of(RepeatType.values())
+                .filter(newType -> newType != oldType).map(newType -> Arguments.of(oldType, newType)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("cadenceChanges")
+    void allCadenceChangesPreserveSelectedDateAndAllowSubsequentSingleEdit(RepeatType oldType, RepeatType newType) {
+        RoommateCalendar master = calendar(false);
+        repeat(master).modify(null, oldType);
+        LocalDateTime selected = switch (oldType) {
+            case WEEKLY -> START.plusWeeks(3);
+            case BI_WEEKLY -> START.plusWeeks(6);
+            case MONTHLY -> START.plusMonths(3);
+        };
+        var request = repeatRequest(RepeatCalendarModifyType.ALL, false);
+        request.getOriginalCalendar().setStartDate(selected);
+        request.getOriginalCalendar().setEndDate(selected.plusHours(1));
+        LocalDateTime updated = selected.plusDays(2).plusHours(2);
+        request.getCalendar().setStartDate(updated);
+        request.getCalendar().setEndDate(updated.plusHours(3));
+        request.getRepeatInfo().setRepeatType(newType);
+        request.getRepeatInfo().setEndDate(updated.plusHours(3));
+        service.modifyRepeat(OWNER, master.getId(), group, request);
+        flush();
+        var stored = calendars.findById(master.getId()).orElseThrow();
+        assertThat(stored.getStartDate()).isBetween(START.plusDays(2).plusHours(2), updated);
+        assertThat(service.findDailyList(group, updated.getYear(), updated.getMonthValue(), updated.getDayOfMonth())
+                .getCalendars()).hasSize(1);
+        // The selected occurrence must also remain a valid target for a subsequent THIS edit.
+        request.setModifyType(RepeatCalendarModifyType.THIS);
+        request.getOriginalCalendar().setStartDate(updated);
+        request.getOriginalCalendar().setEndDate(updated.plusHours(3));
+        service.modifyRepeat(OWNER, master.getId(), group, request);
+        flush();
+        assertThat(service.findDailyList(group, updated.getYear(), updated.getMonthValue(), updated.getDayOfMonth())
+                .getCalendars()).hasSize(1);
     }
 
     private RoommateCalendar calendar(boolean allDay) {

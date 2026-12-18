@@ -139,6 +139,47 @@ class RoommateCalendarRepositoryTest {
     }
 
     @Test
+    @DisplayName("조회 시작 전에 시작한 마지막 장기 반복 회차도 일정 후보로 반환한다")
+    void findDailyCalendarListIncludesOverlappingLastRepeatOccurrence() {
+        Member owner = persistMember("long-repeat-owner", "작성자");
+        Member roommate = persistMember("long-repeat-roommate", "룸메이트");
+        MyRoommate relationship = persistMyRoommate(owner, roommate);
+        RoommateCalendarCategory category = persistCategory("여행");
+        RoommateCalendar master = persistCalendar(
+                relationship, owner, category, "장기 일정", "마지막 회차가 조회일과 겹침",
+                LocalDateTime.of(2026, 7, 1, 0, 0), LocalDateTime.of(2026, 7, 5, 0, 0));
+        RepeatRoommateCalendar repeat = persistRepeatCalendar(
+                master, LocalDateTime.of(2026, 7, 1, 0, 0), RepeatType.WEEKLY);
+        entityManager.flush();
+        entityManager.clear();
+
+        LocalDateTime from = LocalDateTime.of(2026, 7, 3, 0, 0);
+        List<DailyCalendarRow> rows = roommateCalendarRepository.findDailyCalendarList(
+                relationship.getId(), from, from.plusDays(1));
+
+        assertThat(rows).extracting(DailyCalendarRow::calendarId).contains(master.getId());
+    }
+
+    @Test
+    @DisplayName("조회 시작 시각과 같은 자정의 0분 일정 후보를 반환한다")
+    void findDailyCalendarListIncludesZeroDurationAtRangeStart() {
+        Member owner = persistMember("zero-owner", "작성자");
+        Member roommate = persistMember("zero-roommate", "룸메이트");
+        MyRoommate relationship = persistMyRoommate(owner, roommate);
+        RoommateCalendarCategory category = persistCategory("기타");
+        LocalDateTime midnight = LocalDateTime.of(2026, 7, 3, 0, 0);
+        RoommateCalendar calendar = persistCalendar(
+                relationship, owner, category, "알림", "0분 일정", midnight, midnight);
+        entityManager.flush();
+        entityManager.clear();
+
+        List<DailyCalendarRow> rows = roommateCalendarRepository.findDailyCalendarList(
+                relationship.getId(), midnight, midnight.plusDays(1));
+
+        assertThat(rows).extracting(DailyCalendarRow::calendarId).contains(calendar.getId());
+    }
+
+    @Test
     @DisplayName("상세 및 목록 조회는 해당 룸메이트 관계의 일정과 최신 카테고리 색상을 반환한다")
     void findDetailAndListsScopeCalendarAndLatestColorToRelationship() {
         Member owner = persistMember("detail-owner", "작성자");

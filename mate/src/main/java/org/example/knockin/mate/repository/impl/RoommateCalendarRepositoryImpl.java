@@ -119,13 +119,14 @@ public class RoommateCalendarRepositoryImpl implements RoommateCalendarRepositor
     private BooleanExpression calendarRange(LocalDateTime from, LocalDateTime to) {
         BooleanExpression allDayAtRangeStart = roommateCalendar.isAllDay.isTrue()
                 .and(roommateCalendar.endDate.goe(from.toLocalDate().atStartOfDay()));
+        BooleanExpression pointCalendarAtRangeStart = roommateCalendar.startDate.eq(from)
+                .and(roommateCalendar.endDate.eq(from));
         BooleanExpression basicCalendarRange = repeatRoommateCalendar.id.isNull()
                 .and(roommateCalendar.startDate.lt(to))
-                .and(roommateCalendar.endDate.gt(from).or(allDayAtRangeStart));
+                .and(roommateCalendar.endDate.gt(from).or(pointCalendarAtRangeStart).or(allDayAtRangeStart));
 
         BooleanExpression repeatCalendarRange = repeatRoommateCalendar.id.isNotNull()
-                .and(roommateCalendar.startDate.lt(to))
-                .and(repeatRoommateCalendar.endDate.isNull().or(repeatRoommateCalendar.endDate.goe(from)));
+                .and(roommateCalendar.startDate.lt(to));
 
         return basicCalendarRange.or(repeatCalendarRange);
     }
