@@ -258,7 +258,7 @@ class RoommateCalendarRepositoryTest {
     }
 
     @Test
-    @DisplayName("일별·월별 조회는 시작일의 하루 종일 일정을 포함하고 시작일 자정에 끝난 일정은 제외한다")
+    @DisplayName("일별·월별 조회는 시작일의 종일 일정과 자정의 0분 일정을 포함하고 자정에 끝난 전날 일반 일정은 제외한다")
     void findCalendarListsIncludeAllDayCalendarAtRangeStart() {
         Member owner = persistMember("monthly-owner", "작성자");
         MyRoommate relationship = persistMyRoommate(owner, persistMember("monthly-roommate", "룸메이트"));
@@ -266,17 +266,28 @@ class RoommateCalendarRepositoryTest {
         persistCategoryColor(relationship, category, "#FFFFFF");
         LocalDateTime from = LocalDate.of(2028, 2, 1).atStartOfDay();
         LocalDateTime to = from.plusMonths(1);
+        RoommateCalendar spanningAllDay = persistCalendar(
+                relationship, owner, category, "전날부터 이어진 종일 일정", null, from.minusDays(1), from, true);
         persistCalendar(relationship, owner, category, "전월 일정", null, from.minusHours(1), from, false);
-        persistCalendar(relationship, owner, category, "자정의 일반 일정", null, from, from, false);
+        RoommateCalendar midnightPoint = persistCalendar(
+                relationship, owner, category, "자정의 0분 일정", null, from, from, false);
         RoommateCalendar allDay = persistCalendar(relationship, owner, category, "하루 종일", null, from, from, true);
         persistCalendar(relationship, owner, category, "다음 달 일정", null, to, to, true);
 
         assertThat(roommateCalendarRepository.findDailyCalendarList(relationship.getId(), from, from.plusDays(1)))
-                .extracting(DailyCalendarRow::calendarId, DailyCalendarRow::categoryColor)
-                .containsExactly(tuple(allDay.getId(), "#FFFFFF"));
+                .extracting(DailyCalendarRow::calendarId, DailyCalendarRow::isAllDay, DailyCalendarRow::categoryColor)
+                .containsExactly(
+                        tuple(spanningAllDay.getId(), true, "#FFFFFF"),
+                        tuple(midnightPoint.getId(), false, "#FFFFFF"),
+                        tuple(allDay.getId(), true, "#FFFFFF")
+                );
         assertThat(roommateCalendarRepository.findMonthlyCalendarList(relationship.getId(), from, to))
-                .extracting(MonthlyCalendarRow::calendarId, MonthlyCalendarRow::color)
-                .containsExactly(tuple(allDay.getId(), "#FFFFFF"));
+                .extracting(MonthlyCalendarRow::calendarId, MonthlyCalendarRow::isAllDay, MonthlyCalendarRow::color)
+                .containsExactly(
+                        tuple(spanningAllDay.getId(), true, "#FFFFFF"),
+                        tuple(midnightPoint.getId(), false, "#FFFFFF"),
+                        tuple(allDay.getId(), true, "#FFFFFF")
+                );
     }
 
     private Member persistMember(String providerId, String name) {
