@@ -149,7 +149,7 @@ class RoommateCalendarRepositoryTest {
         RoommateCalendarCategory category = persistCategory("여행");
         RoommateCalendar master = persistCalendar(
                 relationship, owner, category, "장기 일정", "마지막 회차가 조회일과 겹침",
-                LocalDateTime.of(2026, 7, 1, 0, 0), LocalDateTime.of(2026, 7, 5, 0, 0));
+                LocalDateTime.of(2026, 7, 1, 0, 0), LocalDateTime.of(2026, 7, 5, 0, 0), false);
         RepeatRoommateCalendar repeat = persistRepeatCalendar(
                 master, LocalDateTime.of(2026, 7, 1, 0, 0), RepeatType.WEEKLY);
         entityManager.flush();
@@ -171,7 +171,7 @@ class RoommateCalendarRepositoryTest {
         RoommateCalendarCategory category = persistCategory("기타");
         LocalDateTime midnight = LocalDateTime.of(2026, 7, 3, 0, 0);
         RoommateCalendar calendar = persistCalendar(
-                relationship, owner, category, "알림", "0분 일정", midnight, midnight);
+                relationship, owner, category, "알림", "0분 일정", midnight, midnight, false);
         entityManager.flush();
         entityManager.clear();
 
