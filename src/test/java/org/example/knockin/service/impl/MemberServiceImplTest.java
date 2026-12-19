@@ -1,5 +1,6 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.chat.dto.ChatDeletionIdsDto;
 import org.example.knockin.alarm.event.NotificationSettingSaveEvent;
 import org.example.knockin.chat.event.ChatDeletionIdsQueryEvent;
 import java.time.LocalDateTime;
@@ -15,13 +16,15 @@ import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.MemberErrorCode;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.StateRepository;
-import org.example.knockin.member.service.MemberStateActiveEvent;
+import org.example.knockin.member.event.MemberStateActiveEvent;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
-import org.example.knockin.meta.entity.Region;
-import org.example.knockin.meta.event.RegionQueryEventListener;
-import org.example.knockin.meta.service.impl.RegionServiceImpl;
 import org.example.knockin.life.dto.MyProfileAllDto;
-import org.example.knockin.room.entity.RoomOfferProfile;
+import org.example.knockin.life.event.MatchingLifestylesQueryEvent;
+import org.example.knockin.meta.event.RegionFullNameQueryEvent;
+import org.example.knockin.member.repository.row.MemberCompositeProfileRow;
+import org.example.knockin.room.event.MemberRoomProfileQueryEvent;
+import org.example.knockin.member.repository.MemberCompositeQueryRepository;
+import org.example.knockin.member.service.MemberCompositeQueryService;
 import org.example.knockin.support.ChatEventTestPublisher;
 import org.example.knockin.global.auth.dto.OAuth2UserInfo;
 import org.example.knockin.global.auth.service.Oauth2DeleteFactory;
@@ -70,28 +73,33 @@ class MemberServiceImplTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void resolvesOfferRegionFromItsId(boolean regionExists) {
+    void compositeProfileQueryResolvesOfferRegionName(boolean regionExists) {
         Member member = Member.builder().id(1L).build();
-        Region city = Region.builder().id(10L).name("서울").build();
-        Region district = Region.builder().id(11L).name("강남구").parent(city).build();
-        RoomOfferProfile offer = RoomOfferProfile.builder().memberId(1L).regionId(11L)
-                .deposit(500).monthlyRent(50).build();
-        given(memberRepository.findByProfile(member)).willReturn(new MyProfileAllDto.Response.UserInfo());
-        given(memberRepository.findByRoomProfile(member)).willReturn(Optional.of(offer));
-        RegionServiceImpl regionService = mock(RegionServiceImpl.class);
-        given(regionService.findById(11L)).willReturn(regionExists ? Optional.of(district) : Optional.empty());
+        MemberCompositeQueryRepository queryRepository = mock(MemberCompositeQueryRepository.class);
+        given(memberRepository.findById(member.getId())).willReturn(Optional.of(member));
+        given(queryRepository.findProfileInfo(member.getId())).willReturn(Optional.of(
+                new MemberCompositeProfileRow(null, null, null, null, null, null)));
+        org.springframework.context.ApplicationEventPublisher regionEvents = event -> {
+            if (event instanceof RegionFullNameQueryEvent queryEvent) {
+                queryEvent.complete(regionExists ? Optional.of("서울 강남구") : Optional.empty());
+            } else if (event instanceof MatchingLifestylesQueryEvent queryEvent) {
+                queryEvent.complete(List.of());
+            } else if (event instanceof MemberRoomProfileQueryEvent queryEvent) {
+                queryEvent.complete(Optional.of(new MemberRoomProfileQueryEvent.Details(
+                        org.example.knockin.room.entity.RoomProfileType.OFFER, null, 500, 50,
+                        null, null, null, null, 11L, List.of(), List.of())));
+            }
+        };
+        MemberCompositeQueryService service = new MemberCompositeQueryService(
+                queryRepository, memberRepository, regionEvents);
 
-        try (var events = new ChatEventTestPublisher(new RegionQueryEventListener(regionService))) {
-            var service = new MemberServiceImpl(memberRepository, oauth2DeleteFactory, stateRepository, events);
-            MyProfileAllDto.Response response = service.findProfileAll(member);
+        MyProfileAllDto.Response response = service.findProfile(member.getId());
 
-            verify(regionService).findById(11L);
-            assertThat(response.getRegion()).singleElement().satisfies(region -> {
-                assertThat(region.getRegionId()).isEqualTo(11L);
-                assertThat(region.getRegion()).isEqualTo(regionExists ? "서울 강남구" : "");
-            });
-            assertThat(response.getDeposit()).isEqualTo(500);
-        }
+        assertThat(response.getRegion()).singleElement().satisfies(region -> {
+            assertThat(region.getRegionId()).isEqualTo(11L);
+            assertThat(region.getRegion()).isEqualTo(regionExists ? "서울 강남구" : "");
+        });
+        assertThat(response.getDeposit()).isEqualTo(500);
     }
 
     @Test
@@ -123,7 +131,7 @@ class MemberServiceImplTest {
         doAnswer(invocation -> {
             ChatDeletionIdsQueryEvent event = invocation.getArgument(0);
             assertThat(event.getMemberIds()).isEqualTo(targets);
-            event.complete(new ChatDeletionIdsQueryEvent.Ids(requestIds, roomIds, scoreIds));
+            event.complete(new ChatDeletionIdsDto(requestIds, roomIds, scoreIds));
             return null;
         }).when(eventPublisher).publishEvent(any(ChatDeletionIdsQueryEvent.class));
         List<Long> matchingRequestIds = List.of(40L, 41L);
@@ -268,7 +276,7 @@ class MemberServiceImplTest {
     private void completeEmptyChatDeletionIds() {
         doAnswer(invocation -> {
             ChatDeletionIdsQueryEvent event = invocation.getArgument(0);
-            event.complete(new ChatDeletionIdsQueryEvent.Ids(List.of(), List.of(), List.of()));
+            event.complete(new ChatDeletionIdsDto(List.of(), List.of(), List.of()));
             return null;
         }).when(eventPublisher).publishEvent(any(ChatDeletionIdsQueryEvent.class));
     }

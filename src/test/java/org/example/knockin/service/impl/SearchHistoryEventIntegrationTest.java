@@ -28,6 +28,7 @@ import org.example.knockin.board.config.RoommateBoardPolicy;
 import org.example.knockin.board.dto.BoardListDto;
 import org.example.knockin.board.event.BoardKeywordSearchedEvent;
 import org.example.knockin.board.repository.RoommateBoardRepository;
+import org.example.knockin.board.service.impl.RoommateBoardQueryService;
 import org.example.knockin.board.service.RoommateBoardService;
 import org.example.knockin.board.service.impl.RoommateBoardFileServiceImpl;
 import org.example.knockin.board.service.impl.RoommateBoardInterestServiceImpl;
@@ -69,7 +70,7 @@ class SearchHistoryEventIntegrationTest {
     private static final Long MEMBER_ID = 42L;
 
     @Autowired private RoommateBoardService boardService;
-    @Autowired private RoommateBoardRepository boardRepository;
+    @Autowired private RoommateBoardQueryService boardQueries;
     @Autowired private SearchRepository searchRepository;
     @Autowired private ApplicationEventPublisher eventPublisher;
     @Autowired private EntityManager entityManager;
@@ -83,7 +84,7 @@ class SearchHistoryEventIntegrationTest {
     void setUp() throws Exception {
         executor.awaitIdle();
         executor.resetSubmittedCount();
-        reset(boardRepository, searchRepository);
+        reset(boardQueries, searchRepository);
         writes.clear();
 
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
@@ -100,7 +101,7 @@ class SearchHistoryEventIntegrationTest {
             entityManager.persist(search);
             return search;
         });
-        when(boardRepository.search(any(BoardListDto.Request.class), any(), any(LocalDateTime.class), anyLong()))
+        when(boardQueries.search(any(BoardListDto.Request.class), any(), any(LocalDateTime.class), anyLong()))
                 .thenAnswer(invocation -> new SliceImpl<>(List.of(), invocation.getArgument(1), false));
     }
 
@@ -116,7 +117,7 @@ class SearchHistoryEventIntegrationTest {
         AtomicReference<EntityManager> queryEntityManager = new AtomicReference<>();
         BoardListDto.Request request = request("  원룸  ");
         PageRequest pageable = PageRequest.of(0, 20);
-        when(boardRepository.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(MEMBER_ID)))
+        when(boardQueries.search(eq(request), eq(pageable), any(LocalDateTime.class), eq(MEMBER_ID)))
                 .thenAnswer(invocation -> {
                     assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
                     assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isTrue();
@@ -152,7 +153,7 @@ class SearchHistoryEventIntegrationTest {
     @Test
     @DisplayName("목록 조회가 롤백되면 검색 이력 이벤트는 실행하지 않는다")
     void doesNotSaveWhenQueryRollsBack() throws Exception {
-        when(boardRepository.search(any(BoardListDto.Request.class), any(), any(LocalDateTime.class), eq(MEMBER_ID)))
+        when(boardQueries.search(any(BoardListDto.Request.class), any(), any(LocalDateTime.class), eq(MEMBER_ID)))
                 .thenThrow(new IllegalStateException("board query failed"));
 
         assertThatThrownBy(() -> boardService.getBoardList(request("원룸"), PageRequest.of(0, 20), MEMBER_ID))
@@ -261,15 +262,20 @@ class SearchHistoryEventIntegrationTest {
         }
 
         @Bean
+        RoommateBoardQueryService boardQueries() {
+            return mock(RoommateBoardQueryService.class);
+        }
+
+        @Bean
         RoommateBoardRepository boardRepository() {
             return mock(RoommateBoardRepository.class);
         }
 
         @Bean
-        RoommateBoardServiceImpl boardService(RoommateBoardRepository repository, ApplicationEventPublisher publisher) {
+        RoommateBoardServiceImpl boardService(RoommateBoardRepository repository, RoommateBoardQueryService queries, ApplicationEventPublisher publisher) {
             RoommateBoardPolicy policy = new RoommateBoardPolicy();
             policy.setComeableDateVisibleGraceDays(7);
-            return new RoommateBoardServiceImpl(repository, mock(RoommateBoardFileServiceImpl.class),
+            return new RoommateBoardServiceImpl(repository, queries, mock(RoommateBoardFileServiceImpl.class),
                     mock(RoommateBoardOptionServiceImpl.class), mock(RoommateBoardInterestServiceImpl.class), policy, publisher);
         }
 

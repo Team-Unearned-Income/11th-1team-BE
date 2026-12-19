@@ -23,5 +23,8 @@ public class ChattingScoreQueryEvent {
         return result;
     }
 
-    public record Score(Long id, Integer score) {}
+    public interface Score {
+        Long id();
+        Integer score();
+    }
 }

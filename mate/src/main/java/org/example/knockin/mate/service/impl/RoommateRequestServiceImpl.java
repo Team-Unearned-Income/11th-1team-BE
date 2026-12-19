@@ -18,7 +18,6 @@ import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredI
 import org.example.knockin.mate.dto.RoommateRequestListDto;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.entity.RoommateRequiredStatus;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberPrivacyType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -39,27 +38,26 @@ public class RoommateRequestServiceImpl {
         ChatRoomPartnerQueryEvent partnerEvent = new ChatRoomPartnerQueryEvent(chatRoomId, requesterId);
         eventPublisher.publishEvent(partnerEvent);
         Long requesteeId = partnerEvent.getResult();
-        // FIXME: DTO 형태로 가져오기
-        Member requester = new MemberQueryEvent(requesterId).publish(eventPublisher);
-        Member requestee = new MemberQueryEvent(requesteeId).publish(eventPublisher);
+        new MemberQueryEvent(requesterId).publish(eventPublisher);
+        new MemberQueryEvent(requesteeId).publish(eventPublisher);
 
         RoommateMatchingRequired roommateMatchingRequired = roommateMatchingRequiredService.findLatest(chatRoomId)
                 .map(previous -> {
                     if (previous.getStatus().equals(RoommateRequiredStatus.PENDING)) {
                         throw new BusinessException(RequiredErrorCode.ROOMMATE_DUPLICATE);
                     }
-                    return roommateMatchingRequiredService.savePending(requester, requestee, chatRoomId);
+                    return roommateMatchingRequiredService.savePending(requesterId, requesteeId, chatRoomId);
                 })
-                .orElseGet(() -> roommateMatchingRequiredService.savePending(requester, requestee, chatRoomId));
+                .orElseGet(() -> roommateMatchingRequiredService.savePending(requesterId, requesteeId, chatRoomId));
 
         Response response = toDto(roommateMatchingRequired);
-        sendAlarms(requestee, requester, roommateMatchingRequired);
+        sendAlarms(requesteeId, requesterId, roommateMatchingRequired);
         sendRequestMessage(chatRoomId, response);
         return response;
     }
 
-    private void sendAlarms(Member receiver, Member sender, RoommateMatchingRequired required) {
-        String senderName = new MemberLatestNameQueryEvent(sender.getId()).publish(eventPublisher);
+    private void sendAlarms(Long receiverId, Long senderId, RoommateMatchingRequired required) {
+        String senderName = new MemberLatestNameQueryEvent(senderId).publish(eventPublisher);
 
         RoommateRequiredMessageTemplate template = switch (required.getStatus()) {
             case PENDING -> RoommateRequiredMessageTemplate.PENDING;
@@ -71,7 +69,7 @@ public class RoommateRequestServiceImpl {
         String contents = template.formatContents(senderName);
         String deepLink = template.formatDeepLink(required.getChattingRoomId());
 
-        RoommateRequestAlarmEvent event = new RoommateRequestAlarmEvent(receiver.getId(), required.getId(), title, contents, deepLink);
+        RoommateRequestAlarmEvent event = new RoommateRequestAlarmEvent(receiverId, required.getId(), title, contents, deepLink);
         eventPublisher.publishEvent(event);
         event.requireCompleted();
     }
@@ -79,8 +77,8 @@ public class RoommateRequestServiceImpl {
     private Response toDto(RoommateMatchingRequired roommateMatchingRequired) {
         RoommateMatchingRequiredInfo roommateMatchingRequiredInfo = RoommateMatchingRequiredInfo.builder()
                 .requiredId(roommateMatchingRequired.getId())
-                .requesterMemberId(roommateMatchingRequired.getRequester().getId())
-                .requesteeMemberId(roommateMatchingRequired.getRequestee().getId())
+                .requesterMemberId(roommateMatchingRequired.getRequesterId())
+                .requesteeMemberId(roommateMatchingRequired.getRequesteeId())
                 .status(roommateMatchingRequired.getStatus())
                 .createdAt(roommateMatchingRequired.getCreatedAt())
                 .updatedAt(roommateMatchingRequired.getUpdatedAt())
@@ -107,17 +105,17 @@ public class RoommateRequestServiceImpl {
 
         validateRequired(roommateMatchingRequired);
 
-        Member requester = roommateMatchingRequired.getRequester();
-        Member requestee = roommateMatchingRequired.getRequestee();
-        if (myRoomMateService.isExistRoomMate(requester) || myRoomMateService.isExistRoomMate(requestee)) {
+        Long requesterId = roommateMatchingRequired.getRequesterId();
+        Long requesteeId = roommateMatchingRequired.getRequesteeId();
+        if (myRoomMateService.isExistRoomMate(requesterId) || myRoomMateService.isExistRoomMate(requesteeId)) {
             throw new BusinessException(RequiredErrorCode.ROOMMATE_ALREADY_EXISTS);
         }
 
         roommateMatchingRequired.accept();
         myRoomMateService.save(roommateMatchingRequired);
 
-        changePrivacyStateToPrivate(requester, requestee);
-        sendAlarms(requester, requestee, roommateMatchingRequired);
+        changePrivacyStateToPrivate(requesterId, requesteeId);
+        sendAlarms(requesterId, requesteeId, roommateMatchingRequired);
 
         Response response = toDto(roommateMatchingRequired);
         sendRequestMessage(roommateMatchingRequired.getChattingRoomId(), response);
@@ -125,8 +123,8 @@ public class RoommateRequestServiceImpl {
         return response;
     }
 
-    private void changePrivacyStateToPrivate(Member requester, Member requestee) {
-        new MemberPrivacyChangeEvent(List.of(requester.getId(), requestee.getId()), MemberPrivacyType.PRIVATE)
+    private void changePrivacyStateToPrivate(Long requesterId, Long requesteeId) {
+        new MemberPrivacyChangeEvent(List.of(requesterId, requesteeId), MemberPrivacyType.PRIVATE)
                 .publish(eventPublisher);
     }
 
@@ -141,9 +139,9 @@ public class RoommateRequestServiceImpl {
         validateRequired(roommateMatchingRequired);
         roommateMatchingRequired.reject();
 
-        Member requester = roommateMatchingRequired.getRequester();
-        Member requestee = roommateMatchingRequired.getRequestee();
-        sendAlarms(requester, requestee, roommateMatchingRequired);
+        Long requesterId = roommateMatchingRequired.getRequesterId();
+        Long requesteeId = roommateMatchingRequired.getRequesteeId();
+        sendAlarms(requesterId, requesteeId, roommateMatchingRequired);
 
         Response response = toDto(roommateMatchingRequired);
         sendRequestMessage(roommateMatchingRequired.getChattingRoomId(), response);
@@ -172,8 +170,8 @@ public class RoommateRequestServiceImpl {
     private RoommateRequestListDto.Response toListDto(RoommateMatchingRequired roommateMatchingRequired) {
         return RoommateRequestListDto.Response.builder()
                 .requiredId(roommateMatchingRequired.getId())
-                .requesterId(roommateMatchingRequired.getRequester().getId())
-                .requesteeId(roommateMatchingRequired.getRequestee().getId())
+                .requesterId(roommateMatchingRequired.getRequesterId())
+                .requesteeId(roommateMatchingRequired.getRequesteeId())
                 .chatRoomId(roommateMatchingRequired.getChattingRoomId())
                 .status(roommateMatchingRequired.getStatus())
                 .createAt(roommateMatchingRequired.getCreatedAt())

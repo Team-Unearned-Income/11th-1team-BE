@@ -1,5 +1,6 @@
 package org.example.knockin.global.seed;
 
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.global.event.InitializeSeedDataEvent;
 import org.example.knockin.global.seed.SeedDataEvents.AgreementIds;
@@ -30,25 +31,25 @@ public class SeedDataInitializer {
     }
 
     private void seedData(AgreementIds agreements) {
-        var patterns = new SeedDataEvents.CreateLifePatterns().publish(eventPublisher);
-        var metadata = new SeedDataEvents.CreateMetadata().publish(eventPublisher);
-        var files = metadata.files();
-        var room = new SeedDataEvents.CreateRoomTypes(files).publish(eventPublisher);
-        var members = new SeedDataEvents.CreateMembers(files.profileId()).publish(eventPublisher);
+        SeedDataEvents.LifePatternIds patterns = new SeedDataEvents.CreateLifePatterns().publish(eventPublisher);
+        Metadata metadata = new SeedDataEvents.CreateMetadata().publish(eventPublisher);
+        SeedDataEvents.Files files = metadata.files();
+        RoomIds room = new SeedDataEvents.CreateRoomTypes(files).publish(eventPublisher);
+        Members members = new SeedDataEvents.CreateMembers(files.profileId()).publish(eventPublisher);
 
         new SeedDataEvents.CreateMemberAgreements(members, agreements).publish(eventPublisher);
-        var degrees = new SeedDataEvents.CreateMemberLife(members, patterns, files.lifePatternId()).publish(eventPublisher);
+        SeedDataEvents.LifeDegreeIds degrees = new SeedDataEvents.CreateMemberLife(members, patterns, files.lifePatternId()).publish(eventPublisher);
         new SeedDataEvents.CreateMemberMetadata(members).publish(eventPublisher);
         new SeedDataEvents.CreateVerifications(members).publish(eventPublisher);
         new SeedDataEvents.CreateRoomProfiles(members, metadata.seoulId(), room.roomTypeIds().getFirst())
                 .publish(eventPublisher);
         Long boardRegionId = metadata.townIds().isEmpty() ? metadata.seoulId() : metadata.townIds().getFirst();
-        var boards = new SeedDataEvents.CreateBoards(members, room, boardRegionId, files.boardId()).publish(eventPublisher);
+        SeedDataEvents.BoardIds boards = new SeedDataEvents.CreateBoards(members, room, boardRegionId, files.boardId()).publish(eventPublisher);
         new SeedDataEvents.CreateDeclarations(members, boards).publish(eventPublisher);
 
         Long inquiryCategoryId = new SeedDataEvents.CreateInquiries(members).publish(eventPublisher);
-        var chat = new SeedDataEvents.CreateChats(members, boards.firstId(), files.chatId(), degrees).publish(eventPublisher);
-        var match = new SeedDataEvents.CreateMatches(members, chat).publish(eventPublisher);
+        SeedDataEvents.ChatIds chat = new SeedDataEvents.CreateChats(members, boards.firstId(), files.chatId(), degrees).publish(eventPublisher);
+        SeedDataEvents.MatchIds match = new SeedDataEvents.CreateMatches(members, chat).publish(eventPublisher);
         new SeedDataEvents.CreateAlarms(members, chat, match).publish(eventPublisher);
         new SeedDataEvents.CreatePayments(members.firstUserId()).publish(eventPublisher);
 
@@ -59,15 +60,15 @@ public class SeedDataInitializer {
 
     private void seedLoadTestData(int recordCount, Metadata metadata, RoomIds room, Members baseMembers,
                                   Long inquiryCategoryId) {
-        var files = metadata.files();
+        SeedDataEvents.Files files = metadata.files();
         Long supportMemberId = baseMembers.secondUserId();
         Long adminId = baseMembers.adminId();
-        var members = new SeedDataEvents.CreateLoadMembers(recordCount, supportMemberId, files.profileId())
+        SeedDataEvents.LoadMembers members = new SeedDataEvents.CreateLoadMembers(recordCount, supportMemberId, files.profileId())
                 .publish(eventPublisher);
-        var memberIds = members.memberIds();
+        List<Long> memberIds = members.memberIds();
 
         new SeedDataEvents.CreateLoadAgreements(memberIds).publish(eventPublisher);
-        var boardIds = new SeedDataEvents.CreateLoadBoards(memberIds, metadata.townIds(), room, supportMemberId, files.boardId())
+        List<Long> boardIds = new SeedDataEvents.CreateLoadBoards(memberIds, metadata.townIds(), room, supportMemberId, files.boardId())
                 .publish(eventPublisher);
         new SeedDataEvents.CreateLoadMemberMetadata(memberIds, adminId).publish(eventPublisher);
         new SeedDataEvents.CreateLoadInquiries(memberIds, adminId, inquiryCategoryId).publish(eventPublisher);
@@ -76,13 +77,13 @@ public class SeedDataInitializer {
         new SeedDataEvents.CreateLoadVerifications(memberIds).publish(eventPublisher);
         new SeedDataEvents.CreateLoadRoomProfiles(members, metadata.townIds(), room.roomTypeIds()).publish(eventPublisher);
 
-        var degrees = new SeedDataEvents.CreateLoadMemberLife(memberIds).publish(eventPublisher);
-        var chats = new SeedDataEvents.CreateLoadChats(memberIds, boardIds, supportMemberId, files.chatId(), degrees)
+        List<SeedDataEvents.LifeDegreeIds> degrees = new SeedDataEvents.CreateLoadMemberLife(memberIds).publish(eventPublisher);
+        List<SeedDataEvents.ChatIds> chats = new SeedDataEvents.CreateLoadChats(memberIds, boardIds, supportMemberId, files.chatId(), degrees)
                 .publish(eventPublisher);
-        var matches = new SeedDataEvents.CreateLoadMatches(memberIds, supportMemberId, chats).publish(eventPublisher);
+        List<SeedDataEvents.MatchIds> matches = new SeedDataEvents.CreateLoadMatches(memberIds, supportMemberId, chats).publish(eventPublisher);
         new SeedDataEvents.CreateLoadAlarms(memberIds, adminId, chats, matches).publish(eventPublisher);
 
-        var lookupFileIds = new SeedDataEvents.CreateLoadMetadata(recordCount).publish(eventPublisher);
+        List<Long> lookupFileIds = new SeedDataEvents.CreateLoadMetadata(recordCount).publish(eventPublisher);
         new SeedDataEvents.CreateLoadRoomTypes(lookupFileIds).publish(eventPublisher);
         new SeedDataEvents.CreateLoadLifePatterns(lookupFileIds).publish(eventPublisher);
         new SeedDataEvents.CreateLoadInquiryCategories(recordCount).publish(eventPublisher);

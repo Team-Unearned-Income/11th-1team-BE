@@ -13,6 +13,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.util.dto.Compatibility;
+import org.example.knockin.util.dto.ScaleRange;
+import org.example.knockin.util.dto.ScoreCandidate;
 import org.example.knockin.life.entity.LifePatternType;
 import org.example.knockin.life.repository.row.LifePatternInformationValueRow;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
@@ -460,20 +462,6 @@ public class JavaRoommateScoreService implements RoommateScoreService {
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-    }
-
-    private record ScaleRange(int min, int max) {
-        int maxGap() {
-            return max - min;
-        }
-    }
-
-    private record ScoreCandidate(
-            MatchingLifestyleRow lifePatternInformationLog,
-            @Nullable MatchingPreferenceConditionRow preferenceConditionLog,
-            @Nullable MatchingPreferenceConditionWeightRow preferenceConditionWeightLog,
-            Integer score
-    ) {
     }
 
 }

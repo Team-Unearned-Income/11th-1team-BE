@@ -1,30 +1,33 @@
 package org.example.knockin.service.impl;
  
-import org.example.knockin.member.entity.BasicInformation;
-import org.example.knockin.member.entity.Gender;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.MemberErrorCode;
-import org.example.knockin.member.repository.BasicInformationRepository;
-import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
-import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
- 
-import java.util.List;
-import java.util.Optional;
- 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
- 
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.MemberErrorCode;
+import org.example.knockin.member.entity.BasicInformation;
+import org.example.knockin.member.entity.Gender;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.event.MemberCompositeQueryEvent;
+import org.example.knockin.member.repository.BasicInformationRepository;
+import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
+import org.example.knockin.member.service.impl.MemberChatQueryService;
+import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
+import org.springframework.context.ApplicationEventPublisher;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
 @ExtendWith(MockitoExtension.class)
 @DisplayName("기본 정보 서비스")
 class BasicInformationServiceImplTest {
@@ -67,38 +70,43 @@ class BasicInformationServiceImplTest {
     }
 
     @Test
-    @DisplayName("회원 ID로 채팅방 기본 정보 행을 조회한다")
-    void findChattingRoomBasicInfoRowByMemberIdReturnsRow() {
+    @DisplayName("채팅 프로필 조회 이벤트에 결과가 있으면 프로필 행을 반환한다")
+    void findChatProfileReturnsRow() {
         // Given
         Long memberId = 1L;
         ChattingRoomBasicInfoRow row = new ChattingRoomBasicInfoRow(
                 memberId,
                 "홍길동",
-                java.time.LocalDate.of(2000, 1, 1),
+                LocalDate.of(2000, 1, 1),
                 Gender.MALE,
                 "profile.jpg"
         );
-        given(basicInformationRepository.findChattingRoomBasicInfoRow(memberId)).willReturn(Optional.of(row));
+        ApplicationEventPublisher publisher = event -> {
+            MemberCompositeQueryEvent.ChatProfile query = (MemberCompositeQueryEvent.ChatProfile) event;
+            query.complete(Optional.of(row));
+        };
 
         // When
-        ChattingRoomBasicInfoRow result = basicInformationService.findChattingRoomBasicInfoRowByMemberId(memberId);
+        ChattingRoomBasicInfoRow result = new MemberChatQueryService(null, null, null, publisher).findChatProfile(memberId);
 
         // Then
         assertThat(result).isSameAs(row);
-        verify(basicInformationRepository).findChattingRoomBasicInfoRow(memberId);
     }
 
     @Test
     @DisplayName("회원 ID에 해당하는 채팅방 기본 정보가 없으면 기본 정보 없음 예외를 던진다")
-    void findChattingRoomBasicInfoRowByMemberIdThrowsWhenRowDoesNotExist() {
+    void findChatProfileThrowsWhenRowDoesNotExist() {
         // Given
         Long memberId = 1L;
-        given(basicInformationRepository.findChattingRoomBasicInfoRow(memberId)).willReturn(Optional.empty());
+        ApplicationEventPublisher publisher = event -> {
+            MemberCompositeQueryEvent.ChatProfile query = (MemberCompositeQueryEvent.ChatProfile) event;
+            query.complete(Optional.empty());
+        };
 
         // When & Then
-        assertThatThrownBy(() -> basicInformationService.findChattingRoomBasicInfoRowByMemberId(memberId))
+        MemberChatQueryService chatQueryService = new MemberChatQueryService(null, null, null, publisher);
+        assertThatThrownBy(() -> chatQueryService.findChatProfile(memberId))
                 .isInstanceOfSatisfying(BusinessException.class,
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(MemberErrorCode.BASIC_INFO_NOT_FOUND));
-        verify(basicInformationRepository).findChattingRoomBasicInfoRow(memberId);
     }
 }

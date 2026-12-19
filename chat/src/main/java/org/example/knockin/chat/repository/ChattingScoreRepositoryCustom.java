@@ -5,9 +5,9 @@ import java.util.List;
 import org.example.knockin.chat.entity.ChattingScore;
 
 public interface ChattingScoreRepositoryCustom {
-    Optional<ChattingScore> findByChattingRoomIdAndMemberId(Long chattingRoomId, Long memberId);
+    Optional<ChattingScore> findByChattingRoomIdAndDegreeIds(Long chattingRoomId, List<Long> degreeIds);
 
     List<ChattingScore> findByChattingRoomId(Long chattingRoomId);
 
-    Optional<ChattingScore> findOneByChattingRequiredIdAndMemberId(Long chattingRequiredId, Long memberId);
+    Optional<ChattingScore> findOneByChattingRequiredIdAndDegreeIds(Long chattingRequiredId, List<Long> degreeIds);
 }

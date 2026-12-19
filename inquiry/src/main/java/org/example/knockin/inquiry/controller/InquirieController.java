@@ -8,7 +8,7 @@ import org.example.knockin.inquiry.dto.InquiryDetailDto;
 import org.example.knockin.inquiry.dto.InquiryDto;
 import org.example.knockin.inquiry.dto.InquiryListDto;
 import org.example.knockin.global.api.CommonResponse;
-import org.example.knockin.global.auth.dto.PrincipalDetails;
+import org.example.knockin.global.auth.dto.AuthenticatedMember;
 import org.example.knockin.inquiry.service.impl.InquiryServiceImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -26,13 +26,13 @@ public class InquirieController {
 
     @GetMapping("")
     @Operation(summary = "문의 목록 조회")
-    public CommonResponse<InquiryListDto.Response> findInquirieList(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable, @AuthenticationPrincipal PrincipalDetails principalDetails) {
+    public CommonResponse<InquiryListDto.Response> findInquirieList(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable, @AuthenticationPrincipal AuthenticatedMember principalDetails) {
         return CommonResponse.status(HttpStatus.OK).body(inquirieService.findInquiryList(pageable, principalDetails.getMemberId()));
     }
 
     @GetMapping("/{inquiryId}")
     @Operation(summary = "문의 상세 조회")
-    public CommonResponse<InquiryDetailDto.Response> findInquirie(@PathVariable Long inquiryId, @AuthenticationPrincipal PrincipalDetails principalDetails) {
+    public CommonResponse<InquiryDetailDto.Response> findInquirie(@PathVariable Long inquiryId, @AuthenticationPrincipal AuthenticatedMember principalDetails) {
         return CommonResponse.status(HttpStatus.OK).body(inquirieService.findInquiry(inquiryId, principalDetails.getMemberId()));
     }
 
@@ -44,8 +44,7 @@ public class InquirieController {
 
     @PostMapping("")
     @Operation(summary = "문의 저장")
-    public CommonResponse<InquiryDto.Response> saveInquiry(@RequestBody InquiryDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
+    public CommonResponse<InquiryDto.Response> saveInquiry(@RequestBody InquiryDto.Request request, @AuthenticationPrincipal AuthenticatedMember principalDetails) {
         return CommonResponse.status(HttpStatus.OK).body(inquirieService.saveInquiryLogic(request, principalDetails.getMemberId()));
     }
 }
-

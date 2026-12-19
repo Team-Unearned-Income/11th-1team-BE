@@ -10,11 +10,11 @@ import static org.example.knockin.life.entity.QPreferenceConditionWeight.prefere
 import static org.example.knockin.life.entity.QPreferenceConditionWeightLog.preferenceConditionWeightLog;
 
 import com.querydsl.core.types.Projections;
+import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.meta.entity.QFile;
 import org.example.knockin.life.entity.QLifePatternFile;
 import org.example.knockin.life.repository.MemberLifePatternRepositoryCustom;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
@@ -29,7 +29,6 @@ public class MemberLifePatternRepositoryImpl implements MemberLifePatternReposit
     public List<MatchingLifestyleRow> findLifestyleRowsByMemberId(Long memberId) {
         QLifePatternFile selectedPatternFile = new QLifePatternFile("selectedEditLifePatternFile");
         QLifePatternFile latestPatternFile = new QLifePatternFile("latestEditLifePatternFile");
-        QFile patternImageFile = new QFile("editLifePatternImageFile");
 
         return jpaQueryFactory
                 .select(Projections.constructor(
@@ -42,7 +41,8 @@ public class MemberLifePatternRepositoryImpl implements MemberLifePatternReposit
                         lifePatternInformation.dvalue,
                         lifePatternInformation.description,
                         lifePattern.dtype,
-                        patternImageFile.savedFileName
+                        Expressions.nullExpression(String.class),
+                        selectedPatternFile.fileId
                 ))
                 .from(memberLifePattern)
                 .join(memberLifePattern.lifePatternInformation, lifePatternInformation)
@@ -54,8 +54,6 @@ public class MemberLifePatternRepositoryImpl implements MemberLifePatternReposit
                                 .from(latestPatternFile)
                                 .where(latestPatternFile.lifePattern.eq(lifePattern))
                 ))
-                .leftJoin(patternImageFile)
-                .on(selectedPatternFile.fileId.eq(patternImageFile.id), patternImageFile.isDeleted.isFalse())
                 .where(memberLifePattern.memberId.eq(memberId))
                 .orderBy(lifePattern.sort.asc())
                 .fetch();
@@ -75,7 +73,6 @@ public class MemberLifePatternRepositoryImpl implements MemberLifePatternReposit
 
         QLifePatternFile selectedPatternFile = new QLifePatternFile("selectedMatchingLifePatternFile");
         QLifePatternFile latestPatternFile = new QLifePatternFile("latestMatchingLifePatternFile");
-        QFile patternImageFile = new QFile("matchingLifePatternImageFile");
 
         return jpaQueryFactory
                 .select(Projections.constructor(
@@ -88,7 +85,8 @@ public class MemberLifePatternRepositoryImpl implements MemberLifePatternReposit
                         lifePatternInformation.dvalue,
                         lifePatternInformation.description,
                         lifePattern.dtype,
-                        patternImageFile.savedFileName
+                        Expressions.nullExpression(String.class),
+                        selectedPatternFile.fileId
                 ))
                 .from(memberLifePattern)
                 .join(memberLifePattern.lifePatternInformation, lifePatternInformation)
@@ -100,8 +98,6 @@ public class MemberLifePatternRepositoryImpl implements MemberLifePatternReposit
                                 .from(latestPatternFile)
                                 .where(latestPatternFile.lifePattern.eq(lifePattern))
                 ))
-                .leftJoin(patternImageFile)
-                .on(selectedPatternFile.fileId.eq(patternImageFile.id), patternImageFile.isDeleted.isFalse())
                 .where(
                         memberLifePattern.memberId.in(memberIds),
                         lifePattern.isDeleted.isFalse()

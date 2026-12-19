@@ -9,14 +9,15 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import org.example.knockin.board.controller.RoomMateController;
 import org.example.knockin.board.dto.BoardListDto;
-import org.example.knockin.global.auth.dto.PrincipalDetails;
 import org.example.knockin.board.service.RoommateBoardService;
+import org.example.knockin.global.auth.dto.PrincipalDetails;
 import org.example.knockin.mate.service.RoommateMatchingService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -61,7 +62,7 @@ class RoomMateControllerTest {
     void findBoardListPassesAuthenticatedRequesterId() {
         // Given
         Long requesterId = 42L;
-        PrincipalDetails details = org.mockito.Mockito.mock(PrincipalDetails.class);
+        PrincipalDetails details = Mockito.mock(PrincipalDetails.class);
         BoardListDto.Request request = new BoardListDto.Request();
         Pageable pageable = PageRequest.of(1, 1);
         Slice<BoardListDto.Response> boards = new SliceImpl<>(List.of(new BoardListDto.Response()), pageable, true);

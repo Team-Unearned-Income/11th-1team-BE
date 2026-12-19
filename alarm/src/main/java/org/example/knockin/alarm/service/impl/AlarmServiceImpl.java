@@ -11,7 +11,8 @@ import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.alarm.exception.AlarmErrorCode;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.alarm.repository.AlarmRepository;
-import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.member.event.ExistingMemberIdsQueryEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @RequiredArgsConstructor
 public class AlarmServiceImpl {
-    private final MemberRepository memberRepository;
+    private final ApplicationEventPublisher eventPublisher;
     private final Map<Long, SseEmitter> sseEmitterMap = new ConcurrentHashMap<>();
     private final AlarmRepository alarmRepository;
 
@@ -38,7 +39,7 @@ public class AlarmServiceImpl {
     }
 
     public SseEmitter subscribe(Long memberId) {
-        memberRepository.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
+        requireMember(memberId);
         long timeout = 1000L * 60 * 60;
         SseEmitter sseEmitter = new SseEmitter(timeout);
         sseEmitterMap.put(memberId, sseEmitter);
@@ -50,6 +51,15 @@ public class AlarmServiceImpl {
 
     @Transactional
     public void sendToClient(Long memberId, String eventName, Alarm alarm) {
+        saveAndSendToClient(memberId, eventName, alarm);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void sendToClientAfterCommit(Long memberId, String eventName, Alarm alarm) {
+        saveAndSendToClient(memberId, eventName, alarm);
+    }
+
+    private void saveAndSendToClient(Long memberId, String eventName, Alarm alarm) {
         alarmRepository.save(alarm);
         SseEmitter sseEmitter = sseEmitterMap.get(memberId);
         if (sseEmitter == null) return;
@@ -70,7 +80,7 @@ public class AlarmServiceImpl {
     }
 
     public AlarmListDto.Response findAlarmList(Pageable pageable, Long memberId) {
-        memberRepository.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
+        requireMember(memberId);
         List<AlarmListDto.Response.Alarm> alarmList = alarmRepository.findByMemberId(memberId, pageable).stream().map(item ->
                 AlarmListDto.Response.Alarm.builder().id(item.getId()).title(item.getTitle()).contents(item.getContents()).isRead(item.getIsRead()).expiredAt(item.getExpiredAt()).createAt(item.getCreatedAt()).build()).toList();
         return AlarmListDto.Response.builder().alarms(alarmList).build();
@@ -78,7 +88,7 @@ public class AlarmServiceImpl {
 
     @Transactional
     public AlarmReadDto.Response modifyAlarmRead(Long id, Long memberId) {
-        memberRepository.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
+        requireMember(memberId);
         Alarm alarm = alarmRepository.findByIdAndMemberId(id, memberId).orElseThrow(() -> new BusinessException(AlarmErrorCode.ALARM_NOT_FOUND));
         alarm.readAlarm();
         return AlarmReadDto.Response.builder().updatedAt(LocalDateTime.now()).build();
@@ -86,9 +96,15 @@ public class AlarmServiceImpl {
 
     @Transactional
     public AlarmReadAllDto.Response modifyAllAlarmRead(Long memberId) {
-        memberRepository.findById(memberId).orElseThrow(() -> new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND));
+        requireMember(memberId);
         List<Alarm> alarmList = alarmRepository.findByMemberIdAndIsRead(memberId, false);
         alarmList.forEach(Alarm::readAlarm);
         return AlarmReadAllDto.Response.builder().updatedAt(LocalDateTime.now()).build();
+    }
+
+    private void requireMember(Long memberId) {
+        if (new ExistingMemberIdsQueryEvent(List.of(memberId)).publish(eventPublisher).isEmpty()) {
+            throw new BusinessException(AuthErrorCode.MEMBER_NOT_FOUND);
+        }
     }
 }

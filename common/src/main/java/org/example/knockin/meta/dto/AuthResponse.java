@@ -18,6 +18,7 @@ public class AuthResponse {
     private boolean basicInfo;
     private boolean preferenceInfo;
     private DeleteInfo deleteInfo;
+    private boolean roommateInfo;
 
     @Data
     public static class DeleteInfo {

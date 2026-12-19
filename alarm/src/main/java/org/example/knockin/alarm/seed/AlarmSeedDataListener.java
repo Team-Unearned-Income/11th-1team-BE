@@ -42,9 +42,9 @@ public class AlarmSeedDataListener {
 
     @EventListener
     public void handle(SeedDataEvents.CreateAlarms event) {
-        var members = event.getMembers();
-        var chat = event.getChat();
-        var match = event.getMatch();
+        SeedDataEvents.Members members = event.getMembers();
+        SeedDataEvents.ChatIds chat = event.getChat();
+        SeedDataEvents.MatchIds match = event.getMatch();
 
         AlarmSetting setting1 = AlarmSetting.builder()
                 .memberId(members.firstUserId())
@@ -80,10 +80,10 @@ public class AlarmSeedDataListener {
 
     @EventListener
     public void handle(SeedDataEvents.CreateLoadAlarms event) {
-        var memberIds = event.getMemberIds();
-        var adminId = event.getAdminId();
-        var chats = event.getChats();
-        var matches = event.getMatches();
+        List<Long> memberIds = event.getMemberIds();
+        Long adminId = event.getAdminId();
+        List<SeedDataEvents.ChatIds> chats = event.getChats();
+        List<SeedDataEvents.MatchIds> matches = event.getMatches();
 
         int recordCount = memberIds.size();
 

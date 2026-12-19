@@ -27,4 +27,9 @@ public class ExcludeRoommateCalendar {
 
     @Column(name = "exclude_at")
     private LocalDateTime excludeAt;
+
+    public void moveTo(RepeatRoommateCalendar repeatCalendar, LocalDateTime excludeAt) {
+        this.repeatRoommateCalendar = repeatCalendar;
+        this.excludeAt = excludeAt;
+    }
 }

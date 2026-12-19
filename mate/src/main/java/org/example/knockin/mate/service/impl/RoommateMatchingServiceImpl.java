@@ -370,6 +370,7 @@ public class RoommateMatchingServiceImpl implements RoommateMatchingService {
                 .authentications(authenticationTypes)
                 .compatibility(compatibility)
                 .mine(mine)
+                .matched(basicInfoRow.matched())
                 .build();
     }
 

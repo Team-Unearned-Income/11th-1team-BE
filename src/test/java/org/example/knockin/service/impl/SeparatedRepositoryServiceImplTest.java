@@ -13,29 +13,30 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
-import org.example.knockin.chat.service.impl.ChatRoomMemberServiceImpl;
-import org.example.knockin.alarm.service.impl.ChattingRequiredAlarmServiceImpl;
-import org.example.knockin.chat.service.impl.ChattingRequiredServiceImpl;
 import org.example.knockin.alarm.entity.AlarmType;
+import org.example.knockin.alarm.entity.ChattingRequiredAlarm;
+import org.example.knockin.alarm.entity.RoommateMatchingRequiredAlarm;
+import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
+import org.example.knockin.alarm.service.impl.ChattingRequiredAlarmServiceImpl;
+import org.example.knockin.alarm.service.impl.RoommateMatchingRequiredAlarmServiceImpl;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.chat.entity.ChattingRequired;
-import org.example.knockin.alarm.entity.ChattingRequiredAlarm;
 import org.example.knockin.chat.entity.ChattingRequiredStatus;
 import org.example.knockin.chat.entity.ChattingRoom;
+import org.example.knockin.chat.exception.ChattingErrorCode;
+import org.example.knockin.chat.repository.ChatRoomMemberRepository;
+import org.example.knockin.chat.repository.ChattingRequiredRepository;
+import org.example.knockin.chat.service.impl.ChatRoomMemberServiceImpl;
+import org.example.knockin.chat.service.impl.ChattingRequiredServiceImpl;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.MemberErrorCode;
+import org.example.knockin.mate.entity.RoommateMatchingRequired;
+import org.example.knockin.mate.entity.RoommateRequiredStatus;
 import org.example.knockin.member.entity.BasicInformation;
 import org.example.knockin.member.entity.Gender;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberInterest;
-import org.example.knockin.mate.entity.RoommateMatchingRequired;
-import org.example.knockin.alarm.entity.RoommateMatchingRequiredAlarm;
-import org.example.knockin.mate.entity.RoommateRequiredStatus;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.chat.exception.ChattingErrorCode;
-import org.example.knockin.global.exception.MemberErrorCode;
-import org.example.knockin.chat.repository.ChatRoomMemberRepository;
-import org.example.knockin.chat.repository.ChattingRequiredRepository;
-import org.example.knockin.alarm.service.impl.RoommateMatchingRequiredAlarmServiceImpl;
+import org.example.knockin.member.event.MemberLatestNameQueryEvent;
 import org.example.knockin.member.repository.BasicInformationFileRepository;
 import org.example.knockin.member.repository.BasicInformationRepository;
 import org.example.knockin.member.repository.MemberInterestRepository;
@@ -46,7 +47,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -72,7 +75,7 @@ class SeparatedRepositoryServiceImplTest {
     @DisplayName("채팅 요청 저장 서비스는 대기 상태 요청을 저장한다")
     void chattingRequiredServiceSavesPendingRequest() {
         // Given
-        ChattingRequiredServiceImpl service = new ChattingRequiredServiceImpl(chattingRequiredRepository);
+        ChattingRequiredServiceImpl service = new ChattingRequiredServiceImpl(chattingRequiredRepository, Mockito.mock(ApplicationEventPublisher.class));
         Member requester = Member.builder().id(1L).build();
         Member requestee = Member.builder().id(2L).build();
         RoommateBoard board = RoommateBoard.builder().id(10L).build();
@@ -170,10 +173,10 @@ class SeparatedRepositoryServiceImplTest {
     @DisplayName("채팅 요청 알림 서비스는 행위자 이름으로 알림을 저장하고 클라이언트에 전송한다")
     void chattingRequiredAlarmServiceSavesAlarmAndSendsToClient() {
         // Given
-        BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, org.mockito.Mockito.mock(
+        BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, Mockito.mock(
                 BasicInformationFileRepository.class));
         ChattingRequiredAlarmServiceImpl service = new ChattingRequiredAlarmServiceImpl(
-                basicInformationService,
+                namePublisher(basicInformationService),
                 alarmService
         );
         ReflectionTestUtils.setField(service, "requestAlarmExpireDays", 7);
@@ -190,7 +193,7 @@ class SeparatedRepositoryServiceImplTest {
                 .thenReturn(Optional.of(basicInformation(actor, "김중민")));
 
         // When
-        service.send(receiver, actor, required.getId(), "%s님이 매칭을 요청했어요");
+        service.send(receiver.getId(), actor.getId(), required.getId(), "%s님이 매칭을 요청했어요");
 
         // Then
         ArgumentCaptor<ChattingRequiredAlarm> captor = ArgumentCaptor.forClass(ChattingRequiredAlarm.class);
@@ -215,8 +218,8 @@ class SeparatedRepositoryServiceImplTest {
         Member receiver = Member.builder().id(2L).build();
         Member sender = Member.builder().id(1L).build();
         RoommateMatchingRequired required = RoommateMatchingRequired.builder()
-                .requester(sender)
-                .requestee(receiver)
+                .requesterId(sender.getId())
+                .requesteeId(receiver.getId())
                 .chattingRoomId(10L)
                 .status(RoommateRequiredStatus.PENDING)
                 .build();
@@ -224,7 +227,7 @@ class SeparatedRepositoryServiceImplTest {
 
         // When
         service.send(
-                receiver,
+                receiver.getId(),
                 "이수현님의 매칭 요청",
                 "이수현님이 매칭을 요청했어요.",
                 required.getId()
@@ -247,10 +250,10 @@ class SeparatedRepositoryServiceImplTest {
     @DisplayName("알림 서비스는 행위자의 기본 정보가 없으면 알림을 저장하지 않는다")
     void alarmServiceDoesNotSaveWhenActorBasicInformationIsMissing() {
         // Given
-        BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, org.mockito.Mockito.mock(
+        BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, Mockito.mock(
                 BasicInformationFileRepository.class));
         ChattingRequiredAlarmServiceImpl service = new ChattingRequiredAlarmServiceImpl(
-                basicInformationService,
+                namePublisher(basicInformationService),
                 alarmService
         );
         ReflectionTestUtils.setField(service, "requestAlarmExpireDays", 7);
@@ -264,7 +267,7 @@ class SeparatedRepositoryServiceImplTest {
         when(basicInformationRepository.findLatestBasicInformation(actor.getId())).thenReturn(Optional.empty());
 
         // When & Then
-        assertThatThrownBy(() -> service.send(receiver, actor, required.getId(), "%s님이 매칭을 요청했어요"))
+        assertThatThrownBy(() -> service.send(receiver.getId(), actor.getId(), required.getId(), "%s님이 매칭을 요청했어요"))
                 .isInstanceOfSatisfying(BusinessException.class,
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(MemberErrorCode.BASIC_INFO_NOT_FOUND));
         verifyNoInteractions(alarmService);
@@ -278,5 +281,12 @@ class SeparatedRepositoryServiceImplTest {
                 .gender(Gender.MALE)
                 .email(name + "@example.com")
                 .build();
+    }
+
+    private ApplicationEventPublisher namePublisher(BasicInformationServiceImpl basicInformationService) {
+        return event -> {
+            MemberLatestNameQueryEvent query = (MemberLatestNameQueryEvent) event;
+            query.complete(basicInformationService.findLatestBasicInformation(query.getMemberId()).getName());
+        };
     }
 }

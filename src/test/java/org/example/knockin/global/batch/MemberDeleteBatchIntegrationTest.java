@@ -333,13 +333,13 @@ class MemberDeleteBatchIntegrationTest {
             Long selectedRoomId = persistChatRoom(firstSurvivor.getId(), secondSurvivor.getId());
 
             List<RoommateMatchingRequired> requests = List.of(
-                    RoommateMatchingRequired.builder().requester(target).requestee(firstSurvivor)
+                    RoommateMatchingRequired.builder().requesterId(target.getId()).requesteeId(firstSurvivor.getId())
                             .chattingRoomId(unrelatedRoomId).status(RoommateRequiredStatus.ACCEPTED).build(),
-                    RoommateMatchingRequired.builder().requester(firstSurvivor).requestee(target)
+                    RoommateMatchingRequired.builder().requesterId(firstSurvivor.getId()).requesteeId(target.getId())
                             .chattingRoomId(unrelatedRoomId).status(RoommateRequiredStatus.ACCEPTED).build(),
-                    RoommateMatchingRequired.builder().requester(firstSurvivor).requestee(secondSurvivor)
+                    RoommateMatchingRequired.builder().requesterId(firstSurvivor.getId()).requesteeId(secondSurvivor.getId())
                             .chattingRoomId(selectedRoomId).status(RoommateRequiredStatus.ACCEPTED).build(),
-                    RoommateMatchingRequired.builder().requester(firstSurvivor).requestee(secondSurvivor)
+                    RoommateMatchingRequired.builder().requesterId(firstSurvivor.getId()).requesteeId(secondSurvivor.getId())
                             .chattingRoomId(unrelatedRoomId).status(RoommateRequiredStatus.ACCEPTED).build());
             RoommateCalendarCategory category = RoommateCalendarCategory.builder().name("삭제 검증").build();
             entityManager.persist(category);
@@ -363,7 +363,8 @@ class MemberDeleteBatchIntegrationTest {
                 List<Long> calendarOwnerIds = index < 3 ? List.of(secondSurvivor.getId()) : List.of(target.getId(), secondSurvivor.getId());
                 for (Long ownerId : calendarOwnerIds) {
                     RoommateCalendar calendar = RoommateCalendar.builder().myRoommate(roommate).memberId(ownerId)
-                            .roommateCalendarCategory(category).title("일정").startDate(start).endDate(start.plusHours(1)).build();
+                            .roommateCalendarCategory(category).title("일정").startDate(start).endDate(start.plusHours(1))
+                            .isAllDay(false).build();
                     entityManager.persist(calendar);
                     RoommateCalendarAlarm calendarAlarm = RoommateCalendarAlarm.builder()
                             .memberId(secondSurvivor.getId()).roommateCalendarId(calendar.getId())

@@ -1,5 +1,6 @@
 package org.example.knockin.verification.service.impl;
 
+import org.example.knockin.alarm.service.impl.AccountNotificationService;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.example.knockin.alarm.entity.Alarm;
@@ -72,7 +73,7 @@ class VerificationEventIntegrationTest {
             verifyNoInteractions(alarmService, pushNotificationService);
         });
 
-        verify(alarmService).sendToClient(
+        verify(alarmService).sendToClientAfterCommit(
                 eq(memberId), eq(AuthenticateAlarmTemplate.SAVE_VERIFICATION.name()), any(Alarm.class));
         verify(pushNotificationService).send(
                 memberId, AlarmSettingType.NOTIFICATION, AuthenticateAlarmTemplate.SAVE_VERIFICATION);
@@ -94,7 +95,7 @@ class VerificationEventIntegrationTest {
             verifyNoInteractions(alarmService, pushNotificationService);
         });
 
-        verify(alarmService).sendToClient(
+        verify(alarmService).sendToClientAfterCommit(
                 eq(memberId), eq(AuthenticateAlarmTemplate.DELETE_VERIFICATION.name()), any(Alarm.class));
         verify(pushNotificationService).send(
                 memberId, AlarmSettingType.NOTIFICATION,
@@ -152,7 +153,7 @@ class VerificationEventIntegrationTest {
 
     @Configuration
     @EnableTransactionManagement
-    @Import({AuthenticationServiceImpl.class, AuthenticationEventListener.class})
+    @Import({AuthenticationServiceImpl.class, AuthenticationEventListener.class, AccountNotificationService.class})
     static class TestConfig {
 
         @Bean

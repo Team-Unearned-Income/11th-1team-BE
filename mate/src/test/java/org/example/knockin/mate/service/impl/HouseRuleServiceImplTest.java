@@ -10,7 +10,6 @@ import java.util.Optional;
 import org.example.knockin.mate.dto.HouseRuleDetailDto;
 import org.example.knockin.mate.dto.HouseRuleDto;
 import org.example.knockin.mate.dto.HouseRuleListDto;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.mate.entity.MyRoommate;
 import org.example.knockin.mate.entity.RoommateHouseRule;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
@@ -197,14 +196,10 @@ class HouseRuleServiceImplTest {
         return request;
     }
 
-    private Member member(Long id) {
-        return Member.builder().id(id).build();
-    }
-
     private MyRoommate myRoommate(Long id, Long requesterId, Long requesteeId) {
         RoommateMatchingRequired matchingRequired = RoommateMatchingRequired.builder()
-                .requester(member(requesterId))
-                .requestee(member(requesteeId))
+                .requesterId(requesterId)
+                .requesteeId(requesteeId)
                 .status(RoommateRequiredStatus.ACCEPTED)
                 .build();
 
@@ -218,7 +213,7 @@ class HouseRuleServiceImplTest {
     private RoommateHouseRule houseRule(Long id, String title, String contents, MyRoommate myRoommate) {
         return RoommateHouseRule.builder()
                 .id(id)
-                .memberId(myRoommate.getRoommateMatchingRequired().getRequester().getId())
+                .memberId(myRoommate.getRoommateMatchingRequired().getRequesterId())
                 .myRoommate(myRoommate)
                 .title(title)
                 .contents(contents)

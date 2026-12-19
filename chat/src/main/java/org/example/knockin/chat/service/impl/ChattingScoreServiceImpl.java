@@ -7,6 +7,7 @@ import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingScore;
 import org.example.knockin.chat.repository.ChattingScoreRepository;
 import org.example.knockin.life.event.LatestLifeLogDegreesQueryEvent;
+import org.example.knockin.life.event.MemberLifeLogDegreeIdsQueryEvent;
 import org.example.knockin.util.event.RoommateScoreQueryEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -40,8 +41,10 @@ public class ChattingScoreServiceImpl {
                 .score(score).build();
     }
 
+    @Transactional(readOnly = true)
     public Optional<ChattingScore> findByChattingRoomIdAndMemberId(Long chattingRoomId, Long memberId) {
-        return chattingScoreRepository.findByChattingRoomIdAndMemberId(chattingRoomId, memberId);
+        List<Long> degreeIds = new MemberLifeLogDegreeIdsQueryEvent(memberId).publish(publisher);
+        return chattingScoreRepository.findByChattingRoomIdAndDegreeIds(chattingRoomId, degreeIds);
     }
 
     public Optional<ChattingScore> findById(Long id) {
@@ -56,8 +59,10 @@ public class ChattingScoreServiceImpl {
         return chattingScoreRepository.saveAll(chattingScores);
     }
 
+    @Transactional(readOnly = true)
     public Optional<ChattingScore> findByChattingRequiredIdAndMemberId(Long chattingRequiredId, Long memberId) {
-        return chattingScoreRepository.findOneByChattingRequiredIdAndMemberId(chattingRequiredId, memberId);
+        List<Long> degreeIds = new MemberLifeLogDegreeIdsQueryEvent(memberId).publish(publisher);
+        return chattingScoreRepository.findOneByChattingRequiredIdAndDegreeIds(chattingRequiredId, degreeIds);
     }
 
     public List<ChattingScore> findByChattingRequiredId(Long chattingRequiredId) {

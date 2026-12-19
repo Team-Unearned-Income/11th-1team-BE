@@ -32,10 +32,10 @@ public class BoardSeedDataListener {
 
     @EventListener
     public void handle(SeedDataEvents.CreateBoards event) {
-        var members = event.getMembers();
-        var room = event.getRoom();
-        var regionId = event.getRegionId();
-        var fileId = event.getFileId();
+        SeedDataEvents.Members members = event.getMembers();
+        SeedDataEvents.RoomIds room = event.getRoom();
+        Long regionId = event.getRegionId();
+        Long fileId = event.getFileId();
 
         RoommateBoard board1 = RoommateBoard.builder()
                 .memberId(members.firstUserId())
@@ -98,11 +98,11 @@ public class BoardSeedDataListener {
 
     @EventListener
     public void handle(SeedDataEvents.CreateLoadBoards event) {
-        var memberIds = event.getMemberIds();
-        var regionIds = event.getRegionIds();
-        var room = event.getRoom();
-        var supportMemberId = event.getSupportMemberId();
-        var boardFileId = event.getBoardFileId();
+        List<Long> memberIds = event.getMemberIds();
+        List<Long> regionIds = event.getRegionIds();
+        SeedDataEvents.RoomIds room = event.getRoom();
+        Long supportMemberId = event.getSupportMemberId();
+        Long boardFileId = event.getBoardFileId();
 
         int recordCount = memberIds.size();
         List<Long> roomTypeIds = room.roomTypeIds();

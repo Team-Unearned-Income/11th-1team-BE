@@ -1,5 +1,6 @@
 package org.example.knockin.config;
 
+import org.example.knockin.chat.service.impl.ChatSubscriptionService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -40,7 +41,7 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 @SpringJUnitConfig({
         StompAuthenticationChannelInterceptor.class, StompErrorHandler.class, PrincipalMemberResolver.class,
-        ChatStompDestinationResolver.class, ChatStompSubscriptionEventListener.class
+        ChatStompDestinationResolver.class, ChatStompSubscriptionEventListener.class, ChatSubscriptionService.class
 })
 @DisplayName("STOMP 인증 채널 인터셉터")
 class StompAuthenticationChannelInterceptorTest {

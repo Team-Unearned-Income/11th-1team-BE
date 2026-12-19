@@ -1,30 +1,23 @@
 package org.example.knockin.chat.event;
 
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.chat.dto.ChatSocketResponse;
-import org.example.knockin.chat.dto.EventType;
-import org.example.knockin.chat.entity.ChatRoomMember;
-import org.example.knockin.chat.service.impl.ChatRoomMemberServiceImpl;
+import org.example.knockin.chat.service.impl.RoommateRequestChatService;
 import org.springframework.context.event.EventListener;
-import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
 public class RoommateRequestChatEventListener {
-    private final ChatRoomMemberServiceImpl chatRoomMemberService;
-    private final SimpMessageSendingOperations messagingTemplate;
+    private final RoommateRequestChatService service;
 
     @EventListener
     public void handle(ChatRoomPartnerQueryEvent event) {
-        ChatRoomMember me = chatRoomMemberService.findActiveMemberByRoomIdAndMemberId(event.getChatRoomId(), event.getMemberId());
-        event.complete(chatRoomMemberService.findPartnerMemberId(me, me.getChattingRoom().getId()));
+        event.complete(service.findPartner(event.getChatRoomId(), event.getMemberId()));
     }
 
     @EventListener
     public void handle(RoommateRequestMessageEvent<?> event) {
-        messagingTemplate.convertAndSend("/sub/chats/" + event.getChatRoomId(),
-                ChatSocketResponse.of(EventType.ROOMMATE_REQUEST, event.getChatRoomId(), event.getResponse()));
+        service.sendRequestMessage(event.getChatRoomId(), event.getResponse());
         event.complete();
     }
 }

@@ -6,7 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.knockin.verification.dto.EmailConfirmDto;
 import org.example.knockin.verification.dto.EmailSendDto;
 import org.example.knockin.global.api.CommonResponse;
-import org.example.knockin.global.auth.dto.PrincipalDetails;
+import org.example.knockin.global.auth.dto.AuthenticatedMember;
 import org.example.knockin.verification.service.impl.AuthenticationServiceImpl;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,25 +24,25 @@ public class AuthenticationController {
 
     @PostMapping("/student/send")
     @Operation(summary = "학생 이메일 인증번호 발송")
-    public CommonResponse<EmailSendDto.Response> sendAuthNumStudent(@RequestBody EmailSendDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
+    public CommonResponse<EmailSendDto.Response> sendAuthNumStudent(@RequestBody EmailSendDto.Request request, @AuthenticationPrincipal AuthenticatedMember principalDetails) {
         return CommonResponse.status(HttpStatus.OK).body(authenticationService.sendAuthNumStudent(request, principalDetails.getMemberId()));
     }
 
     @PostMapping("/company/send")
     @Operation(summary = "직장인 이메일 인증번호 발송")
-    public CommonResponse<EmailSendDto.Response> sendAuthNumCompany(@RequestBody EmailSendDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
+    public CommonResponse<EmailSendDto.Response> sendAuthNumCompany(@RequestBody EmailSendDto.Request request, @AuthenticationPrincipal AuthenticatedMember principalDetails) {
         return CommonResponse.status(HttpStatus.OK).body(authenticationService.sendAuthNumCompany(request, principalDetails.getMemberId()));
     }
 
     @PostMapping("/student/confirm")
     @Operation(summary = "학생 이메일 인증번호 확인")
-    public CommonResponse<EmailConfirmDto.Response> confirmAuthNumStudent(@RequestBody EmailConfirmDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
+    public CommonResponse<EmailConfirmDto.Response> confirmAuthNumStudent(@RequestBody EmailConfirmDto.Request request, @AuthenticationPrincipal AuthenticatedMember principalDetails) {
         return CommonResponse.status(HttpStatus.OK).body(authenticationService.confirmAuthNumStudent(request, principalDetails.getMemberId()));
     }
 
     @PostMapping("/company/confirm")
     @Operation(summary = "직장인 이메일 인증번호 확인")
-    public CommonResponse<EmailConfirmDto.Response> confirmAuthNumCompany(@RequestBody EmailConfirmDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
+    public CommonResponse<EmailConfirmDto.Response> confirmAuthNumCompany(@RequestBody EmailConfirmDto.Request request, @AuthenticationPrincipal AuthenticatedMember principalDetails) {
         return CommonResponse.status(HttpStatus.OK).body(authenticationService.confirmAuthNumCompany(request, principalDetails.getMemberId()));
     }
 

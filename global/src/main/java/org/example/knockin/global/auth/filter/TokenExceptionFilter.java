@@ -1,16 +1,16 @@
 package org.example.knockin.global.auth.filter;
 
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import lombok.RequiredArgsConstructor;
+import org.example.knockin.global.auth.handler.SecurityErrorResponseWriter;
 import org.example.knockin.global.exception.AuthErrorCode;
 import org.example.knockin.global.exception.AuthException;
-import org.example.knockin.global.auth.handler.SecurityErrorResponseWriter;
 import org.springframework.web.filter.OncePerRequestFilter;
-
-import java.io.IOException;
 
 @RequiredArgsConstructor
 public class TokenExceptionFilter extends OncePerRequestFilter {
@@ -22,7 +22,7 @@ public class TokenExceptionFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
         } catch (AuthException e) {
             securityErrorResponseWriter.write(response, e.getErrorCode());
-        } catch (io.jsonwebtoken.JwtException e) {
+        } catch (JwtException e) {
             securityErrorResponseWriter.write(response, AuthErrorCode.TOKEN_INVALID);
         }
     }

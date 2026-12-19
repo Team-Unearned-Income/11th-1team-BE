@@ -18,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.core.MethodParameter;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
@@ -38,7 +39,7 @@ class BoardPresignedControllerTest {
     void setUp() {
         var details = mock(PrincipalDetails.class);
         when(details.getMemberId()).thenReturn(42L);
-        mvc = MockMvcBuilders.standaloneSetup(new RoomMateController(service, mock(org.springframework.context.ApplicationEventPublisher.class)))
+        mvc = MockMvcBuilders.standaloneSetup(new RoomMateController(service))
                 .setCustomArgumentResolvers(new HandlerMethodArgumentResolver() {
                     public boolean supportsParameter(MethodParameter p) { return p.getParameterType() == PrincipalDetails.class; }
                     public Object resolveArgument(MethodParameter p, ModelAndViewContainer c, NativeWebRequest r, WebDataBinderFactory f) {
@@ -127,7 +128,7 @@ class BoardPresignedControllerTest {
 
     @Test
     void originalMultipartModifyStillUsesOriginalService() throws Exception {
-        mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, "/roommate/boards/3")
+        mvc.perform(multipart(HttpMethod.PUT, "/roommate/boards/3")
                         .file(new MockMultipartFile("request", "", "application/json",
                                 BOARD.replace("mountlyRent", "monthlyRent").getBytes(StandardCharsets.UTF_8))))
                 .andExpect(status().isOk());

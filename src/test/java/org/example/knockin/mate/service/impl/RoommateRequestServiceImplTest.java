@@ -1,5 +1,8 @@
 package org.example.knockin.mate.service.impl;
 
+import org.example.knockin.chat.service.impl.ChattingScoreQueryService;
+import org.example.knockin.chat.service.impl.RoommateRequestChatService;
+import org.example.knockin.alarm.service.impl.RoommateRequestNotificationService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,69 +14,71 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
-import org.example.knockin.member.event.MemberMateQueryEventListener;
-import org.example.knockin.member.event.MemberPrivacyEventListener;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
-import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
-import org.example.knockin.chat.dto.ChatSocketResponse;
-import org.example.knockin.chat.service.impl.ChatRoomMemberServiceImpl;
-import org.example.knockin.chat.service.impl.ChattingScoreServiceImpl;
-import org.example.knockin.chat.dto.EventType;
-import org.example.knockin.mate.dto.RoommateRequestDto;
-import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredInfo;
-import org.example.knockin.mate.dto.RoommateRequestListDto;
 import org.example.knockin.alarm.entity.AlarmSettingType;
 import org.example.knockin.alarm.entity.AlarmType;
+import org.example.knockin.alarm.entity.RoommateMatchingRequiredAlarm;
+import org.example.knockin.alarm.event.RoommateRequestAlarmEvent;
+import org.example.knockin.alarm.event.RoommateRequestAlarmEventListener;
+import org.example.knockin.alarm.repository.RoommateMatchingRequiredAlarmRepository;
+import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
+import org.example.knockin.alarm.service.impl.PushNotificationServiceImpl;
+import org.example.knockin.alarm.service.impl.RoommateMatchingRequiredAlarmServiceImpl;
+import org.example.knockin.chat.dto.ChatSocketResponse;
+import org.example.knockin.chat.dto.EventType;
 import org.example.knockin.chat.entity.ChatRoomMember;
 import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRoom;
+import org.example.knockin.chat.event.ChatRoomPartnerQueryEvent;
+import org.example.knockin.chat.event.ChattingScoreQueryEventListener;
+import org.example.knockin.chat.event.RoommateRequestChatEventListener;
+import org.example.knockin.chat.event.RoommateRequestMessageEvent;
+import org.example.knockin.chat.exception.ChattingErrorCode;
+import org.example.knockin.chat.repository.ChatRoomMemberRepository;
+import org.example.knockin.chat.service.impl.ChatRoomMemberServiceImpl;
+import org.example.knockin.chat.service.impl.ChattingScoreServiceImpl;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.MemberErrorCode;
+import org.example.knockin.global.exception.RequiredErrorCode;
+import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredInfo;
+import org.example.knockin.mate.dto.RoommateRequestDto;
+import org.example.knockin.mate.dto.RoommateRequestListDto;
+import org.example.knockin.mate.entity.MyRoommate;
+import org.example.knockin.mate.entity.RoommateMatchingRequired;
+import org.example.knockin.mate.entity.RoommateRequiredStatus;
+import org.example.knockin.mate.repository.MyRoommateRepository;
+import org.example.knockin.mate.repository.RoommateMatchingRequiredRepository;
+import org.example.knockin.mate.service.impl.MyRoomMateServiceImpl;
+import org.example.knockin.mate.service.impl.MyRoommateScoreServiceImpl;
+import org.example.knockin.mate.service.impl.RoommateMatchingRequiredServiceImpl;
+import org.example.knockin.mate.service.impl.RoommateRequestServiceImpl;
 import org.example.knockin.member.entity.BasicInformation;
 import org.example.knockin.member.entity.Gender;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberPrivacy;
 import org.example.knockin.member.entity.MemberPrivacyType;
-import org.example.knockin.mate.entity.MyRoommate;
-import org.example.knockin.mate.entity.RoommateMatchingRequired;
-import org.example.knockin.alarm.entity.RoommateMatchingRequiredAlarm;
-import org.example.knockin.mate.entity.RoommateRequiredStatus;
-import org.example.knockin.global.exception.BusinessException;
-import org.example.knockin.global.exception.MemberErrorCode;
-import org.example.knockin.global.exception.RequiredErrorCode;
-import org.example.knockin.chat.repository.ChatRoomMemberRepository;
-import org.example.knockin.alarm.service.impl.RoommateMatchingRequiredAlarmServiceImpl;
-import org.example.knockin.mate.service.impl.RoommateMatchingRequiredServiceImpl;
-import org.example.knockin.mate.service.impl.RoommateRequestServiceImpl;
+import org.example.knockin.member.event.MemberMateQueryEventListener;
+import org.example.knockin.member.event.MemberPrivacyEventListener;
 import org.example.knockin.member.repository.BasicInformationFileRepository;
 import org.example.knockin.member.repository.BasicInformationRepository;
-import org.example.knockin.mate.repository.MyRoommateRepository;
-import org.example.knockin.alarm.repository.RoommateMatchingRequiredAlarmRepository;
-import org.example.knockin.mate.repository.RoommateMatchingRequiredRepository;
-import org.example.knockin.mate.service.impl.MyRoomMateServiceImpl;
-import org.example.knockin.mate.service.impl.MyRoommateScoreServiceImpl;
+import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
+import org.example.knockin.member.service.impl.MemberMateQueryService;
 import org.example.knockin.member.service.impl.MemberPrivacyServiceImpl;
 import org.example.knockin.util.service.RoommateScoreService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.example.knockin.chat.event.ChattingScoreQueryEventListener;
-import org.example.knockin.chat.event.RoommateRequestChatEventListener;
-import org.example.knockin.chat.exception.ChattingErrorCode;
-import org.example.knockin.alarm.event.RoommateRequestAlarmEventListener;
-import org.example.knockin.member.repository.MemberRepository;
-import org.example.knockin.chat.event.ChatRoomPartnerQueryEvent;
-import org.example.knockin.alarm.event.RoommateRequestAlarmEvent;
-import org.example.knockin.chat.event.RoommateRequestMessageEvent;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -137,12 +142,13 @@ class RoommateRequestServiceImplTest {
     void setUp() {
         eventContext = new AnnotationConfigApplicationContext();
         eventContext.registerBean(ChattingScoreServiceImpl.class, () -> chattingScoreService);
-        eventContext.register(ChattingScoreQueryEventListener.class);
-        BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, org.mockito.Mockito.mock(
+        eventContext.register(ChattingScoreQueryEventListener.class, ChattingScoreQueryService.class);
+        BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, Mockito.mock(
                 BasicInformationFileRepository.class));
         MyRoomMateServiceImpl myRoomMateService = new MyRoomMateServiceImpl(
                 myRoommateRepository,
                 myRoommateScoreService,
+                null,
                 null,
                 null,
                 eventContext
@@ -151,11 +157,11 @@ class RoommateRequestServiceImplTest {
                 new RoommateMatchingRequiredAlarmServiceImpl(alarmService);
         ReflectionTestUtils.setField(roommateMatchingRequiredAlarmService, "requestAlarmExpireDays", 7);
         eventContext.registerBean(RoommateRequestChatEventListener.class,
-                () -> new RoommateRequestChatEventListener(new ChatRoomMemberServiceImpl(chatRoomMemberRepository), messagingTemplate));
+                () -> new RoommateRequestChatEventListener(new RoommateRequestChatService(new ChatRoomMemberServiceImpl(chatRoomMemberRepository), messagingTemplate)));
         eventContext.registerBean(RoommateRequestAlarmEventListener.class,
-                () -> new RoommateRequestAlarmEventListener(memberRepository, roommateMatchingRequiredAlarmService, pushNotificationService));
+                () -> new RoommateRequestAlarmEventListener(new RoommateRequestNotificationService(eventContext, roommateMatchingRequiredAlarmService, pushNotificationService)));
         eventContext.registerBean(MemberMateQueryEventListener.class,
-                () -> new MemberMateQueryEventListener(memberRepository, basicInformationService));
+                () -> new MemberMateQueryEventListener(new MemberMateQueryService(memberRepository, basicInformationService, eventContext)));
         eventContext.registerBean(MemberPrivacyEventListener.class,
                 () -> new MemberPrivacyEventListener(memberPrivacyService));
         eventContext.refresh();
@@ -205,8 +211,8 @@ class RoommateRequestServiceImplTest {
 
         ArgumentCaptor<RoommateMatchingRequired> requestCaptor = ArgumentCaptor.forClass(RoommateMatchingRequired.class);
         verify(roommateMatchingRequiredRepository).save(requestCaptor.capture());
-        assertThat(requestCaptor.getValue().getRequester()).isSameAs(requester);
-        assertThat(requestCaptor.getValue().getRequestee()).isSameAs(requestee);
+        assertThat(requestCaptor.getValue().getRequesterId()).isEqualTo(requester.getId());
+        assertThat(requestCaptor.getValue().getRequesteeId()).isEqualTo(requestee.getId());
         assertThat(requestCaptor.getValue().getChattingRoomId()).isEqualTo(chattingRoom.getId());
         assertThat(requestCaptor.getValue().getStatus()).isEqualTo(RoommateRequiredStatus.PENDING);
 
@@ -218,7 +224,7 @@ class RoommateRequestServiceImplTest {
         assertThat(alarmCaptor.getValue().getType()).isEqualTo(AlarmType.ROOM_MATCHING);
         assertThat(alarmCaptor.getValue().getRoommateMatchingRequiredId()).isEqualTo(1000L);
         verify(pushNotificationService).send(
-                requestee,
+                requestee.getId(),
                 AlarmSettingType.NOTIFICATION,
                 "김중민님의 매칭 요청",
                 "김중민님이 매칭을 요청했어요.",
@@ -237,7 +243,7 @@ class RoommateRequestServiceImplTest {
         InOrder inOrder = inOrder(alarmService, pushNotificationService, messagingTemplate);
         inOrder.verify(alarmService).sendToClient(eq(requesteeId), eq(AlarmType.ROOM_MATCHING.name()), any(RoommateMatchingRequiredAlarm.class));
         inOrder.verify(pushNotificationService).send(
-                requestee,
+                requestee.getId(),
                 AlarmSettingType.NOTIFICATION,
                 "김중민님의 매칭 요청",
                 "김중민님이 매칭을 요청했어요.",
@@ -304,8 +310,8 @@ class RoommateRequestServiceImplTest {
         // Then
         ArgumentCaptor<RoommateMatchingRequired> requestCaptor = ArgumentCaptor.forClass(RoommateMatchingRequired.class);
         verify(roommateMatchingRequiredRepository).save(requestCaptor.capture());
-        assertThat(requestCaptor.getValue().getRequester()).isSameAs(requester);
-        assertThat(requestCaptor.getValue().getRequestee()).isSameAs(requestee);
+        assertThat(requestCaptor.getValue().getRequesterId()).isEqualTo(requester.getId());
+        assertThat(requestCaptor.getValue().getRequesteeId()).isEqualTo(requestee.getId());
         assertThat(response.getRoommateMatchingRequiredInfo().getRequesterMemberId()).isEqualTo(requesterId);
         assertThat(response.getRoommateMatchingRequiredInfo().getRequesteeMemberId()).isEqualTo(requesteeId);
     }
@@ -396,7 +402,7 @@ class RoommateRequestServiceImplTest {
         assertThat(alarmCaptor.getValue().getContents()).isEqualTo("이수현님과의 룸메이트가 이뤄졌어요.");
         assertThat(alarmCaptor.getValue().getRoommateMatchingRequiredId()).isEqualTo(roommateRequest.getId());
         verify(pushNotificationService).send(
-                requester,
+                requester.getId(),
                 AlarmSettingType.NOTIFICATION,
                 "매칭 요청이 수락됐어요",
                 "이수현님과의 룸메이트가 이뤄졌어요.",
@@ -421,8 +427,8 @@ class RoommateRequestServiceImplTest {
         );
 
         when(roommateMatchingRequiredRepository.findById(requestId)).thenReturn(Optional.of(roommateRequest));
-        when(myRoommateRepository.isExistRoomMate(requester)).thenReturn(false);
-        when(myRoommateRepository.isExistRoomMate(requestee)).thenReturn(true);
+        when(myRoommateRepository.isExistRoomMate(requester.getId())).thenReturn(false);
+        when(myRoommateRepository.isExistRoomMate(requestee.getId())).thenReturn(true);
 
         // When & Then
         assertThatThrownBy(() -> roommateRequestService.acceptRequired(requesteeId, requestId))
@@ -430,8 +436,8 @@ class RoommateRequestServiceImplTest {
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(RequiredErrorCode.ROOMMATE_ALREADY_EXISTS));
 
         assertThat(roommateRequest.getStatus()).isEqualTo(RoommateRequiredStatus.PENDING);
-        verify(myRoommateRepository).isExistRoomMate(requester);
-        verify(myRoommateRepository).isExistRoomMate(requestee);
+        verify(myRoommateRepository).isExistRoomMate(requester.getId());
+        verify(myRoommateRepository).isExistRoomMate(requestee.getId());
         verify(myRoommateRepository, never()).save(any(MyRoommate.class));
         verifyNoInteractions(memberPrivacyService, basicInformationRepository, roommateMatchingRequiredAlarmRepository,
                 alarmService, pushNotificationService, messagingTemplate);
@@ -471,7 +477,7 @@ class RoommateRequestServiceImplTest {
         assertThat(alarmCaptor.getValue().getContents()).isEqualTo("이수현님이 매칭 요청을 거절했어요.");
         assertThat(alarmCaptor.getValue().getRoommateMatchingRequiredId()).isEqualTo(roommateRequest.getId());
         verify(pushNotificationService).send(
-                requester,
+                requester.getId(),
                 AlarmSettingType.NOTIFICATION,
                 "매칭 요청 거절",
                 "이수현님이 매칭 요청을 거절했어요.",
@@ -708,7 +714,7 @@ class RoommateRequestServiceImplTest {
     void messageFailurePropagatesSynchronously() {
         IllegalStateException failure = new IllegalStateException("전송 실패");
         Thread caller = Thread.currentThread();
-        org.mockito.Mockito.doAnswer(invocation -> {
+        Mockito.doAnswer(invocation -> {
             assertThat(Thread.currentThread()).isSameAs(caller);
             throw failure;
         }).when(messagingTemplate).convertAndSend(eq("/sub/chats/10"), any(ChatSocketResponse.class));
@@ -753,8 +759,8 @@ class RoommateRequestServiceImplTest {
             RoommateRequiredStatus status
     ) {
         return RoommateMatchingRequired.builder()
-                .requester(requester)
-                .requestee(requestee)
+                .requesterId(requester.getId())
+                .requesteeId(requestee.getId())
                 .chattingRoomId(chattingRoom.getId())
                 .status(status)
                 .build();
@@ -799,11 +805,11 @@ class RoommateRequestServiceImplTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         // When
-        RoommateMatchingRequired saved = service.savePending(requester, requestee, chattingRoom.getId());
+        RoommateMatchingRequired saved = service.savePending(requester.getId(), requestee.getId(), chattingRoom.getId());
 
         // Then
-        assertThat(saved.getRequester()).isSameAs(requester);
-        assertThat(saved.getRequestee()).isSameAs(requestee);
+        assertThat(saved.getRequesterId()).isEqualTo(requester.getId());
+        assertThat(saved.getRequesteeId()).isEqualTo(requestee.getId());
         assertThat(saved.getChattingRoomId()).isEqualTo(chattingRoom.getId());
         assertThat(saved.getStatus()).isEqualTo(RoommateRequiredStatus.PENDING);
     }

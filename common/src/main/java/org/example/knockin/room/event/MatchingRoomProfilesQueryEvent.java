@@ -32,17 +32,10 @@ public class MatchingRoomProfilesQueryEvent {
         return result;
     }
 
-    public record Result(
-            List<MatchingOfferProfileRow> offers,
-            List<MatchingSeekerProfileRow> seekers,
-            List<MatchingSeekerRegionRow> regions,
-            List<MatchingSeekerRoomTypeRow> roomTypes
-    ) {
-        public Result {
-            offers = List.copyOf(offers);
-            seekers = List.copyOf(seekers);
-            regions = List.copyOf(regions);
-            roomTypes = List.copyOf(roomTypes);
-        }
+    public interface Result {
+        List<MatchingOfferProfileRow> offers();
+        List<MatchingSeekerProfileRow> seekers();
+        List<MatchingSeekerRegionRow> regions();
+        List<MatchingSeekerRoomTypeRow> roomTypes();
     }
 }

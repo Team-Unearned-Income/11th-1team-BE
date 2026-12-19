@@ -14,8 +14,6 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 import static org.example.knockin.alarm.entity.QNotification.notification;
-import static org.example.knockin.member.entity.QMember.member;
-import static org.example.knockin.member.entity.QBasicInformation.basicInformation;
 
 @Repository
 @RequiredArgsConstructor
@@ -29,13 +27,9 @@ public class NotificationRepositoryImpl implements NotificationRepositoryCustom 
                         BoNoticeListDto.Response.NoticeItem.class,
                         notification.id,
                         notification.title,
-                        notification.createdAt.as("createAt"),
-                        basicInformation.name.as("writer")
+                        notification.createdAt.as("createAt")
                 ))
                 .from(notification)
-                .join(member)
-                .on(notification.memberId.eq(member.id))
-                .leftJoin(basicInformation).on(basicInformation.member.eq(member))
                 .where(notification.isDeleted.eq(isDeleted))
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())
@@ -49,13 +43,9 @@ public class NotificationRepositoryImpl implements NotificationRepositoryCustom 
                         NoticeListDto.Response.NoticeItem.class,
                         notification.id,
                         notification.title,
-                        notification.createdAt.as("createAt"),
-                        basicInformation.name.as("writer")
+                        notification.createdAt.as("createAt")
                 ))
                 .from(notification)
-                .join(notification)
-                .on(notification.memberId.eq(member.id))
-                .leftJoin(basicInformation).on(basicInformation.member.eq(member))
                 .where(notification.isDeleted.eq(isDeleted))
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())
@@ -70,13 +60,9 @@ public class NotificationRepositoryImpl implements NotificationRepositoryCustom 
                         notification.id,
                         notification.title,
                         notification.contents,
-                        notification.createdAt.as("createAt"),
-                        basicInformation.name.as("writer")
+                        notification.createdAt.as("createAt")
                 ))
                 .from(notification)
-                .join(notification)
-                .on(notification.memberId.eq(member.id))
-                .leftJoin(basicInformation).on(basicInformation.member.eq(member))
                 .where(notification.isDeleted.eq(isDeleted), notification.id.eq(id))
                 .fetchOne();
     }
@@ -89,13 +75,9 @@ public class NotificationRepositoryImpl implements NotificationRepositoryCustom 
                         notification.id,
                         notification.title,
                         notification.contents,
-                        notification.createdAt.as("createAt"),
-                        basicInformation.name.as("writer")
+                        notification.createdAt.as("createAt")
                 ))
                 .from(notification)
-                .join(notification)
-                .on(notification.memberId.eq(member.id))
-                .leftJoin(basicInformation).on(basicInformation.member.eq(member))
                 .where(notification.isDeleted.eq(isDeleted), notification.id.eq(id))
                 .fetchOne();
     }

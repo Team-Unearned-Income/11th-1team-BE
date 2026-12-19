@@ -1,23 +1,22 @@
 package org.example.knockin.verification.event;
 
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.verification.repository.BackOfficeMemberQueryRepository;
+import org.example.knockin.verification.service.impl.BackOfficeMemberVerificationQueryService;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
 public class BackOfficeMemberVerificationQueryEventListener {
-    private final BackOfficeMemberQueryRepository repository;
+    private final BackOfficeMemberVerificationQueryService service;
 
     @EventListener
     public void handle(VerificationBackOfficeEvents.FindMemberRows event) {
-        event.complete(repository.findBackOfficeMemberList(event.getPageable(), event.getRequest()));
+        event.complete(service.findMemberRows(event.getPageable(), event.getRequest()));
     }
 
     @EventListener
     public void handle(VerificationBackOfficeEvents.FindMemberDetail event) {
-        event.complete(Optional.ofNullable(repository.findBackOfficeMember(event.getMemberId())));
+        event.complete(service.findMemberDetail(event.getMemberId()));
     }
 }

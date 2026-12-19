@@ -6,15 +6,14 @@ import org.example.knockin.mate.entity.RepeatType;
 public record DailyCalendarRow(
         Long calendarId,
         String title,
-        String contents,
         LocalDateTime startDate,
         LocalDateTime endDate,
+        Long categoryId,
         String categoryName,
+        String categoryColor,
         Long repeatCalendarId,
         LocalDateTime repeatEndDate,
-        RepeatType repeatType
-) {
-    public boolean isRepeat() {
-        return repeatCalendarId != null;
-    }
+        RepeatType repeatType,
+        Boolean isAllDay
+) implements CalendarBasicRow {
 }

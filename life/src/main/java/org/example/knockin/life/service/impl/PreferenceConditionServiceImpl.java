@@ -37,6 +37,7 @@ public class PreferenceConditionServiceImpl {
     private final PreferenceConditionLogRepository preferenceConditionLogRepository;
     private final PreferenceConditionLogDegreeRepository preferenceConditionLogDegreeRepository;
     private final PreferenceConditionWeightRepository preferenceConditionWeightRepository;
+    private final LifeFileImageQueryService lifeFileImageQueryService;
     private final PreferenceConditionWeightLogRepository preferenceConditionWeightLogRepository;
     private final PreferenceConditionWeightLogDegreeRepository preferenceConditionWeightLogDegreeRepository;
 
@@ -183,19 +184,41 @@ public class PreferenceConditionServiceImpl {
     }
 
     public List<MatchingPreferenceConditionRow> findRowByMemberIdsIn(List<Long> memberIds) {
-        return preferenceConditionRepository.findAllPreferenceConditionByMemberIdIn(memberIds);
+        return resolveConditionImages(preferenceConditionRepository.findAllPreferenceConditionByMemberIdIn(memberIds));
     }
 
     public List<MatchingPreferenceConditionWeightRow> findWeightRowByMemberIdsIn(List<Long> memberIds) {
-        return preferenceConditionWeightRepository.findAllPreferenceConditionWeightByMemberIdIn(memberIds);
+        return resolveWeightImages(preferenceConditionWeightRepository.findAllPreferenceConditionWeightByMemberIdIn(memberIds));
     }
 
     public List<MatchingPreferenceConditionRow> findConditionRowsByMemberId(Long memberId) {
-        return preferenceConditionRepository.findConditionRowsByMemberId(memberId);
+        return resolveConditionImages(preferenceConditionRepository.findConditionRowsByMemberId(memberId));
     }
 
     public List<MatchingPreferenceConditionWeightRow> findConditionWeightRowsByMemberId(Long memberId) {
-        return preferenceConditionWeightRepository.findConditionWeightRowsByMemberId(memberId);
+        return resolveWeightImages(preferenceConditionWeightRepository.findConditionWeightRowsByMemberId(memberId));
+    }
+
+    private List<MatchingPreferenceConditionRow> resolveConditionImages(List<MatchingPreferenceConditionRow> rows) {
+        List<Long> fileIds = rows.stream().map(MatchingPreferenceConditionRow::imageFileId).toList();
+        Map<Long, String> savedNames = lifeFileImageQueryService == null ? Map.of()
+                : lifeFileImageQueryService.findSavedNames(fileIds, false);
+        return rows.stream().map(row -> new MatchingPreferenceConditionRow(
+                row.memberId(), row.conditionId(), row.lifePatternId(), row.lifePatternInformationId(),
+                row.name(), row.value(), row.description(), row.type(),
+                row.imageFileId() == null ? row.imageUrl() : savedNames.get(row.imageFileId()),
+                row.imageFileId())).toList();
+    }
+
+    private List<MatchingPreferenceConditionWeightRow> resolveWeightImages(
+            List<MatchingPreferenceConditionWeightRow> rows) {
+        List<Long> fileIds = rows.stream().map(MatchingPreferenceConditionWeightRow::imageFileId).toList();
+        Map<Long, String> savedNames = lifeFileImageQueryService == null ? Map.of()
+                : lifeFileImageQueryService.findSavedNames(fileIds, false);
+        return rows.stream().map(row -> new MatchingPreferenceConditionWeightRow(
+                row.memberId(), row.conditionWeightId(), row.lifePatternId(), row.name(),
+                row.imageFileId() == null ? row.imageUrl() : savedNames.get(row.imageFileId()),
+                row.imageFileId())).toList();
     }
 
     @Transactional

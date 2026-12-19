@@ -1,11 +1,28 @@
 package org.example.knockin.controller;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import java.time.LocalDateTime;
 import java.util.List;
+import org.assertj.core.api.Assertions;
 import org.example.knockin.board.controller.RoomMateController;
 import org.example.knockin.board.service.RoommateBoardService;
+import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
 import org.example.knockin.declaration.dto.MemberReportDto;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
+import org.example.knockin.global.exception.BusinessException;
+import org.example.knockin.global.exception.MemberErrorCode;
 import org.example.knockin.mate.event.RoommateMatchingEventListener;
 import org.example.knockin.mate.service.RoommateMatchingService;
 import org.example.knockin.support.ChatEventTestPublisher;
@@ -15,7 +32,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.SliceImpl;
+import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -23,20 +42,10 @@ import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class BoardMatchingControllerTest {
     private final RoommateMatchingService matching = mock(RoommateMatchingService.class);
-    private final RoommateBoardService boards = mock(RoommateBoardService.class);
+    private RoommateBoardService boards;
     private PrincipalDetails principal;
     private MockMvc mvc;
     private ChatEventTestPublisher events;
@@ -44,8 +53,9 @@ class BoardMatchingControllerTest {
     @BeforeEach
     void setUp() {
         events = new ChatEventTestPublisher(new RoommateMatchingEventListener(matching));
-        mvc = MockMvcBuilders.standaloneSetup(new RoomMateController(boards, events))
-                .setCustomArgumentResolvers(new org.springframework.data.web.PageableHandlerMethodArgumentResolver(), new HandlerMethodArgumentResolver() {
+        boards = spy(new RoommateBoardServiceImpl(null, null, null, null, null, null, events));
+        mvc = MockMvcBuilders.standaloneSetup(new RoomMateController(boards))
+                .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver(), new HandlerMethodArgumentResolver() {
                     public boolean supportsParameter(MethodParameter parameter) {
                         return parameter.getParameterType() == PrincipalDetails.class;
                     }
@@ -63,10 +73,10 @@ class BoardMatchingControllerTest {
 
     @Test
     void anonymousMatchingListRetainsItsRouteAndNullableRequester() throws Exception {
-        when(matching.findMatchingList(isNull(), any())).thenReturn(new SliceImpl<>(List.of(), org.springframework.data.domain.PageRequest.of(0, 20), false));
+        when(matching.findMatchingList(isNull(), any())).thenReturn(new SliceImpl<>(List.of(), PageRequest.of(0, 20), false));
         mvc.perform(get("/roommate/matches").param("size", "10")).andExpect(status().isOk());
         verify(matching).findMatchingList(isNull(), any());
-        verifyNoInteractions(boards);
+        verify(boards).findMatchingList(isNull(), any());
     }
 
     @Test
@@ -83,18 +93,20 @@ class BoardMatchingControllerTest {
         verify(matching).findMatchingDetail(7L, 42L);
         verify(matching).likeMatching(42L, 7L);
         verify(matching).reportMatching(eq(42L), eq(7L), any());
-        verifyNoInteractions(boards);
+        verify(boards).findMatchingDetail(7L, 42L);
+        verify(boards).likeMatching(42L, 7L);
+        verify(boards).reportMatching(eq(42L), eq(7L), any());
     }
 
     @Test
     void matchingServiceFailurePropagatesThroughTheSynchronousEvent() {
-        var failure = new org.example.knockin.global.exception.BusinessException(
-                org.example.knockin.global.exception.MemberErrorCode.MEMBER_NOT_FOUND);
+        var failure = new BusinessException(
+                MemberErrorCode.MEMBER_NOT_FOUND);
         when(matching.findMatchingDetail(7L, null)).thenThrow(failure);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> mvc.perform(get("/roommate/matches/7")))
+        Assertions.assertThatThrownBy(() -> mvc.perform(get("/roommate/matches/7")))
                 .hasRootCause(failure);
         verify(matching).findMatchingDetail(7L, null);
-        verifyNoInteractions(boards);
+        verify(boards).findMatchingDetail(7L, null);
     }
 
     @Test
@@ -113,7 +125,8 @@ class BoardMatchingControllerTest {
 
     @Test
     void boardListRemainsOwnedByBoardController() throws Exception {
-        when(boards.getBoardList(any(), any(), isNull())).thenReturn(new SliceImpl<>(List.of(), org.springframework.data.domain.PageRequest.of(0, 20), false));
+        doReturn(new SliceImpl<>(List.of(), PageRequest.of(0, 20), false))
+                .when(boards).getBoardList(any(), any(), isNull());
         mvc.perform(get("/roommate/boards")).andExpect(status().isOk());
         verify(boards).getBoardList(any(), any(), isNull());
         verifyNoInteractions(matching);

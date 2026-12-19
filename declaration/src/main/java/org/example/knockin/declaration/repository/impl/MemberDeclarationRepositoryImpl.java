@@ -15,9 +15,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
-import static org.example.knockin.member.entity.QMember.member;
 import static org.example.knockin.declaration.entity.QMemberDeclaration.memberDeclaration;
-import static org.example.knockin.member.entity.QBasicInformation.basicInformation;
 
 @Repository
 @RequiredArgsConstructor
@@ -30,16 +28,12 @@ public class MemberDeclarationRepositoryImpl implements MemberDeclarationReposit
                 .select(Projections.fields(BoReportWaitListDto.Response.ReportInfo.class,
                         memberDeclaration.id,
                         ExpressionUtils.as(Expressions.constant(ReportType.MEMBER.name()), "type"),
-                        basicInformation.name.as("reporter"),
                         memberDeclaration.reporterId,
                         memberDeclaration.reportedId,
                         memberDeclaration.reason,
                         memberDeclaration.createdAt
                 ))
                 .from(memberDeclaration)
-                .join(member).on(member.id.eq(memberDeclaration.reporterId))
-                .leftJoin(basicInformation)
-                .on(basicInformation.member.id.eq(memberDeclaration.reporterId))
                 .where(memberDeclaration.declarationType.eq(DeclarationType.PENDING))
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())
@@ -52,14 +46,10 @@ public class MemberDeclarationRepositoryImpl implements MemberDeclarationReposit
                 .select(Projections.fields(BoReportDoneListDto.Response.ReportInfo.class,
                         memberDeclaration.id,
                         ExpressionUtils.as(Expressions.constant(ReportType.MEMBER.name()), "type"),
-                        basicInformation.name.as("reporter"),
                         memberDeclaration.declarationType,
                         memberDeclaration.createdAt
                 ))
                 .from(memberDeclaration)
-                .join(member).on(member.id.eq(memberDeclaration.reporterId))
-                .leftJoin(basicInformation)
-                .on(basicInformation.member.id.eq(memberDeclaration.reporterId))
                 .where(memberDeclaration.declarationType.ne(DeclarationType.PENDING))
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())

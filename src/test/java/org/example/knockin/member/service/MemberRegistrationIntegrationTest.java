@@ -1,5 +1,11 @@
 package org.example.knockin.member.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+
+import java.util.List;
 import org.example.knockin.alarm.entity.AlarmSetting;
 import org.example.knockin.alarm.entity.AlarmSettingType;
 import org.example.knockin.alarm.event.NotificationSettingEventListener;
@@ -17,13 +23,26 @@ import org.example.knockin.member.event.MemberFcmTokenQueryEvent;
 import org.example.knockin.member.event.MemberFcmTokenQueryEventListener;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.StateRepository;
+import org.example.knockin.member.service.impl.MemberFcmTokenQueryService;
 import org.example.knockin.member.service.impl.MemberServiceImpl;
+import org.example.knockin.member.event.MemberCompositeQueryEventListener;
+import org.example.knockin.member.repository.MemberCompositeQueryRepository;
+import org.example.knockin.life.event.MatchingLifestylesQueryEvent;
+import org.example.knockin.life.event.MatchingPreferencesQueryEvent;
+import org.example.knockin.life.repository.row.MatchingPreferenceConditionRow;
+import org.example.knockin.life.repository.row.MatchingPreferenceConditionWeightRow;
+import org.example.knockin.mate.event.MemberHasRoommateQueryEvent;
+import org.example.knockin.room.event.MemberRoomProfileQueryEvent;
+import org.example.knockin.member.service.MemberCompositeQueryService;
 import org.example.knockin.verification.entity.LoginProviderType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Bean;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.event.EventListener;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -31,17 +50,55 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.mock;
-
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({QueryDslConfig.class, MemberServiceImpl.class, MemberAuthenticationEventListener.class, MemberFcmTokenQueryEventListener.class,
-        NotificationSettingEventListener.class, NotificationSettingServiceImpl.class})
+@Import({QueryDslConfig.class, MemberServiceImpl.class, MemberAuthenticationEventListener.class, MemberFcmTokenQueryEventListener.class, MemberFcmTokenQueryService.class,
+        MemberCompositeQueryEventListener.class, MemberCompositeQueryService.class,
+        MemberCompositeQueryRepository.class,
+        NotificationSettingEventListener.class, NotificationSettingServiceImpl.class,
+        MemberRegistrationIntegrationTest.CompositeQueryDependencies.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class MemberRegistrationIntegrationTest {
+
+    @TestConfiguration
+    static class CompositeQueryDependencies {
+        @Bean
+        EmptyCompositeQueryEventListener emptyCompositeQueryEventListener() {
+            return new EmptyCompositeQueryEventListener();
+        }
+    }
+
+    static class EmptyCompositeQueryEventListener {
+        @EventListener
+        public void handle(MatchingLifestylesQueryEvent event) {
+            event.complete(List.of());
+        }
+
+        @EventListener
+        public void handle(MemberRoomProfileQueryEvent event) {
+            event.complete(java.util.Optional.empty());
+        }
+
+        @EventListener
+        public void handle(MatchingPreferencesQueryEvent event) {
+            event.complete(new MatchingPreferencesQueryEvent.Details() {
+                @Override
+                public List<MatchingPreferenceConditionRow> conditions() {
+                    return List.of();
+                }
+
+                @Override
+                public List<MatchingPreferenceConditionWeightRow> weights() {
+                    return List.of();
+                }
+            });
+        }
+
+        @EventListener
+        public void handle(MemberHasRoommateQueryEvent event) {
+            event.complete(false);
+        }
+    }
 
     @Autowired ApplicationEventPublisher eventPublisher;
     @Autowired MemberRepository memberRepository;

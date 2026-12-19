@@ -14,6 +14,9 @@ import org.example.knockin.declaration.entity.DeclarationType;
 import org.example.knockin.global.util.ReportType;
 import org.example.knockin.declaration.repository.RoommateBoardDeclarationRepository;
 import org.example.knockin.declaration.repository.MemberDeclarationRepository;
+import org.example.knockin.member.event.MemberNamesQueryEvent;
+import org.example.knockin.member.repository.row.MemberWithNameRow;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -21,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Service
@@ -28,11 +33,17 @@ import java.util.stream.Stream;
 public class DeclarationServiceImpl implements DeclarationService {
     private final MemberDeclarationRepository memberDeclarationRepository;
     private final RoommateBoardDeclarationRepository roommateBoardDeclarationRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public List<BoReportWaitListDto.Response.ReportInfo> findReportWaitList(Pageable pageable) {
         List<BoReportWaitListDto.Response.ReportInfo> memberReports = memberDeclarationRepository.findReportWaitList(pageable);
         List<BoReportWaitListDto.Response.ReportInfo> boardReports = roommateBoardDeclarationRepository.findReportWaitList(pageable);
+
+        Map<Long, String> names = memberNames(Stream.concat(memberReports.stream(), boardReports.stream())
+                .map(BoReportWaitListDto.Response.ReportInfo::getReporterId).toList());
+        memberReports.forEach(report -> report.setReporter(names.get(report.getReporterId())));
+        boardReports.forEach(report -> report.setReporter(names.get(report.getReporterId())));
 
         return Stream.concat(memberReports.stream(), boardReports.stream()).sorted(Comparator.comparing(BoReportWaitListDto.Response.ReportInfo::getCreatedAt).reversed()).toList();
     }
@@ -41,6 +52,16 @@ public class DeclarationServiceImpl implements DeclarationService {
     public List<BoReportDoneListDto.Response.ReportInfo> findReportDoneList(Pageable pageable) {
         List<BoReportDoneListDto.Response.ReportInfo> memberReports = memberDeclarationRepository.findReportDoneList(pageable);
         List<BoReportDoneListDto.Response.ReportInfo> boardReports = roommateBoardDeclarationRepository.findReportDoneList(pageable);
+
+        Map<Long, Long> memberReporterIds = memberDeclarationRepository.findAllById(
+                        memberReports.stream().map(BoReportDoneListDto.Response.ReportInfo::getId).toList()).stream()
+                .collect(Collectors.toMap(MemberDeclaration::getId, MemberDeclaration::getReporterId));
+        Map<Long, Long> boardReporterIds = roommateBoardDeclarationRepository.findAllById(
+                        boardReports.stream().map(BoReportDoneListDto.Response.ReportInfo::getId).toList()).stream()
+                .collect(Collectors.toMap(RoommateBoardDeclaration::getId, RoommateBoardDeclaration::getMemberId));
+        Map<Long, String> names = memberNames(Stream.concat(memberReporterIds.values().stream(), boardReporterIds.values().stream()).toList());
+        memberReports.forEach(report -> report.setReporter(names.get(memberReporterIds.get(report.getId()))));
+        boardReports.forEach(report -> report.setReporter(names.get(boardReporterIds.get(report.getId()))));
 
         return Stream.concat(memberReports.stream(), boardReports.stream()).sorted(Comparator.comparing(BoReportDoneListDto.Response.ReportInfo::getCreatedAt).reversed()).toList();
     }
@@ -120,5 +141,25 @@ public class DeclarationServiceImpl implements DeclarationService {
     public void deleteForMembers(List<Long> memberIds) {
         memberDeclarationRepository.deleteByMemberIds(memberIds);
         roommateBoardDeclarationRepository.deleteByMemberIds(memberIds);
+    }
+    @Override
+    @Transactional(readOnly = true)
+    public int countMemberReports(Long memberId) {
+        return Math.toIntExact(memberDeclarationRepository.countByReportedId(memberId));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteBoardReports(List<Long> boardIds) {
+        if (!boardIds.isEmpty()) {
+            roommateBoardDeclarationRepository.deleteByBoardIds(boardIds);
+        }
+    }
+
+    private Map<Long, String> memberNames(List<Long> memberIds) {
+        if (memberIds.isEmpty()) return Map.of();
+        return new MemberNamesQueryEvent(memberIds.stream().distinct().toList()).publish(eventPublisher).stream()
+                .filter(row -> row.name() != null)
+                .collect(Collectors.toMap(MemberWithNameRow::id, MemberWithNameRow::name, (first, ignored) -> first));
     }
 }

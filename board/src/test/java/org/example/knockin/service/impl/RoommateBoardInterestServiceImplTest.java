@@ -10,7 +10,6 @@ import java.util.Optional;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.entity.RoommateBoardInterest;
 import org.example.knockin.board.service.impl.RoommateBoardInterestServiceImpl;
-import org.example.knockin.member.entity.Member;
 import org.example.knockin.board.repository.RoommateBoardInterestRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,19 +33,19 @@ class RoommateBoardInterestServiceImplTest {
     @DisplayName("관심 이력이 없으면 삭제되지 않은 관심 게시글을 새로 저장한다")
     void toggleSavesActiveInterestWhenHistoryDoesNotExist() {
         // Given
-        Member member = Member.builder().id(1L).build();
+        Long memberId = 1L;
         RoommateBoard board = RoommateBoard.builder().id(10L).build();
-        when(roommateBoardInterestRepository.findByRoommateBoardAndMemberId(board, member.getId()))
+        when(roommateBoardInterestRepository.findByRoommateBoardAndMemberId(board, memberId))
                 .thenReturn(Optional.empty());
         ArgumentCaptor<RoommateBoardInterest> interestCaptor = ArgumentCaptor.forClass(RoommateBoardInterest.class);
 
         // When
-        roommateBoardInterestService.toggle(member.getId(), board);
+        roommateBoardInterestService.toggle(memberId, board);
 
         // Then
         verify(roommateBoardInterestRepository).save(interestCaptor.capture());
         RoommateBoardInterest savedInterest = interestCaptor.getValue();
-        assertThat(savedInterest.getMemberId()).isEqualTo(member.getId());
+        assertThat(savedInterest.getMemberId()).isEqualTo(memberId);
         assertThat(savedInterest.getRoommateBoard()).isSameAs(board);
         assertThat(savedInterest.getIsDeleted()).isFalse();
     }
@@ -55,18 +54,18 @@ class RoommateBoardInterestServiceImplTest {
     @DisplayName("관심 이력이 있으면 기존 관심 게시글의 삭제 상태를 토글하고 새로 저장하지 않는다")
     void toggleUpdatesExistingInterestWhenHistoryExists() {
         // Given
-        Member member = Member.builder().id(1L).build();
+        Long memberId = 1L;
         RoommateBoard board = RoommateBoard.builder().id(10L).build();
         RoommateBoardInterest interest = RoommateBoardInterest.builder()
-                .memberId(member.getId())
+                .memberId(memberId)
                 .roommateBoard(board)
                 .isDeleted(false)
                 .build();
-        when(roommateBoardInterestRepository.findByRoommateBoardAndMemberId(board, member.getId()))
+        when(roommateBoardInterestRepository.findByRoommateBoardAndMemberId(board, memberId))
                 .thenReturn(Optional.of(interest));
 
         // When
-        roommateBoardInterestService.toggle(member.getId(), board);
+        roommateBoardInterestService.toggle(memberId, board);
 
         // Then
         assertThat(interest.getIsDeleted()).isTrue();

@@ -1,5 +1,7 @@
 package org.example.knockin.mate.service.impl;
 
+import org.example.knockin.util.service.impl.RoommateScoreQueryService;
+import org.example.knockin.chat.service.impl.ChattingScoreQueryService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,59 +13,73 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
-import org.example.knockin.member.event.MemberChatQueryEventListener;
-import org.example.knockin.member.event.MemberPrivacyEventListener;
-import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.ArrayList;
+import org.example.knockin.alarm.event.RoommateDeleteAlarmEvent;
+import org.example.knockin.member.entity.BasicInformation;
+import org.example.knockin.member.event.MemberMateQueryEventListener;
+import org.example.knockin.member.service.impl.MemberMateQueryService;
+import org.springframework.context.PayloadApplicationEvent;
 import java.util.Optional;
-import org.example.knockin.chat.service.impl.ChattingScoreServiceImpl;
-import org.example.knockin.mate.dto.CalendarDto;
-import org.example.knockin.mate.dto.CalendarEditDto;
-import org.example.knockin.mate.dto.HouseRuleDto;
-import org.example.knockin.mate.dto.HouseRuleListDto;
-import org.example.knockin.mate.dto.MyRoommateCardDto;
-import org.example.knockin.mate.dto.MyRoommateDailyCalendarListDto;
-import org.example.knockin.mate.dto.MyRoommateMonthlyCalendarListDto;
-import org.example.knockin.mate.dto.RepeatCalendarModifyDto;
-import org.example.knockin.mate.dto.RepeatCalendarModifyType;
 import org.example.knockin.chat.entity.ChattingRequired;
 import org.example.knockin.chat.entity.ChattingRoom;
 import org.example.knockin.chat.entity.ChattingScore;
-import org.example.knockin.member.entity.Gender;
-import org.example.knockin.member.entity.Member;
-import org.example.knockin.member.entity.MemberPrivacy;
-import org.example.knockin.member.entity.MemberPrivacyType;
-import org.example.knockin.mate.dto.MyRoommateDto;
-import org.example.knockin.mate.dto.RepeatCalendarDto;
-import org.example.knockin.mate.entity.MyRoommate;
-import org.example.knockin.mate.entity.RepeatType;
-import org.example.knockin.mate.entity.RoommateMatchingRequired;
-import org.example.knockin.mate.entity.RoommateRequiredStatus;
-import org.example.knockin.mate.entity.RoommateScore;
+import org.example.knockin.chat.event.ChattingScoreQueryEventListener;
+import org.example.knockin.chat.service.impl.ChattingScoreServiceImpl;
 import org.example.knockin.global.exception.BusinessException;
 import org.example.knockin.global.exception.CommonErrorCode;
 import org.example.knockin.global.exception.MemberErrorCode;
 import org.example.knockin.global.exception.MyRoommateErrorCode;
 import org.example.knockin.global.util.DateUtils;
+import org.example.knockin.mate.dto.CalendarDto;
+import org.example.knockin.mate.dto.CalendarInfoDto;
+import org.example.knockin.mate.dto.CalendarEditDto;
+import org.example.knockin.mate.dto.HouseRuleDto;
+import org.example.knockin.mate.dto.HouseRuleListDto;
+import org.example.knockin.mate.dto.MyRoommateCardDto;
+import org.example.knockin.mate.dto.MyRoommateCalendarDetailDto;
+import org.example.knockin.mate.dto.MyRoommateDailyCalendarListDto;
+import org.example.knockin.mate.dto.MyRoommateDto;
+import org.example.knockin.mate.dto.MyRoommateMonthlyCalendarListDto;
+import org.example.knockin.mate.dto.RepeatCalendarDto;
+import org.example.knockin.mate.dto.RepeatCalendarModifyDto;
+import org.example.knockin.mate.dto.RepeatCalendarModifyType;
+import org.example.knockin.mate.entity.MyRoommate;
+import org.example.knockin.mate.entity.RepeatType;
+import org.example.knockin.mate.entity.RoommateMatchingRequired;
+import org.example.knockin.mate.entity.RoommateRequiredStatus;
+import org.example.knockin.mate.entity.RoommateScore;
+import org.example.knockin.mate.repository.MyRoommateRepository;
 import org.example.knockin.mate.service.impl.CalendarServiceImpl;
 import org.example.knockin.mate.service.impl.HouseRuleServiceImpl;
-import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
-import org.example.knockin.mate.repository.MyRoommateRepository;
 import org.example.knockin.mate.service.impl.MyRoomMateServiceImpl;
 import org.example.knockin.mate.service.impl.MyRoommateScoreServiceImpl;
+import org.example.knockin.member.entity.Gender;
+import org.example.knockin.member.entity.Member;
+import org.example.knockin.member.entity.MemberPrivacy;
+import org.example.knockin.member.entity.MemberPrivacyType;
+import org.example.knockin.member.event.MemberChatQueryEventListener;
+import org.example.knockin.member.event.MemberPrivacyEventListener;
+import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
+import org.example.knockin.member.repository.MemberRepository;
+import org.example.knockin.member.repository.row.MemberWithNameRow;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
+import org.example.knockin.member.service.impl.MemberChatQueryService;
 import org.example.knockin.member.service.impl.MemberPrivacyServiceImpl;
+import org.example.knockin.member.event.MemberCompositeQueryEventListener;
+import org.example.knockin.member.service.MemberCompositeQueryService;
+import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import org.example.knockin.util.service.RoommateScoreService;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.example.knockin.chat.event.ChattingScoreQueryEventListener;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("내 룸메이트 서비스")
@@ -71,6 +87,12 @@ class MyRoomMateServiceImplTest {
 
     @Mock
     private MyRoommateRepository myRoommateRepository;
+
+    @Mock
+    private MemberRepository memberRepository;
+
+    @Mock
+    private MemberCompositeQueryService memberCompositeQueryRepository;
 
     @Mock
     private RoommateScoreService roommateScoreService;
@@ -91,30 +113,80 @@ class MyRoomMateServiceImplTest {
     private HouseRuleServiceImpl houseRuleService;
 
     @Mock
+    private RoommateCategoryServiceImpl roommateCategoryService;
+
+    @Mock
     private ChattingScoreServiceImpl chattingScoreService;
 
     private MyRoomMateServiceImpl myRoomMateService;
     private AnnotationConfigApplicationContext eventContext;
+    private final List<RoommateDeleteAlarmEvent> deleteAlarmEvents = new ArrayList<>();
 
     @BeforeEach
     void setUpEvents() {
+        deleteAlarmEvents.clear();
         eventContext = new AnnotationConfigApplicationContext();
+        eventContext.registerBean(MemberCompositeQueryEventListener.class,
+                () -> new MemberCompositeQueryEventListener(memberCompositeQueryRepository));
+        eventContext.registerBean(MemberMateQueryEventListener.class,
+                () -> new MemberMateQueryEventListener(new MemberMateQueryService(memberRepository, basicInformationService, eventContext)));
+        eventContext.addApplicationListener(event -> {
+            if (event instanceof PayloadApplicationEvent<?> payload
+                    && payload.getPayload() instanceof RoommateDeleteAlarmEvent alarmEvent) {
+                deleteAlarmEvents.add(alarmEvent);
+                alarmEvent.complete(Boolean.TRUE);
+            }
+        });
         eventContext.registerBean(ChattingScoreServiceImpl.class, () -> chattingScoreService);
-        eventContext.register(ChattingScoreQueryEventListener.class);
+        eventContext.register(ChattingScoreQueryEventListener.class, ChattingScoreQueryService.class);
         eventContext.registerBean(MemberChatQueryEventListener.class,
-                () -> new MemberChatQueryEventListener(null, null, null, basicInformationService));
+                () -> new MemberChatQueryEventListener(new MemberChatQueryService(null, null, null, eventContext)));
         eventContext.registerBean(MemberPrivacyEventListener.class,
                 () -> new MemberPrivacyEventListener(memberPrivacyService));
         eventContext.registerBean(RoommateScoreQueryEventListener.class,
-                () -> new RoommateScoreQueryEventListener(roommateScoreService));
+                () -> new RoommateScoreQueryEventListener(new RoommateScoreQueryService(roommateScoreService)));
         eventContext.refresh();
         myRoomMateService = new MyRoomMateServiceImpl(myRoommateRepository, myRoommateScoreService,
-                calendarService, houseRuleService, eventContext);
+                calendarService, houseRuleService, roommateCategoryService, eventContext);
     }
 
     @AfterEach
     void closeEvents() {
         eventContext.close();
+    }
+
+    @Test
+    @DisplayName("캘린더 정보는 동기 이벤트로 두 회원의 기본정보 이름을 조회해 카테고리와 함께 반환한다")
+    void findCategoryInfoReturnsRoommatesThroughMemberEvent() {
+        RoommateMatchingRequired required = RoommateMatchingRequired.builder()
+                .requesterId(11L).requesteeId(22L).build();
+        MyRoommate roommate = MyRoommate.builder().id(100L).roommateMatchingRequired(required).build();
+        CalendarInfoDto.Response.Category category = CalendarInfoDto.Response.Category.builder()
+                .categoryId(1L).name("청소").color("#C0FFEE").build();
+        given(myRoommateRepository.findById(100L)).willReturn(Optional.of(roommate));
+        given(memberRepository.findAllWithNameRowById(List.of(22L, 11L)))
+                .willReturn(List.of(new MemberWithNameRow(11L, "요청자"), new MemberWithNameRow(22L, "수신자")));
+        given(roommateCategoryService.findRoommateCalendarCategory(roommate)).willReturn(List.of(category));
+
+        CalendarInfoDto.Response response = myRoomMateService.findCategoryInfo(100L);
+
+        assertThat(response.getRoomMates()).extracting(CalendarInfoDto.Response.Roommate::getMemberId)
+                .containsExactly("11", "22");
+        assertThat(response.getRoomMates()).extracting(CalendarInfoDto.Response.Roommate::getName)
+                .containsExactly("요청자", "수신자");
+        assertThat(response.getCategorys()).containsExactly(category);
+        verify(memberRepository).findAllWithNameRowById(List.of(22L, 11L));
+    }
+
+    @Test
+    @DisplayName("룸메이트가 없으면 회원 조회 이벤트를 발행하지 않고 NOT_FOUND를 반환한다")
+    void findCategoryInfoRejectsMissingRoommateBeforeMemberLookup() {
+        given(myRoommateRepository.findById(100L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> myRoomMateService.findCategoryInfo(100L))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(MyRoommateErrorCode.NOT_FOUND));
+        verifyNoInteractions(memberRepository, roommateCategoryService);
     }
 
     @Test
@@ -133,8 +205,8 @@ class MyRoomMateServiceImplTest {
                 .chattingRequired(chattingRequired)
                 .build();
         RoommateMatchingRequired matchingRequired = RoommateMatchingRequired.builder()
-                .requester(requester)
-                .requestee(requestee)
+                .requesterId(requester.getId())
+                .requesteeId(requestee.getId())
                 .chattingRoomId(chattingRoom.getId())
                 .status(RoommateRequiredStatus.ACCEPTED)
                 .build();
@@ -151,7 +223,7 @@ class MyRoomMateServiceImplTest {
         // Then
         assertThat(savedMyRoommate.getRoommateMatchingRequired()).isSameAs(matchingRequired);
         verify(chattingScoreService).findByChattingRoomId(100L);
-        verify(myRoommateScoreService).saveAll(org.mockito.ArgumentMatchers.argThat(roommateScores ->
+        verify(myRoommateScoreService).saveAll(ArgumentMatchers.argThat(roommateScores ->
                 roommateScores.size() == 2
                         && roommateScores.stream().allMatch(score -> score.getMyRoommate() == savedMyRoommate)
                         && roommateScores.get(0).getChattingScoreId().equals(requesterScore.getId())
@@ -165,10 +237,10 @@ class MyRoomMateServiceImplTest {
     void isExistRoomMateTest() {
         // given
         Member member = mock(Member.class);
-        given(myRoommateRepository.isExistRoomMate(member)).willReturn(true);
+        given(myRoommateRepository.isExistRoomMate(member.getId())).willReturn(true);
 
         // when
-        boolean result = myRoomMateService.isExistRoomMate(member);
+        boolean result = myRoomMateService.isExistRoomMate(member.getId());
 
         // then
         assertThat(result).isTrue();
@@ -193,7 +265,7 @@ class MyRoomMateServiceImplTest {
         );
 
         when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
-        when(basicInformationService.findChattingRoomBasicInfoRowByMemberId(opponentId)).thenReturn(basicInfoRow);
+        when(memberCompositeQueryRepository.findChatProfile(opponentId)).thenReturn(Optional.of(basicInfoRow));
         when(myRoommateScoreService.findByRoommateIdAndChattingScoreId(10L, 203L)).thenReturn(Optional.of(roommateScore));
         when(chattingScoreService.findByChattingRoomIdAndMemberId(100L, memberId)).thenReturn(Optional.of(chattingScore));
 
@@ -209,7 +281,7 @@ class MyRoomMateServiceImplTest {
         assertThat(response.getMyRoommateInfo().getMemberAge()).isEqualTo(DateUtils.calculateAge(opponentBirth));
         assertThat(response.getMyRoommateInfo().getGender()).isEqualTo(Gender.FEMALE);
         assertThat(response.getMyRoommateInfo().getMemberProfileImageUrl()).isEqualTo("opponent-profile.jpg");
-        verify(basicInformationService).findChattingRoomBasicInfoRowByMemberId(opponentId);
+        verify(memberCompositeQueryRepository).findChatProfile(opponentId);
         verify(myRoommateScoreService).findByRoommateIdAndChattingScoreId(10L, 203L);
         verify(roommateScoreService, never()).calculateSimpleScore(memberId, opponentId);
     }
@@ -230,7 +302,7 @@ class MyRoomMateServiceImplTest {
         );
 
         when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
-        when(basicInformationService.findChattingRoomBasicInfoRowByMemberId(opponentId)).thenReturn(basicInfoRow);
+        when(memberCompositeQueryRepository.findChatProfile(opponentId)).thenReturn(Optional.of(basicInfoRow));
         when(chattingScoreService.findByChattingRoomIdAndMemberId(100L, memberId)).thenReturn(Optional.empty());
         when(roommateScoreService.calculateSimpleScore(memberId, opponentId)).thenReturn(76);
 
@@ -247,8 +319,8 @@ class MyRoomMateServiceImplTest {
     void findMyRoommateFallsBackWhenChatScoreIsNotLinked() {
         when(myRoommateRepository.findWithRequiredByMemberId(1L))
                 .thenReturn(Optional.of(myRoommate(10L, 1L, 2L, 100L)));
-        when(basicInformationService.findChattingRoomBasicInfoRowByMemberId(2L))
-                .thenReturn(new ChattingRoomBasicInfoRow(2L, "상대방", LocalDate.of(2000, 1, 1), Gender.FEMALE, "profile.jpg"));
+        when(memberCompositeQueryRepository.findChatProfile(2L)).thenReturn(Optional.of(
+                new ChattingRoomBasicInfoRow(2L, "상대방", LocalDate.of(2000, 1, 1), Gender.FEMALE, "profile.jpg")));
         when(chattingScoreService.findByChattingRoomIdAndMemberId(100L, 1L))
                 .thenReturn(Optional.of(ChattingScore.builder().id(203L).score(92).build()));
         when(myRoommateScoreService.findByRoommateIdAndChattingScoreId(10L, 203L))
@@ -281,8 +353,7 @@ class MyRoomMateServiceImplTest {
         Long opponentId = 2L;
         MyRoommate myRoommate = myRoommate(10L, memberId, opponentId, 100L);
         when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
-        when(basicInformationService.findChattingRoomBasicInfoRowByMemberId(opponentId))
-                .thenThrow(new BusinessException(MemberErrorCode.BASIC_INFO_NOT_FOUND));
+        when(memberCompositeQueryRepository.findChatProfile(opponentId)).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> myRoomMateService.findMyRoommate(memberId))
@@ -310,8 +381,15 @@ class MyRoomMateServiceImplTest {
         when(memberPrivacyService.findByMemberId(requesterId)).thenReturn(List.of(requesterPrivacy));
         when(memberPrivacyService.findByMemberId(requesteeId)).thenReturn(List.of(requesteePrivacy));
 
+        when(basicInformationService.findLatestBasicInformation(requesterId))
+                .thenReturn(BasicInformation.builder().name("요청자").build());
+
         // When
         MyRoommateDto.Response response = myRoomMateService.deleteMyRoommate(myRoommateId, requesterId);
+        assertThat(deleteAlarmEvents).singleElement().satisfies(event -> {
+            assertThat(event.getReceiverId()).isEqualTo(requesteeId);
+            assertThat(event.getSenderName()).isEqualTo("요청자");
+        });
 
         // Then
         assertThat(myRoommate.getIsDeleted()).isTrue();
@@ -341,8 +419,15 @@ class MyRoomMateServiceImplTest {
         when(memberPrivacyService.findByMemberId(requesterId)).thenReturn(List.of(requesterPrivacy));
         when(memberPrivacyService.findByMemberId(requesteeId)).thenReturn(List.of(requesteePrivacy));
 
+        when(basicInformationService.findLatestBasicInformation(requesteeId))
+                .thenReturn(BasicInformation.builder().name("수신자").build());
+
         // When
         myRoomMateService.deleteMyRoommate(myRoommateId, requesteeId);
+        assertThat(deleteAlarmEvents).singleElement().satisfies(event -> {
+            assertThat(event.getReceiverId()).isEqualTo(requesterId);
+            assertThat(event.getSenderName()).isEqualTo("수신자");
+        });
 
         // Then
         assertThat(myRoommate.getIsDeleted()).isTrue();
@@ -393,7 +478,7 @@ class MyRoomMateServiceImplTest {
                 .updatedAt(LocalDateTime.of(2026, 7, 9, 12, 0))
                 .build();
 
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
         when(houseRuleService.save(myRoommate, request, memberId)).thenReturn(expected);
 
         // When
@@ -410,7 +495,7 @@ class MyRoomMateServiceImplTest {
         // Given
         Long memberId = 1L;
         HouseRuleDto.Request request = houseRuleRequest("청소", "매주 일요일 청소");
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.empty());
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> myRoomMateService.saveHouseRule(request, memberId))
@@ -431,7 +516,7 @@ class MyRoomMateServiceImplTest {
                 .contents("매주 일요일 청소")
                 .build());
 
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
         when(houseRuleService.findList(myRoommate)).thenReturn(expected);
 
         // When
@@ -448,12 +533,12 @@ class MyRoomMateServiceImplTest {
         // Given
         Long memberId = 1L;
         MyRoommate myRoommate = myRoommate(10L, memberId, 2L, 100L);
-        CalendarDto.Request request = calendarRequest("장보기", "저녁 재료", List.of(memberId, 2L));
+        CalendarDto.Request request = calendarSaveRequest("장보기", "저녁 재료", List.of(memberId, 2L));
         CalendarDto.Response expected = CalendarDto.Response.builder()
                 .updatedAt(LocalDateTime.of(2026, 7, 9, 12, 0))
                 .build();
 
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
         when(calendarService.saveBasic(memberId, myRoommate, request)).thenReturn(expected);
 
         // When
@@ -469,8 +554,8 @@ class MyRoomMateServiceImplTest {
     void saveBasicCalendarThrowsWhenMyRoommateDoesNotExist() {
         // Given
         Long memberId = 1L;
-        CalendarDto.Request request = calendarRequest("장보기", "저녁 재료", List.of(memberId));
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.empty());
+        CalendarDto.Request request = calendarSaveRequest("장보기", "저녁 재료", List.of(memberId));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> myRoomMateService.saveBasicCalendar(memberId, request))
@@ -490,7 +575,7 @@ class MyRoomMateServiceImplTest {
                 .calendars(List.of())
                 .build();
 
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
         when(calendarService.findDailyList(myRoommate, 2026, 7, 12)).thenReturn(expected);
 
         // When
@@ -511,7 +596,7 @@ class MyRoomMateServiceImplTest {
                 .calendarDays(List.of())
                 .build();
 
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
         when(calendarService.findMyMonthlyList(myRoommate, 2026, 7)).thenReturn(expected);
 
         // When
@@ -520,6 +605,41 @@ class MyRoomMateServiceImplTest {
         // Then
         assertThat(response).isSameAs(expected);
         verify(calendarService).findMyMonthlyList(myRoommate, 2026, 7);
+    }
+
+    @Test
+    @DisplayName("상세 조회 시 활성 룸메이트 관계와 회차 시작일을 캘린더 서비스에 전달한다")
+    void findCalendarDetailFindsMyRoommateAndDelegates() {
+        MyRoommate myRoommate = myRoommate(10L, 1L, 2L, 100L);
+        LocalDate occurrenceDate = LocalDate.of(2026, 7, 12);
+        MyRoommateCalendarDetailDto.Response expected = MyRoommateCalendarDetailDto.Response.builder().build();
+        given(myRoommateRepository.findWithRequiredByMemberId(1L)).willReturn(Optional.of(myRoommate));
+        given(calendarService.findCalendarDetail(1L, 10L, 200L, occurrenceDate)).willReturn(expected);
+
+        assertThat(myRoomMateService.findCalendarDetail(1L, 200L, 2026, 7, 12)).isSameAs(expected);
+    }
+
+    @Test
+    @DisplayName("활성 룸메이트 관계가 없으면 일정 상세를 조회하지 않는다")
+    void findCalendarDetailRejectsRequesterWithoutMyRoommate() {
+        given(myRoommateRepository.findWithRequiredByMemberId(1L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> myRoomMateService.findCalendarDetail(1L, 200L, null, null, null))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(MyRoommateErrorCode.NOT_FOUND));
+        verifyNoInteractions(calendarService);
+    }
+
+    @Test
+    @DisplayName("상세 조회에 일부 날짜 필드만 보내거나 존재하지 않는 날짜를 보내면 거부한다")
+    void findCalendarDetailRejectsInvalidDate() {
+        assertThatThrownBy(() -> myRoomMateService.findCalendarDetail(1L, 200L, 2026, 2, null))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(CommonErrorCode.BAD_REQUEST));
+        assertThatThrownBy(() -> myRoomMateService.findCalendarDetail(1L, 200L, 2026, 2, 29))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(CommonErrorCode.BAD_REQUEST));
+        verifyNoInteractions(myRoommateRepository, calendarService);
     }
 
     @Test
@@ -534,7 +654,7 @@ class MyRoomMateServiceImplTest {
                 .categoryNames(List.of("청소"))
                 .build();
 
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
         when(calendarService.getEditForm(memberId, myRoommate)).thenReturn(expected);
 
         // When
@@ -557,7 +677,7 @@ class MyRoomMateServiceImplTest {
                 .updatedAt(LocalDateTime.of(2026, 7, 9, 12, 0))
                 .build();
 
-        when(myRoommateRepository.findWithRequiredAndMembersByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
+        when(myRoommateRepository.findWithRequiredByMemberId(memberId)).thenReturn(Optional.of(myRoommate));
         when(calendarService.modifyRepeat(memberId, calendarId, myRoommate, request)).thenReturn(expected);
 
         // When
@@ -568,21 +688,6 @@ class MyRoomMateServiceImplTest {
         verify(calendarService).modifyRepeat(memberId, calendarId, myRoommate, request);
     }
 
-    @Test
-    @DisplayName("카테고리명 조회 시 캘린더 서비스의 카테고리명을 반환한다")
-    void findCategoryNamesDelegatesToCalendarService() {
-        // Given
-        List<String> expected = List.of("청소", "공과금", "기타");
-        when(calendarService.findCategoryNames()).thenReturn(expected);
-
-        // When
-        List<String> response = myRoomMateService.findCategoryNames();
-
-        // Then
-        assertThat(response).isSameAs(expected);
-        verify(calendarService).findCategoryNames();
-    }
-
     private HouseRuleDto.Request houseRuleRequest(String title, String contents) {
         HouseRuleDto.Request request = new HouseRuleDto.Request();
         request.setTitle(title);
@@ -590,18 +695,23 @@ class MyRoomMateServiceImplTest {
         return request;
     }
 
-    private CalendarDto.Request calendarRequest(String title, String contents, List<Long> memberIds) {
+    private CalendarDto.Request calendarSaveRequest(String title, String contents, List<Long> memberIds) {
         CalendarDto.Request request = new CalendarDto.Request();
-        request.setCalendar(CalendarDto.CalendarInfoDto.builder()
+        request.setCalendar(calendarInfo(title, contents));
+        request.setCategoryId(20L);
+        request.setMemberIds(memberIds);
+        return request;
+    }
+
+    private CalendarDto.CalendarInfoDto calendarInfo(String title, String contents) {
+        return CalendarDto.CalendarInfoDto.builder()
                 .myRoommateId(10L)
                 .title(title)
                 .contents(contents)
                 .startDate(LocalDateTime.of(2026, 7, 12, 9, 0))
                 .endDate(LocalDateTime.of(2026, 7, 12, 10, 0))
-                .build());
-        request.setCategoryName("청소");
-        request.setMemberIds(memberIds);
-        return request;
+                .isAllDay(false)
+                .build();
     }
 
     private RepeatCalendarModifyDto.Request repeatModifyRequest(List<Long> memberIds) {
@@ -610,8 +720,8 @@ class MyRoomMateServiceImplTest {
         originalCalendar.setEndDate(LocalDateTime.of(2026, 7, 12, 10, 0));
 
         RepeatCalendarModifyDto.Request request = new RepeatCalendarModifyDto.Request();
-        request.setCalendar(calendarRequest("청소", "거실 청소", memberIds).getCalendar());
-        request.setCategoryName("청소");
+        request.setCalendar(calendarInfo("청소", "거실 청소"));
+        request.setCategoryId(30L);
         request.setRepeatInfo(RepeatCalendarDto.RepeatCalendarInfo.builder()
                 .endDate(LocalDateTime.of(2026, 8, 12, 10, 0))
                 .repeatType(RepeatType.WEEKLY)
@@ -629,8 +739,8 @@ class MyRoomMateServiceImplTest {
                 .id(chatRoomId)
                 .build();
         RoommateMatchingRequired matchingRequired = RoommateMatchingRequired.builder()
-                .requester(requester)
-                .requestee(requestee)
+                .requesterId(requester.getId())
+                .requesteeId(requestee.getId())
                 .chattingRoomId(chattingRoom.getId())
                 .status(RoommateRequiredStatus.ACCEPTED)
                 .build();

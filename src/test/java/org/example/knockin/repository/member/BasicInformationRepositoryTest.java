@@ -18,7 +18,8 @@ import org.example.knockin.member.entity.BasicInformation;
 import org.example.knockin.member.entity.Gender;
 import org.example.knockin.member.entity.Member;
 import org.example.knockin.member.entity.MemberRole;
-import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
+import org.example.knockin.member.repository.MemberCompositeQueryRepository;
+import org.example.knockin.member.repository.row.MemberCompositeCandidateRow;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,12 +30,15 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import(QueryDslConfig.class)
+@Import({QueryDslConfig.class, MemberCompositeQueryRepository.class})
 @DisplayName("기본 정보 리포지토리")
 class BasicInformationRepositoryTest {
 
     @Autowired
     private BasicInformationRepository basicInformationRepository;
+
+    @Autowired
+    private MemberCompositeQueryRepository memberCompositeQueryRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -79,26 +83,26 @@ class BasicInformationRepositoryTest {
         entityManager.clear();
 
         // When
-        List<ChattingRoomBasicInfoRow> rows = basicInformationRepository.findChattingRoomBasicInfoRows(
+        List<MemberCompositeCandidateRow> rows = memberCompositeQueryRepository.findChatProfiles(
                 List.of(requester.getId(), requestee.getId())
         );
 
         // Then
         assertThat(rows).hasSize(2);
-        assertThat(rows).extracting(ChattingRoomBasicInfoRow::memberId)
+        assertThat(rows).extracting(MemberCompositeCandidateRow::memberId)
                 .containsExactlyInAnyOrder(requester.getId(), requestee.getId());
 
-        ChattingRoomBasicInfoRow requesterRow = findByMemberId(rows, requester.getId());
+        MemberCompositeCandidateRow requesterRow = findByMemberId(rows, requester.getId());
         assertThat(requesterRow.name()).isEqualTo("최신요청자");
         assertThat(requesterRow.birth()).isEqualTo(LocalDate.of(2000, 2, 2));
         assertThat(requesterRow.gender()).isEqualTo(Gender.FEMALE);
-        assertThat(requesterRow.profileImageUrl()).isEqualTo("requester-profile-2.jpg");
+        assertThat(requesterRow.imageFileId()).isNotNull();
 
-        ChattingRoomBasicInfoRow requesteeRow = findByMemberId(rows, requestee.getId());
+        MemberCompositeCandidateRow requesteeRow = findByMemberId(rows, requestee.getId());
         assertThat(requesteeRow.name()).isEqualTo("피요청자");
         assertThat(requesteeRow.birth()).isEqualTo(LocalDate.of(2001, 3, 3));
         assertThat(requesteeRow.gender()).isEqualTo(Gender.MALE);
-        assertThat(requesteeRow.profileImageUrl()).isEqualTo("requestee-profile.jpg");
+        assertThat(requesteeRow.imageFileId()).isNotNull();
     }
 
     @Test
@@ -116,7 +120,7 @@ class BasicInformationRepositoryTest {
         entityManager.clear();
 
         // When
-        Optional<ChattingRoomBasicInfoRow> row = basicInformationRepository.findChattingRoomBasicInfoRow(member.getId());
+        Optional<MemberCompositeCandidateRow> row = memberCompositeQueryRepository.findChatProfiles(List.of(member.getId())).stream().findFirst();
 
         // Then
         assertThat(row).isPresent();
@@ -124,7 +128,7 @@ class BasicInformationRepositoryTest {
         assertThat(row.get().name()).isEqualTo("최신이름");
         assertThat(row.get().birth()).isEqualTo(LocalDate.of(2000, 2, 2));
         assertThat(row.get().gender()).isEqualTo(Gender.FEMALE);
-        assertThat(row.get().profileImageUrl()).isEqualTo("latest-profile-2.jpg");
+        assertThat(row.get().imageFileId()).isNotNull();
     }
 
     @Test
@@ -136,7 +140,7 @@ class BasicInformationRepositoryTest {
         entityManager.clear();
 
         // When
-        Optional<ChattingRoomBasicInfoRow> row = basicInformationRepository.findChattingRoomBasicInfoRow(member.getId());
+        Optional<MemberCompositeCandidateRow> row = memberCompositeQueryRepository.findChatProfiles(List.of(member.getId())).stream().findFirst();
 
         // Then
         assertThat(row).isEmpty();
@@ -192,7 +196,7 @@ class BasicInformationRepositoryTest {
         }
     }
 
-    private ChattingRoomBasicInfoRow findByMemberId(List<ChattingRoomBasicInfoRow> rows, Long memberId) {
+    private MemberCompositeCandidateRow findByMemberId(List<MemberCompositeCandidateRow> rows, Long memberId) {
         return rows.stream()
                 .filter(row -> row.memberId().equals(memberId))
                 .findFirst()

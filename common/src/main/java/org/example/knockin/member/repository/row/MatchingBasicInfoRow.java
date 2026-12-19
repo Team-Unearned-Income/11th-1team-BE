@@ -12,6 +12,7 @@ public record MatchingBasicInfoRow(
         LocalDate birth,
         Gender gender,
         Long roomProfileId,
-        RoomProfileType roomProfileType
+        RoomProfileType roomProfileType,
+        boolean matched
 ) implements HasMemberId {
 }

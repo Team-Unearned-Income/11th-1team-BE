@@ -9,6 +9,7 @@ import org.example.knockin.alarm.entity.AlarmSettingType;
 import org.example.knockin.alarm.repository.AlarmSettingRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -30,6 +31,7 @@ public class NotificationSettingServiceImpl {
         return AlarmSettingDto.Response.builder().updatedAt(LocalDateTime.now()).build();
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
     public void saveAllAlarmSettingsByMemberId(Long memberId) {
         List<AlarmSetting> alarmSettingList = Arrays.stream(AlarmSettingType.values())
                 .map(item -> AlarmSetting.builder().memberId(memberId).isEnabled(true).alarmSettingType(item).build()).toList();

@@ -7,7 +7,7 @@ import org.example.knockin.alarm.dto.AlarmListDto;
 import org.example.knockin.alarm.dto.AlarmReadAllDto;
 import org.example.knockin.alarm.dto.AlarmReadDto;
 import org.example.knockin.global.api.CommonResponse;
-import org.example.knockin.global.auth.dto.PrincipalDetails;
+import org.example.knockin.global.auth.dto.AuthenticatedMember;
 import org.example.knockin.alarm.service.impl.AlarmServiceImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -27,25 +27,25 @@ public class AlarmController {
 
     @GetMapping("")
     @Operation(summary = "알림 목록 조회")
-    public CommonResponse<AlarmListDto.Response> findAlarmList(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable, @AuthenticationPrincipal PrincipalDetails principalDetails) {
+    public CommonResponse<AlarmListDto.Response> findAlarmList(@PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable, @AuthenticationPrincipal AuthenticatedMember principalDetails) {
         return CommonResponse.status(HttpStatus.OK).body(alarmService.findAlarmList(pageable, principalDetails.getMemberId()));
     }
 
     @PatchMapping("/{id}/read")
     @Operation(summary = "알림 읽음 처리")
-    public CommonResponse<AlarmReadDto.Response> modifyAlarmRead(@PathVariable Long id, @AuthenticationPrincipal PrincipalDetails principalDetails) {
+    public CommonResponse<AlarmReadDto.Response> modifyAlarmRead(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedMember principalDetails) {
         return CommonResponse.status(HttpStatus.OK).body(alarmService.modifyAlarmRead(id, principalDetails.getMemberId()));
     }
 
     @PatchMapping("/read-all")
     @Operation(summary = "알림 전체 읽음 처리")
-    public CommonResponse<AlarmReadAllDto.Response> modifyAllAlarmRead(@AuthenticationPrincipal PrincipalDetails principalDetails) {
+    public CommonResponse<AlarmReadAllDto.Response> modifyAllAlarmRead(@AuthenticationPrincipal AuthenticatedMember principalDetails) {
         return CommonResponse.status(HttpStatus.OK).body(alarmService.modifyAllAlarmRead(principalDetails.getMemberId()));
     }
 
     @GetMapping(value = "/subscribe", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "알림 구독 처리")
-    public SseEmitter subscribeAlarm(@AuthenticationPrincipal PrincipalDetails principalDetails) {
+    public SseEmitter subscribeAlarm(@AuthenticationPrincipal AuthenticatedMember principalDetails) {
         return alarmService.subscribe(principalDetails.getMemberId());
     }
 }

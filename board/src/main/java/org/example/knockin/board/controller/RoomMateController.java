@@ -18,16 +18,11 @@ import org.example.knockin.declaration.dto.MemberReportDto;
 import org.example.knockin.declaration.dto.ReportDto;
 import org.example.knockin.global.api.CommonResponse;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
-import org.example.knockin.mate.event.RoommateMatchingDetailQueryEvent;
-import org.example.knockin.mate.event.RoommateMatchingLikeEvent;
-import org.example.knockin.mate.event.RoommateMatchingListQueryEvent;
-import org.example.knockin.mate.event.RoommateMatchingReportEvent;
 import org.example.knockin.util.dto.MatchDetailDto;
 import org.example.knockin.util.dto.MatchDto;
 import org.example.knockin.util.dto.MatchListDto;
 import org.example.knockin.util.dto.MatchScoreDto;
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
@@ -55,7 +50,6 @@ import org.springframework.web.multipart.MultipartFile;
 public class RoomMateController {
 
     public final RoommateBoardService roommateBoardService;
-    private final ApplicationEventPublisher eventPublisher;
 
     @GetMapping("/boards")
     @Operation(
@@ -178,7 +172,7 @@ public class RoomMateController {
             @ParameterObject @Validated @ModelAttribute MatchListDto.Request request
     ) {
         Long memberId = details == null ? null : details.getMemberId();
-        Slice<MatchListDto.Response> responses = new RoommateMatchingListQueryEvent(memberId, request).publish(eventPublisher);
+        Slice<MatchListDto.Response> responses = roommateBoardService.findMatchingList(memberId, request);
         return CommonResponse.status(HttpStatus.OK).body(responses);
     }
 
@@ -189,7 +183,7 @@ public class RoomMateController {
             @PathVariable Long memberId
     ) {
         Long requesterId = details == null ? null : details.getMemberId();
-        MatchDetailDto.Response response = new RoommateMatchingDetailQueryEvent(memberId, requesterId).publish(eventPublisher);
+        MatchDetailDto.Response response = roommateBoardService.findMatchingDetail(memberId, requesterId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -206,7 +200,7 @@ public class RoomMateController {
             @PathVariable Long memberId
     ) {
         Long senderId = details.getMemberId();
-        MatchDto.Response response = new RoommateMatchingLikeEvent(senderId, memberId).publish(eventPublisher);
+        MatchDto.Response response = roommateBoardService.likeMatching(senderId, memberId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
@@ -218,7 +212,7 @@ public class RoomMateController {
             @AuthenticationPrincipal PrincipalDetails details
     ) {
         Long reporterId = details.getMemberId();
-        MemberReportDto.Response response = new RoommateMatchingReportEvent(reporterId, memberId, request).publish(eventPublisher);
+        MemberReportDto.Response response = roommateBoardService.reportMatching(reporterId, memberId, request);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 }

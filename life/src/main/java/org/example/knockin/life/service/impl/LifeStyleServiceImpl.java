@@ -14,12 +14,17 @@ import org.example.knockin.global.exception.LifePatternErrorCode;
 import org.example.knockin.life.repository.LifePatternFileRepository;
 import org.example.knockin.life.repository.LifePatternInformationRepository;
 import org.example.knockin.life.repository.LifePatternRepository;
+import org.example.knockin.life.repository.row.LifeStylePatternQueryRow;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collections;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +32,7 @@ public class LifeStyleServiceImpl {
     private final LifePatternRepository lifePatternRepository;
     private final LifePatternFileRepository lifePatternFileRepository;
     private final LifePatternInformationRepository lifePatternInformationRepository;
+    private final LifeFileImageQueryService lifeFileImageQueryService;
 
     @Transactional
     public Long saveLifePatternLogic(BoLifeStylePatternDto.Request request) {
@@ -127,7 +133,21 @@ public class LifeStyleServiceImpl {
     }
 
     public BoLifeStylePatternDetailDto.Response findLifeStylePattern(Long patternId) {
-        return lifePatternRepository.findLifeStylePattern(patternId);
+        List<LifeStylePatternQueryRow> rows = lifePatternRepository.findLifeStylePattern(patternId);
+        if (rows.isEmpty()) {
+            return null;
+        }
+        LifeStylePatternQueryRow firstRow = rows.getFirst();
+        List<BoLifeStylePatternDetailDto.Response.DetailItem> details = rows.stream()
+                .filter(row -> row.detailId() != null)
+                .map(row -> BoLifeStylePatternDetailDto.Response.DetailItem.builder()
+                        .values(row.detailValue()).description(row.detailDescription()).build())
+                .toList();
+        return BoLifeStylePatternDetailDto.Response.builder()
+                .id(firstRow.id()).name(firstRow.name()).sort(firstRow.sort()).type(firstRow.type())
+                .lifePatternDescription(firstRow.lifePatternDescription())
+                .preferenceDescription(firstRow.preferenceDescription())
+                .image(resolveImage(firstRow.imageFileId())).details(details).build();
     }
 
     public LifePattern findLifeStyle(Long patternId) {
@@ -159,8 +179,35 @@ public class LifeStyleServiceImpl {
     }
 
     public MetaLifestylePatternsDto.Response findLifeStylePatterns() {
-        List<PatternItem> lifeStylePatterns = lifePatternRepository.findLifeStylePatterns();
+        List<LifeStylePatternQueryRow> rows = lifePatternRepository.findLifeStylePatterns();
+        Map<Long, PatternItem> patternItems = new LinkedHashMap<>();
+        Map<Long, Long> patternImageIds = new LinkedHashMap<>();
+        rows.forEach(row -> {
+            PatternItem item = patternItems.computeIfAbsent(row.id(), ignored -> PatternItem.builder()
+                    .id(row.id()).name(row.name()).lifePatternDescription(row.lifePatternDescription())
+                    .preferenceDescription(row.preferenceDescription()).type(row.type())
+                    .details(new ArrayList<>()).build());
+            if (row.imageFileId() != null) {
+                patternImageIds.putIfAbsent(row.id(), row.imageFileId());
+            }
+            if (row.detailId() != null) {
+                item.getDetails().add(MetaLifestylePatternsDto.Response.PatternItem.DetailItem.builder()
+                        .id(row.detailId()).values(row.detailValue()).description(row.detailDescription()).build());
+            }
+        });
+        List<Long> imageIds = patternImageIds.values().stream().filter(Objects::nonNull).distinct().toList();
+        Map<Long, String> images = lifeFileImageQueryService == null || imageIds.isEmpty()
+                ? Map.of() : lifeFileImageQueryService.findSavedNames(imageIds, true);
+        patternImageIds.forEach((patternId, imageId) -> patternItems.get(patternId).setImage(images.get(imageId)));
+        List<PatternItem> lifeStylePatterns = List.copyOf(patternItems.values());
         return MetaLifestylePatternsDto.Response.builder().patterns(lifeStylePatterns).build();
+    }
+
+    private String resolveImage(Long fileId) {
+        if (fileId == null || lifeFileImageQueryService == null) {
+            return null;
+        }
+        return lifeFileImageQueryService.findSavedNames(List.of(fileId), true).get(fileId);
     }
 
     public List<LifePatternInformation> findLifePatternInformationAllById(List<Long> lifestyleIds) {

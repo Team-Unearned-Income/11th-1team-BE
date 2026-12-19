@@ -1,5 +1,7 @@
 package org.example.knockin.service.impl;
 
+import org.example.knockin.util.service.impl.RoommateScoreQueryService;
+import org.example.knockin.alarm.service.impl.ChatNotificationService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -23,6 +25,7 @@ import org.example.knockin.alarm.service.impl.ChattingRequiredAlarmServiceImpl;
 import org.example.knockin.board.entity.RoommateBoard;
 import org.example.knockin.board.event.BoardChatQueryEventListener;
 import org.example.knockin.board.repository.RoommateBoardRepository;
+import org.example.knockin.board.service.impl.RoommateBoardServiceImpl;
 import org.example.knockin.chat.dto.ChatRequestDetailDto;
 import org.example.knockin.chat.dto.ChatRequestDto;
 import org.example.knockin.chat.dto.ChatRequestListDto;
@@ -45,6 +48,7 @@ import org.example.knockin.life.entity.LifePatternType;
 import org.example.knockin.life.event.LifeChatQueryEventListener;
 import org.example.knockin.life.repository.MemberLifePatternRepository;
 import org.example.knockin.life.repository.row.MatchingLifestyleRow;
+import org.example.knockin.life.service.impl.LifeChatQueryService;
 import org.example.knockin.life.service.impl.MemberLifePatternService;
 import org.example.knockin.member.entity.BasicInformation;
 import org.example.knockin.member.entity.Gender;
@@ -55,7 +59,11 @@ import org.example.knockin.member.repository.BasicInformationRepository;
 import org.example.knockin.member.repository.MemberRepository;
 import org.example.knockin.member.repository.row.ChattingRoomBasicInfoRow;
 import org.example.knockin.member.service.impl.BasicInformationServiceImpl;
+import org.example.knockin.member.service.impl.MemberChatQueryService;
+import org.example.knockin.member.event.MemberCompositeQueryEventListener;
+import org.example.knockin.member.service.MemberCompositeQueryService;
 import org.example.knockin.support.ChatEventTestPublisher;
+import org.example.knockin.support.DeferredApplicationEventPublisher;
 import org.example.knockin.util.event.RoommateScoreQueryEventListener;
 import org.example.knockin.util.service.RoommateScoreService;
 import org.junit.jupiter.api.AfterEach;
@@ -66,6 +74,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -98,6 +107,9 @@ class ChatRequestServiceImplTest {
     private BasicInformationRepository basicInformationRepository;
 
     @Mock
+    private MemberCompositeQueryService memberCompositeQueryRepository;
+
+    @Mock
     private MemberLifePatternRepository memberLifePatternRepository;
 
     @Mock
@@ -107,6 +119,7 @@ class ChatRequestServiceImplTest {
     private ChatRequestServiceImpl chatRequestService;
 
     private ChatEventTestPublisher events;
+    private ChattingRequiredServiceImpl chattingRequiredService;
 
     @AfterEach
     void closeEvents() {
@@ -115,23 +128,29 @@ class ChatRequestServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, org.mockito.Mockito.mock(
+        BasicInformationServiceImpl basicInformationService = new BasicInformationServiceImpl(basicInformationRepository, Mockito.mock(
                 BasicInformationFileRepository.class));
-        MemberLifePatternService memberLifePatternService = new MemberLifePatternService(memberLifePatternRepository, null, null, null);
+        DeferredApplicationEventPublisher memberEvents = new DeferredApplicationEventPublisher();
+        MemberLifePatternService memberLifePatternService = new MemberLifePatternService(memberLifePatternRepository, null, null, null, null);
         ChattingRequiredAlarmServiceImpl chattingRequiredAlarmService =
                 new ChattingRequiredAlarmServiceImpl(
-                        basicInformationService,
+                        event -> events.publishEvent(event),
                         alarmService);
         ReflectionTestUtils.setField(chattingRequiredAlarmService, "requestAlarmExpireDays", 7);
 
         events = new ChatEventTestPublisher(
-                new MemberChatQueryEventListener(memberRepository, null, null, basicInformationService),
-                new BoardChatQueryEventListener(roommateBoardRepository, null),
-                new ChatAlarmEventListener(memberRepository, basicInformationService, chattingRequiredAlarmService, null),
-                new RoommateScoreQueryEventListener(roommateScoreService),
-                new LifeChatQueryEventListener(memberLifePatternService, null, null, null, null, null, null));
-        chatRequestService = new ChatRequestServiceImpl(
-                new ChattingRequiredServiceImpl(chattingRequiredRepository), events);
+                new MemberCompositeQueryEventListener(memberCompositeQueryRepository),
+                new MemberChatQueryEventListener(new MemberChatQueryService(memberRepository, null, null, memberEvents)),
+                new org.example.knockin.member.event.MemberMateQueryEventListener(
+                        new org.example.knockin.member.service.impl.MemberMateQueryService(memberRepository, basicInformationService, memberEvents)),
+                new BoardChatQueryEventListener(new RoommateBoardServiceImpl(
+                        roommateBoardRepository, null, null, null, null, null, null)),
+                new ChatAlarmEventListener(new ChatNotificationService(event -> events.publishEvent(event), chattingRequiredAlarmService, null)),
+                new RoommateScoreQueryEventListener(new RoommateScoreQueryService(roommateScoreService)),
+                new LifeChatQueryEventListener(new LifeChatQueryService(memberLifePatternService, null, null, null, null, null)));
+        memberEvents.bind(events);
+        chattingRequiredService = Mockito.spy(new ChattingRequiredServiceImpl(chattingRequiredRepository, events));
+        chatRequestService = new ChatRequestServiceImpl(chattingRequiredService, events);
 
     }
 
@@ -154,7 +173,7 @@ class ChatRequestServiceImplTest {
         );
 
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(requestee));
-        when(chattingRequiredRepository.findAllPendingByRequesteeId(requestee.getId())).thenReturn(List.of(row));
+        Mockito.doReturn(List.of(row)).when(chattingRequiredService).findAllPendingByRequesteeId(requestee.getId());
         when(roommateScoreService.calculateSimpleScores(memberId, List.of(row.memberId()))).thenReturn(Map.of(row.memberId(), 100));
 
         // When
@@ -171,7 +190,7 @@ class ChatRequestServiceImplTest {
         assertThat(response.getGender()).isEqualTo(Gender.FEMALE);
         assertThat(response.getScore()).isEqualTo(100);
         assertThat(response.getCreatedAt()).isEqualTo(createdAt);
-        verify(chattingRequiredRepository).findAllPendingByRequesteeId(requestee.getId());
+        verify(chattingRequiredService).findAllPendingByRequesteeId(requestee.getId());
         verifyNoInteractions(roommateBoardRepository, chattingRoomRepository, chatRoomMemberRepository,
                 basicInformationRepository, chattingRequiredAlarmRepository, alarmService);
     }
@@ -183,14 +202,14 @@ class ChatRequestServiceImplTest {
         Long memberId = 1L;
         Member requestee = Member.builder().id(memberId).isDelete(false).build();
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(requestee));
-        when(chattingRequiredRepository.findAllPendingByRequesteeId(requestee.getId())).thenReturn(List.of());
+        Mockito.doReturn(List.of()).when(chattingRequiredService).findAllPendingByRequesteeId(requestee.getId());
 
         // When
         List<ChatRequestListDto.Response> responses = chatRequestService.getPendingChatRequestList(memberId);
 
         // Then
         assertThat(responses).isEmpty();
-        verify(chattingRequiredRepository).findAllPendingByRequesteeId(requestee.getId());
+        verify(chattingRequiredService).findAllPendingByRequesteeId(requestee.getId());
         verifyNoInteractions(roommateBoardRepository, chattingRoomRepository, chatRoomMemberRepository,
                 basicInformationRepository, chattingRequiredAlarmRepository, alarmService);
     }
@@ -225,7 +244,7 @@ class ChatRequestServiceImplTest {
         LocalDate requesterBirth = LocalDate.of(2000, 2, 2);
 
         when(chattingRequiredRepository.findById(requestId)).thenReturn(Optional.of(chattingRequired));
-        when(basicInformationRepository.findChattingRoomBasicInfoRows(List.of(requesteeId, requesterId)))
+        when(memberCompositeQueryRepository.findChatProfiles(List.of(requesteeId, requesterId)))
                 .thenReturn(List.of(
                         basicInfoRow(requesteeId, "피요청자", requesteeBirth, Gender.FEMALE, "requestee.jpg"),
                         basicInfoRow(requesterId, "요청자", requesterBirth, Gender.MALE, "requester.jpg")
@@ -279,7 +298,7 @@ class ChatRequestServiceImplTest {
                 LocalDateTime.of(2026, 6, 25, 9, 30));
 
         when(chattingRequiredRepository.findById(requestId)).thenReturn(Optional.of(chattingRequired));
-        when(basicInformationRepository.findChattingRoomBasicInfoRows(List.of(requesterId, requesteeId)))
+        when(memberCompositeQueryRepository.findChatProfiles(List.of(requesterId, requesteeId)))
                 .thenReturn(List.of(
                         basicInfoRow(requesterId, "요청자", LocalDate.of(2000, 1, 1), Gender.MALE, null),
                         basicInfoRow(requesteeId, "피요청자", LocalDate.of(2001, 1, 1), Gender.FEMALE, null)
@@ -342,7 +361,7 @@ class ChatRequestServiceImplTest {
         ChattingRequired chattingRequired = chatRequest(requestId, requester, requestee, ChattingRequiredStatus.PENDING,
                 LocalDateTime.of(2026, 6, 25, 10, 0));
         when(chattingRequiredRepository.findById(requestId)).thenReturn(Optional.of(chattingRequired));
-        when(basicInformationRepository.findChattingRoomBasicInfoRows(List.of(requesteeId, requesterId)))
+        when(memberCompositeQueryRepository.findChatProfiles(List.of(requesteeId, requesterId)))
                 .thenReturn(List.of(basicInfoRow(requesteeId, "피요청자", LocalDate.of(2001, 1, 1), Gender.FEMALE, null)));
         when(memberLifePatternRepository.findAllLifestyleByMemberIdIn(List.of(requesteeId, requesterId))).thenReturn(List.of());
 

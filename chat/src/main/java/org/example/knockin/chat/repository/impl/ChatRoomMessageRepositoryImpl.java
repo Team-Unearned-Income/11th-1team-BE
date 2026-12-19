@@ -7,37 +7,30 @@ import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Projections;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
-import org.example.knockin.chat.dto.ChatRoomDetailDto.ChatMessage;
 import org.example.knockin.chat.entity.QChatRoomMember;
 import org.example.knockin.chat.entity.QChatRoomMessage;
 import org.example.knockin.chat.repository.ChatRoomMessageRepositoryCustom;
+import org.example.knockin.chat.repository.row.ChatMessageRow;
 import org.example.knockin.chat.repository.row.ChatRoomUnreadCountRow;
-import org.example.knockin.meta.event.FileNamesQueryEvent;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
 public class ChatRoomMessageRepositoryImpl implements ChatRoomMessageRepositoryCustom {
     public final JPAQueryFactory jpaQueryFactory;
-    private final ApplicationEventPublisher publisher;
 
     @Override
-    public List<ChatMessage> findChatMessageDto(Long chatRoomId) {
+    public List<ChatMessageRow> findMessageRows(Long chatRoomId) {
         List<Tuple> rows = jpaQueryFactory.select(chatRoomMessage.id, chatRoomMessage.memberId,
                         chatRoomMessage.contents, chatRoomMessage.createdAt, chatRoomMessage.type, chatRoomFile.fileId)
                 .from(chatRoomMessage)
                 .leftJoin(chatRoomFile).on(chatRoomFile.chatRoomMessage.eq(chatRoomMessage))
                 .where(chatRoomMessage.chattingRoom.id.eq(chatRoomId))
                 .orderBy(chatRoomMessage.createdAt.asc(), chatRoomMessage.id.asc()).fetch();
-        List<Long> fileIds = rows.stream().map(row -> row.get(chatRoomFile.fileId)).filter(Objects::nonNull).distinct().toList();
-        Map<Long, String> fileNames = fileIds.isEmpty() ? Map.of() : new FileNamesQueryEvent(fileIds).publish(publisher);
-        return rows.stream().map(row -> new ChatMessage(row.get(chatRoomMessage.id), row.get(chatRoomMessage.memberId),
+        return rows.stream().map(row -> new ChatMessageRow(row.get(chatRoomMessage.id), row.get(chatRoomMessage.memberId),
                 row.get(chatRoomMessage.contents), row.get(chatRoomMessage.createdAt), row.get(chatRoomMessage.type),
-                row.get(chatRoomFile.fileId) == null ? null : fileNames.get(row.get(chatRoomFile.fileId)))).toList();
+                row.get(chatRoomFile.fileId))).toList();
     }
 
     @Override

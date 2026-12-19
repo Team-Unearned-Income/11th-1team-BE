@@ -3,16 +3,22 @@ package org.example.knockin.mate.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.global.api.CommonResponse;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
 import org.example.knockin.mate.dto.*;
 import org.example.knockin.mate.dto.HouseRuleDto.Response;
+import org.example.knockin.mate.event.MyRoommateUpcomingCalendarListDto;
 import org.example.knockin.mate.service.impl.MyRoomMateServiceImpl;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -89,7 +95,7 @@ public class RoomMatesController {
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
-    @GetMapping(value = "/me/calendar", params = "!day")
+    @GetMapping(value = "/me/calendar/monthly")
     @Operation(summary = "내 룸메이트 캘린더 월별 목록 조회")
     public CommonResponse<MyRoommateMonthlyCalendarListDto.Response> findMyRoomMateCalendarList(
             @AuthenticationPrincipal PrincipalDetails details,
@@ -100,7 +106,7 @@ public class RoomMatesController {
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
-    @GetMapping(value = "/me/calendar", params = "day")
+    @GetMapping(value = "/me/calendar/daily")
     @Operation(summary = "내 룸메이트 캘린더 일별 목록 조회")
     public CommonResponse<MyRoommateDailyCalendarListDto.Response> findDailyCalendarList(
             @AuthenticationPrincipal PrincipalDetails details,
@@ -112,16 +118,54 @@ public class RoomMatesController {
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
-    @GetMapping("/me/calendar/{id}")
-    @Operation(summary = "내 룸메이트 캘린더 상세 조회")
-    public CommonResponse<MyRoommateCalendarDetailDto.Response> findMyRoomMateCalendar(@PathVariable Long id) {
-        return CommonResponse.status(HttpStatus.OK).body(new MyRoommateCalendarDetailDto.Response());
+    @GetMapping("/me/calendar/upcoming")
+    @Operation(
+            summary = "내 룸메이트 다가오는 일정 목록 조회",
+            description = "시작일과 종료일을 포함한 최대 14일 중 오늘(한국 시간)부터 시작하는 일정을 시간순으로 조회합니다. count는 1~3이며 기본값은 3입니다."
+    )
+    public CommonResponse<MyRoommateUpcomingCalendarListDto.Response> findUpcomingCalendarList(
+            @AuthenticationPrincipal PrincipalDetails details,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(defaultValue = "3") @Min(1) @Max(3) Integer count
+    ) {
+        MyRoommateUpcomingCalendarListDto.Response response = myRoomMateService.findUpcomingCalendarList(
+                details.getMemberId(), startDate, endDate, count);
+        return CommonResponse.status(HttpStatus.OK).body(response);
     }
 
-    @GetMapping("/me/calendar/categories")
-    @Operation(summary = "캘린더 타입 조회")
-    public CommonResponse<CalendarCategoryDto.Response> findCalendarType() {
-        return CommonResponse.status(HttpStatus.OK).body(CalendarCategoryDto.Response.builder().categoryNames(myRoomMateService.findCategoryNames()).build());
+    @GetMapping("/me/calendar/{id}")
+    @Operation(
+            summary = "내 룸메이트 캘린더 상세 조회",
+            description = "반복 회차를 조회할 때는 목록에서 받은 회차 시작일의 year, month, day를 함께 지정합니다. 생략하면 첫 회차를 조회합니다."
+    )
+    public CommonResponse<MyRoommateCalendarDetailDto.Response> findMyRoomMateCalendar(
+            @PathVariable Long id,
+            @AuthenticationPrincipal PrincipalDetails details,
+            @RequestParam(required = false) Integer year,
+            @RequestParam(required = false) Integer month,
+            @RequestParam(required = false) Integer day
+    ) {
+        MyRoommateCalendarDetailDto.Response response = myRoomMateService.findCalendarDetail(details.getMemberId(), id, year, month, day);
+        return CommonResponse.status(HttpStatus.OK).body(response);
+    }
+
+    @GetMapping("/me/calendar/info/{id}")
+    @Operation(summary = "캘린더 관련 정보 조회")
+    public CommonResponse<CalendarInfoDto.Response> findCalendarType(@PathVariable Long id) {
+        return CommonResponse.status(HttpStatus.OK).body(myRoomMateService.findCategoryInfo(id));
+    }
+
+    @PostMapping("/me/calendar/categories")
+    @Operation(summary = "캘린더 타입 추가")
+    public CommonResponse<CalendarSaveCategoryDto.Response> createCalendarType(@Valid @RequestBody CalendarSaveCategoryDto.Request request, @AuthenticationPrincipal PrincipalDetails principalDetails) {
+        return CommonResponse.status(HttpStatus.OK).body(myRoomMateService.createCalendarType(request, principalDetails.getMemberId()));
+    }
+
+    @DeleteMapping("/me/calendar/categories/{id}")
+    @Operation(summary = "캘린더 타입 삭제")
+    public CommonResponse<CalendarDeleteCategoryDto.Response> createCalendarType(@PathVariable Long id) {
+        return CommonResponse.status(HttpStatus.OK).body(myRoomMateService.deleteCalendarType(id));
     }
 
     @GetMapping("/me/calendar/edit")
@@ -137,7 +181,7 @@ public class RoomMatesController {
     @Operation(summary = "내 룸메이트 캘린더 일정 저장")
     public CommonResponse<CalendarDto.Response> saveMyRoomMateCalendar(
             @AuthenticationPrincipal PrincipalDetails principalDetails,
-            @Valid @RequestBody CalendarDto.Request request
+            @Validated(CalendarDto.Create.class) @RequestBody CalendarDto.Request request
     ) {
         CalendarDto.Response response = myRoomMateService.saveBasicCalendar(principalDetails.getMemberId(), request);
         return CommonResponse.status(HttpStatus.OK).body(response);
@@ -147,7 +191,7 @@ public class RoomMatesController {
     @Operation(summary = "내 룸메이트 캘린더 반복 일정 저장")
     public CommonResponse<RepeatCalendarDto.Response> saveMyRepeatRoomMateCalendar(
             @AuthenticationPrincipal PrincipalDetails principalDetails,
-            @Valid @RequestBody RepeatCalendarDto.Request request
+            @Validated(CalendarDto.Create.class) @RequestBody RepeatCalendarDto.Request request
     ) {
         RepeatCalendarDto.Response response = myRoomMateService.saveRepeatCalendar(principalDetails.getMemberId(), request);
         return CommonResponse.status(HttpStatus.OK).body(response);

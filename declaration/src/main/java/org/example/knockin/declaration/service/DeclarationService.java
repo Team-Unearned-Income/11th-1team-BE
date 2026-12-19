@@ -24,5 +24,9 @@ public interface DeclarationService {
 
     void reportSuspended(Long id, ReportType type, String reason);
 
+    int countMemberReports(Long memberId);
+
+    void deleteBoardReports(List<Long> boardIds);
+
     void deleteForMembers(List<Long> memberIds);
 }

@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.groups.Default;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,16 +16,22 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public class CalendarDto {
+    public interface Create extends Default {}
+
     @Data
     public static class Request {
         @Valid
+        @NotNull
         @Schema(description = "캘린더 정보")
         private CalendarInfoDto calendar;
 
-        @NotBlank
-        @Size(min = 1, max = 50)
-        @Schema(description = "카테고리명")
-        private String categoryName;
+        @NotNull
+        @Schema(description = "카테고리 고유 식별 ID")
+        private Long categoryId;
+
+        @Valid
+        @Schema(description = "일반 일정 수정 시 반복 전환 설정. 생략하면 일반 일정 유지")
+        private RepeatCalendarDto.RepeatCalendarInfo repeatInfo;
 
         @NotEmpty
         @Schema(description = "담당자 목록")
@@ -64,7 +71,11 @@ public class CalendarDto {
         private LocalDateTime startDate;
 
         @NotNull
-        @Schema(description = "일정 종료일 (당일치기면 일정 시작일과 동일)")
+        @Schema(description = "일정 종료일 (하루종일 일정은 종료 날짜까지 포함)")
         private LocalDateTime endDate;
+
+        @NotNull(groups = Create.class)
+        @Schema(description = "하루 종일 여부 (등록 시 필수, 수정 시 생략하면 기존 값 유지)")
+        private Boolean isAllDay;
     }
 }

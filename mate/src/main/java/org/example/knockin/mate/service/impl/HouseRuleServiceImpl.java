@@ -79,8 +79,8 @@ public class HouseRuleServiceImpl {
 
     private void validateHouseRule(Long memberId, RoommateHouseRule roommateHouseRule) {
         RoommateMatchingRequired roommateMatchingRequired = roommateHouseRule.getMyRoommate().getRoommateMatchingRequired();
-        Long requesterId = roommateMatchingRequired.getRequester().getId();
-        Long requesteeId = roommateMatchingRequired.getRequestee().getId();
+        Long requesterId = roommateMatchingRequired.getRequesterId();
+        Long requesteeId = roommateMatchingRequired.getRequesteeId();
 
         if (!Objects.equals(memberId, requesterId) && !Objects.equals(memberId, requesteeId))
             throw new BusinessException(MyRoommateErrorCode.HOUSE_RULE_ACCESS_DENIED);

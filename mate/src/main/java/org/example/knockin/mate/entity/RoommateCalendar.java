@@ -47,6 +47,9 @@ public class RoommateCalendar extends BaseEntity {
     @Column(name = "end_date", nullable = false)
     private LocalDateTime endDate;
 
+    @Column(name = "is_all_day", nullable = false)
+    private Boolean isAllDay;
+
     @Builder.Default
     @ColumnDefault("false")
     @Column(name = "is_deleted", nullable = false)
@@ -57,6 +60,13 @@ public class RoommateCalendar extends BaseEntity {
         this.contents = calendarInfo.getContents();
         this.startDate = calendarInfo.getStartDate();
         this.endDate = calendarInfo.getEndDate();
+        if (calendarInfo.getIsAllDay() != null) {
+            this.isAllDay = calendarInfo.getIsAllDay();
+        }
+    }
+
+    public void changeCategory(RoommateCalendarCategory category) {
+        this.roommateCalendarCategory = category;
     }
 
     public boolean isOwner(Long memberId) {

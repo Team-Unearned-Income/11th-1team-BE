@@ -3,9 +3,6 @@ package org.example.knockin.mate.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.knockin.global.entity.BaseEntity;
-import org.example.knockin.member.entity.Member;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
 
 
 @Getter
@@ -20,15 +17,11 @@ public class RoommateMatchingRequired extends BaseEntity {
     @Column(name = "id")
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "requester_id", nullable = false)
-    @OnDelete(action = OnDeleteAction.CASCADE)
-    private Member requester;
+    @Column(name = "requester_id", nullable = false)
+    private Long requesterId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "requestee_id", nullable = false)
-    @OnDelete(action = OnDeleteAction.CASCADE)
-    private Member requestee;
+    @Column(name = "requestee_id", nullable = false)
+    private Long requesteeId;
 
     @Column(name = "chatting_room_id", nullable = false)
     private Long chattingRoomId;
@@ -38,11 +31,11 @@ public class RoommateMatchingRequired extends BaseEntity {
     private RoommateRequiredStatus status;
 
     public boolean isRequester(Long requesterId) {
-        return this.requester.getId().equals(requesterId);
+        return this.requesterId.equals(requesterId);
     }
 
     public boolean isRequestee(Long requesteeId) {
-        return requestee.getId().equals(requesteeId);
+        return this.requesteeId.equals(requesteeId);
     }
 
     public boolean isPending() {

@@ -5,7 +5,11 @@ import org.example.knockin.global.event.SynchronousQueryEvent;
 
 @Getter
 public class LatestLifeLogDegreesQueryEvent extends SynchronousQueryEvent<LatestLifeLogDegreesQueryEvent.Degrees> {
-    public record Degrees(Long lifestyle, Long preference, Long weight) {}
+    public interface Degrees {
+        Long lifestyle();
+        Long preference();
+        Long weight();
+    }
 
     private final Long memberId;
 

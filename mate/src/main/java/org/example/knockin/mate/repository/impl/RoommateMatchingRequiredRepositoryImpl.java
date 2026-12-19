@@ -8,11 +8,13 @@ import static org.example.knockin.mate.entity.QRoommateMatchingRequired.roommate
 import static org.example.knockin.mate.entity.QRoommateScore.roommateScore;
 
 import com.querydsl.core.types.Projections;
+import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.example.knockin.mate.dto.RoommateRequestDto.RoommateMatchingRequiredInfo;
+import org.example.knockin.mate.entity.QRoommateMatchingRequired;
 import org.example.knockin.mate.entity.RoommateMatchingRequired;
 import org.example.knockin.mate.repository.RoommateMatchingRequiredRepositoryCustom;
 import org.springframework.data.domain.Page;
@@ -26,14 +28,32 @@ public class RoommateMatchingRequiredRepositoryImpl implements RoommateMatchingR
     private final JPAQueryFactory jpaQueryFactory;
 
     @Override
+    public List<RoommateMatchingRequired> findLatestByChatRoomIds(List<Long> chatRoomIds) {
+        QRoommateMatchingRequired latest = new QRoommateMatchingRequired("latest");
+
+        return jpaQueryFactory
+                .selectFrom(roommateMatchingRequired)
+                .where(
+                        roommateMatchingRequired.chattingRoomId.in(chatRoomIds),
+                        roommateMatchingRequired.id.eq(
+                                JPAExpressions
+                                        .select(latest.id.max())
+                                        .from(latest)
+                                        .where(latest.chattingRoomId.eq(roommateMatchingRequired.chattingRoomId))
+                        )
+                )
+                .fetch();
+    }
+
+    @Override
     public List<Long> findMatchingRequestIdsForMembers(List<Long> memberIds, List<Long> chatRoomIds) {
         if (memberIds.isEmpty() && chatRoomIds.isEmpty()) return List.of();
 
         return jpaQueryFactory
                 .select(roommateMatchingRequired.id)
                 .from(roommateMatchingRequired)
-                .where(roommateMatchingRequired.requester.id.in(memberIds)
-                        .or(roommateMatchingRequired.requestee.id.in(memberIds))
+                .where(roommateMatchingRequired.requesterId.in(memberIds)
+                        .or(roommateMatchingRequired.requesteeId.in(memberIds))
                         .or(roommateMatchingRequired.chattingRoomId.in(chatRoomIds)))
                 .fetch();
     }
@@ -60,8 +80,8 @@ public class RoommateMatchingRequiredRepositoryImpl implements RoommateMatchingR
         jpaQueryFactory.delete(roommateHouseRule).where(roommateHouseRule.memberId.in(memberIds)).execute();
         jpaQueryFactory.delete(roommateScore).where(roommateScore.chattingScoreId.in(chatScoreIds)).execute();
         jpaQueryFactory.delete(roommateMatchingRequired)
-                .where(roommateMatchingRequired.requester.id.in(memberIds)
-                        .or(roommateMatchingRequired.requestee.id.in(memberIds))
+                .where(roommateMatchingRequired.requesterId.in(memberIds)
+                        .or(roommateMatchingRequired.requesteeId.in(memberIds))
                         .or(roommateMatchingRequired.chattingRoomId.in(chatRoomIds)))
                 .execute();
     }
@@ -86,8 +106,8 @@ public class RoommateMatchingRequiredRepositoryImpl implements RoommateMatchingR
                 .select(Projections.constructor(
                         RoommateMatchingRequiredInfo.class,
                         roommateMatchingRequired.id,
-                        roommateMatchingRequired.requester.id,
-                        roommateMatchingRequired.requestee.id,
+                        roommateMatchingRequired.requesterId,
+                        roommateMatchingRequired.requesteeId,
                         roommateMatchingRequired.status,
                         roommateMatchingRequired.createdAt,
                         roommateMatchingRequired.updatedAt
@@ -102,8 +122,8 @@ public class RoommateMatchingRequiredRepositoryImpl implements RoommateMatchingR
         List<RoommateMatchingRequired> content = jpaQueryFactory
                 .select(roommateMatchingRequired)
                 .from(roommateMatchingRequired)
-                .where(roommateMatchingRequired.requester.id.eq(memberId)
-                        .or(roommateMatchingRequired.requestee.id.eq(memberId)))
+                .where(roommateMatchingRequired.requesterId.eq(memberId)
+                        .or(roommateMatchingRequired.requesteeId.eq(memberId)))
                 .orderBy(roommateMatchingRequired.id.desc())
                 .limit(pageable.getPageSize())
                 .offset(pageable.getOffset())
@@ -112,8 +132,8 @@ public class RoommateMatchingRequiredRepositoryImpl implements RoommateMatchingR
         Long count = jpaQueryFactory
                 .select(roommateMatchingRequired.count())
                 .from(roommateMatchingRequired)
-                .where(roommateMatchingRequired.requester.id.eq(memberId)
-                        .or(roommateMatchingRequired.requestee.id.eq(memberId)))
+                .where(roommateMatchingRequired.requesterId.eq(memberId)
+                        .or(roommateMatchingRequired.requesteeId.eq(memberId)))
                 .fetchOne();
 
         return new PageImpl<>(content, pageable, count);

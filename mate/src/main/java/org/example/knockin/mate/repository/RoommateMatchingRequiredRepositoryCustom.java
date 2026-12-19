@@ -8,6 +8,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 public interface RoommateMatchingRequiredRepositoryCustom {
+    List<RoommateMatchingRequired> findLatestByChatRoomIds(List<Long> chatRoomIds);
+
     List<Long> findMatchingRequestIdsForMembers(List<Long> memberIds, List<Long> chatRoomIds);
 
     List<Long> findCalendarIdsForMembers(List<Long> memberIds, List<Long> matchingRequestIds);

@@ -1,6 +1,7 @@
 package org.example.knockin.meta.event;
 
 import java.util.List;
+import java.util.Objects;
 import lombok.Getter;
 import org.example.knockin.global.event.SynchronousQueryEvent;
 
@@ -12,7 +13,7 @@ public class RegionIdsQueryEvent extends SynchronousQueryEvent<List<Long>> {
 
     public RegionIdsQueryEvent(List<Long> ancestorIds, String keyword, boolean ignoreCase) {
         this.ancestorIds = ancestorIds == null ? List.of()
-                : ancestorIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+                : ancestorIds.stream().filter(Objects::nonNull).distinct().toList();
         this.keyword = keyword;
         this.ignoreCase = ignoreCase;
     }

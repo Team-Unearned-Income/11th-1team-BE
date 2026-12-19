@@ -1,5 +1,7 @@
 package org.example.knockin.verification.service.impl;
 
+import org.example.knockin.alarm.service.impl.AccountNotificationService;
+import org.junit.jupiter.api.BeforeEach;
 import java.time.LocalDateTime;
 import org.example.knockin.alarm.entity.Alarm;
 import org.example.knockin.alarm.entity.AlarmSettingType;
@@ -32,8 +34,12 @@ class AuthenticationEventListenerTest {
     @Mock
     private PushNotificationServiceImpl pushNotificationService;
 
-    @InjectMocks
     private AuthenticationEventListener authenticationEventListener;
+
+    @BeforeEach
+    void setUp() {
+        authenticationEventListener = new AuthenticationEventListener(new AccountNotificationService(alarmService, pushNotificationService));
+    }
 
     @Test
     @DisplayName("인증 승인 회원에게 하루 동안 유효한 승인 알림과 푸시 알림을 전송한다")
@@ -46,7 +52,7 @@ class AuthenticationEventListenerTest {
 
         LocalDateTime latestExpiration = LocalDateTime.now().plusDays(1);
         ArgumentCaptor<Alarm> alarmCaptor = ArgumentCaptor.forClass(Alarm.class);
-        verify(alarmService).sendToClient(
+        verify(alarmService).sendToClientAfterCommit(
                 eq(memberId), eq(AuthenticateAlarmTemplate.SAVE_VERIFICATION.name()), alarmCaptor.capture());
         assertAlarm(alarmCaptor.getValue(), memberId, AuthenticateAlarmTemplate.SAVE_VERIFICATION.formatTitle(),
                 AuthenticateAlarmTemplate.SAVE_VERIFICATION.formatContents(), earliestExpiration, latestExpiration);
@@ -66,7 +72,7 @@ class AuthenticationEventListenerTest {
 
         LocalDateTime latestExpiration = LocalDateTime.now().plusDays(1);
         ArgumentCaptor<Alarm> alarmCaptor = ArgumentCaptor.forClass(Alarm.class);
-        verify(alarmService).sendToClient(
+        verify(alarmService).sendToClientAfterCommit(
                 eq(memberId), eq(AuthenticateAlarmTemplate.DELETE_VERIFICATION.name()), alarmCaptor.capture());
         assertAlarm(alarmCaptor.getValue(), memberId, AuthenticateAlarmTemplate.DELETE_VERIFICATION.formatTitle(),
                 AuthenticateAlarmTemplate.DELETE_VERIFICATION.formatContents(rejectReason),

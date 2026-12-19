@@ -65,5 +65,8 @@ public class MatchDetailDto {
 
         @Schema(description = "본인 여부")
         private boolean mine;
+
+        @Schema(description = "매칭 여부")
+        private boolean matched;
     }
 }
