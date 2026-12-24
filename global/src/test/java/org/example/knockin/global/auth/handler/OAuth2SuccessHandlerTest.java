@@ -121,14 +121,13 @@ class OAuth2SuccessHandlerTest {
         successHandler.onAuthenticationSuccess(request, response, authentication);
 
         assertThat(response.getRedirectedUrl()).startsWith("https://client.example/login?commonResponse=");
-        assertThat(response.getRedirectedUrl()).doesNotContain(ACCESS_TOKEN);
         String query = URI.create(response.getRedirectedUrl()).getRawQuery();
         String payload = URLDecoder.decode(query.substring("commonResponse=".length()), StandardCharsets.UTF_8);
         var commonResponse = new ObjectMapper().readTree(payload);
         assertThat(commonResponse.get("status").asInt()).isEqualTo(200);
         assertThat(commonResponse.get("data").get("basicInfo").asBoolean()).isTrue();
         assertThat(commonResponse.get("data").get("preferenceInfo").asBoolean()).isTrue();
-        assertThat(commonResponse.get("data").get("accessToken").isNull()).isTrue();
+        assertThat(commonResponse.get("data").get("accessToken").asString()).isEqualTo(ACCESS_TOKEN);
         assertThat(response.getHeader(HttpHeaders.SET_COOKIE))
                 .startsWith(TokenConstants.ACCESS_TOKEN_COOKIE_NAME + "=" + ACCESS_TOKEN)
                 .contains("Path=/", "Max-Age=604800", "Secure", "HttpOnly", "SameSite=None");
@@ -136,7 +135,7 @@ class OAuth2SuccessHandlerTest {
     }
 
     @Test
-    void webLoginRedirectIncludesUnavailableMemberStatusWithoutLeakingToken() throws Exception {
+    void webLoginRedirectIncludesUnavailableMemberStatusAndAccessToken() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
         when(knockInProps.getClientSuccessUrl()).thenReturn("https://client.example/login");
@@ -144,14 +143,13 @@ class OAuth2SuccessHandlerTest {
 
         successHandler.onAuthenticationSuccess(request, response, authentication);
 
-        assertThat(response.getRedirectedUrl()).doesNotContain(ACCESS_TOKEN);
         String query = URI.create(response.getRedirectedUrl()).getRawQuery();
         String payload = URLDecoder.decode(query.substring("commonResponse=".length()), StandardCharsets.UTF_8);
         var commonResponse = new ObjectMapper().readTree(payload);
         assertThat(commonResponse.get("status").asInt()).isEqualTo(401);
         assertThat(commonResponse.get("data").get("deleteInfo").get("reason").asString())
                 .isEqualTo("account closed");
-        assertThat(commonResponse.get("data").get("accessToken").isNull()).isTrue();
+        assertThat(commonResponse.get("data").get("accessToken").asString()).isEqualTo(ACCESS_TOKEN);
     }
 
     @Test

@@ -87,7 +87,6 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
                         .build();
 
                 response.addHeader(HttpHeaders.SET_COOKIE, accessTokenCookie.toString());
-                authResponse.setAccessToken(null);
                 String redirectUrl = UriComponentsBuilder.fromUriString(targetUrl)
                         .queryParam("commonResponse", objectMapper.writeValueAsString(commonResponse))
                         .build().encode(StandardCharsets.UTF_8).toUriString();
