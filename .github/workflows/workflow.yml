@@ -12,6 +12,8 @@ env:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    concurrency:
+      group: knockin-production
 
     steps:
       - name: Checkout code
@@ -81,38 +83,9 @@ jobs:
             set -e
 
             REPOSITORY=/home/ubuntu/app/11th-1team-BE
+            APP_PORT=443
+            HEALTH_HOST=api.knock-in.com
             cd "$REPOSITORY"
-
-            echo "================================="
-            echo "> 기존 Spring Boot 종료"
-            echo "================================="
-
-            CURRENT_PID=$(ps -ef \
-              | grep java \
-              | grep "11th-1team-BE" \
-              | grep -v grep \
-              | awk '{print $2}' || true)
-
-            if [ -z "$CURRENT_PID" ]; then
-              echo "> 현재 구동중인 애플리케이션이 없습니다."
-            else
-              echo "> 종료 대상 PID: $CURRENT_PID"
-              kill -15 "$CURRENT_PID" || true
-
-              for i in {1..30}; do
-                if ! ps -p "$CURRENT_PID" > /dev/null 2>&1; then
-                  echo "> 기존 애플리케이션 정상 종료"
-                  break
-                fi
-
-                sleep 1
-              done
-
-              if ps -p "$CURRENT_PID" > /dev/null 2>&1; then
-                echo "> 30초 내 종료되지 않아 강제 종료합니다."
-                kill -9 "$CURRENT_PID" || true
-              fi
-            fi
 
             echo "================================="
             echo "> 배포 JAR 확인"
@@ -224,16 +197,56 @@ jobs:
               exit 1
             fi
 
+            command -v curl > /dev/null
+            sudo -n ss -Hltnp "sport = :$APP_PORT" > /dev/null
+
+            echo "> 기존 Spring Boot 종료"
+
+            # Match the Java executable and its -jar argument, excluding sudo wrappers.
+            PROCESS_LIST=$(ps -eo pid=,comm=,args=)
+            CURRENT_PIDS=$(awk -v prefix="$REPOSITORY/" '
+              $2 == "java" {
+                for (i = 4; i < NF; i++) {
+                  jar_name = substr($(i + 1), length(prefix) + 1)
+                  if ($i == "-jar" && index($(i + 1), prefix) == 1 &&
+                      index(jar_name, "/") == 0 && jar_name ~ /-SNAPSHOT\.jar$/) {
+                    print $1
+                    break
+                  }
+                }
+              }
+            ' <<< "$PROCESS_LIST")
+
+            for pid in $CURRENT_PIDS; do
+              echo "> 종료 대상 Java PID: $pid"
+              if ! sudo -n kill -TERM "$pid"; then
+                echo "> 기존 Java PID $pid 종료 요청 실패" >&2
+                exit 1
+              fi
+            done
+
+            if [ -n "$CURRENT_PIDS" ]; then
+              shutdown_deadline=$((SECONDS + 30))
+              for pid in $CURRENT_PIDS; do
+                while ps -p "$pid" > /dev/null 2>&1; do
+                  if (( SECONDS >= shutdown_deadline )); then
+                    echo "> 기존 Java PID $pid 가 30초 안에 종료되지 않았습니다." >&2
+                    exit 1
+                  fi
+                  sleep 1
+                done
+              done
+            fi
+
             echo "================================="
             echo "> Spring Boot 시작"
             echo "================================="
 
-            nohup java \
-              -Dspring.profiles.active=prod \
-              -jar "${JAR_PATH}" \
-              > "${REPOSITORY}/nohup.out" 2>&1 < /dev/null &
-
-            NEW_PID=$!
+            # Capture the Java PID inside the privileged shell, not the sudo PID.
+            NEW_PID=$(sudo -n bash -c '
+              nohup java -Dspring.profiles.active=prod -jar "$1" > "$2/nohup.out" 2>&1 < /dev/null &
+              printf "%s\n" "$!"
+            ' bash "$JAR_PATH" "$REPOSITORY")
 
             echo "> 새 Spring Boot PID: ${NEW_PID}"
 
@@ -241,17 +254,26 @@ jobs:
             echo "> Spring Boot 실행 확인"
             echo "================================="
 
-            sleep 10
+            startup_deadline=$((SECONDS + 90))
+            HTTP_STATUS=000
+            while (( SECONDS < startup_deadline )); do
+              if ! ps -p "$NEW_PID" > /dev/null 2>&1; then
+                echo "> 새 Java PID $NEW_PID 가 실행 중이 아닙니다. $REPOSITORY/nohup.out 확인" >&2
+                exit 1
+              fi
 
-            if ps -p "$NEW_PID" > /dev/null 2>&1; then
-              echo "> Spring Boot 프로세스 정상 실행 중"
-              echo "> PID: $NEW_PID"
-            else
-              echo "> Spring Boot 실행 실패"
-              tail -n 100 "$REPOSITORY/nohup.out"
-              exit 1
-            fi
+              LISTENERS=$(sudo -n ss -Hltnp "sport = :$APP_PORT")
+              if grep -Fq "\"java\",pid=$NEW_PID," <<< "$LISTENERS"; then
+                if HTTP_STATUS=$(curl --silent --show-error --output /dev/null \
+                  --write-out '%{http_code}' --max-time 3 --noproxy '*' \
+                  --resolve "$HEALTH_HOST:$APP_PORT:127.0.0.1" \
+                  "https://$HEALTH_HOST:$APP_PORT/actuator/health") && [ "$HTTP_STATUS" = 200 ]; then
+                  echo "> 배포 완료. Java PID $NEW_PID, 포트 $APP_PORT, HTTP $HTTP_STATUS"
+                  exit 0
+                fi
+              fi
+              sleep 2
+            done
 
-            echo "================================="
-            echo "> 배포 완료"
-            echo "================================="
+            echo "> 새 Java PID $NEW_PID 준비 실패. 포트 $APP_PORT, 마지막 HTTP 상태 $HTTP_STATUS. $REPOSITORY/nohup.out 확인" >&2
+            exit 1
