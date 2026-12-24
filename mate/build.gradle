@@ -54,8 +54,3 @@ tasks.named('test') {
     maxHeapSize = '2g'
     maxParallelForks = 1
 }
-
-// Preserve constructor names for Spring bean selection and MVC arguments.
-tasks.withType(JavaCompile).configureEach {
-    options.compilerArgs.add('-parameters')
-}
