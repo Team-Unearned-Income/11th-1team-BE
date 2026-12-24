@@ -197,7 +197,12 @@ jobs:
               exit 1
             fi
 
-            command -v curl > /dev/null
+            # The loopback health check connects directly to the Cloudflare Origin CA certificate.
+            ORIGIN_CA_FILE=$(mktemp)
+            trap 'rm -f "$ORIGIN_CA_FILE"' EXIT
+            curl --fail --silent --show-error --max-time 15 \
+              --output "$ORIGIN_CA_FILE" \
+              https://developers.cloudflare.com/ssl/static/origin_ca_rsa_root.pem
             sudo -n ss -Hltnp "sport = :$APP_PORT" > /dev/null
 
             process_is_running() {
@@ -281,6 +286,7 @@ jobs:
               if grep -Fq "\"java\",pid=$NEW_PID," <<< "$LISTENERS"; then
                 if HTTP_STATUS=$(curl --silent --show-error --output /dev/null \
                   --write-out '%{http_code}' --max-time 3 --noproxy '*' \
+                  --cacert "$ORIGIN_CA_FILE" \
                   --resolve "$HEALTH_HOST:$APP_PORT:127.0.0.1" \
                   "https://$HEALTH_HOST:$APP_PORT/actuator/health") && [ "$HTTP_STATUS" = 200 ]; then
                   echo "> 배포 완료. Java PID $NEW_PID, 포트 $APP_PORT, HTTP $HTTP_STATUS"
