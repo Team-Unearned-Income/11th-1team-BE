@@ -47,10 +47,9 @@ public class BlockController {
     @Operation(summary = "차단 해제")
     public CommonResponse<BlockDto.Response> deleteBlock(
             @AuthenticationPrincipal PrincipalDetails details,
-            @PathVariable Long blockId
+            @PathVariable("blockId") Long blockId
     ) {
         Response response = blockServiceImpl.deleteBlock(details.getMemberId(), blockId);
         return CommonResponse.status(HttpStatus.OK).body(response);
     }
 }
-
