@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.example.knockin.global.KnockInProps;
 import org.example.knockin.global.api.CommonResponse;
 import org.example.knockin.global.auth.dto.PrincipalDetails;
@@ -31,6 +32,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.ObjectMapper;
 
 
+@Slf4j
 @NullMarked
 @Component
 @RequiredArgsConstructor
@@ -91,6 +93,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
                         .queryParam("commonResponse", objectMapper.writeValueAsString(commonResponse))
                         .build().encode(StandardCharsets.UTF_8).toUriString();
                 httpCookieOAuth2AuthorizationRequestRepository.clearCookies(request, response);
+                log.info(redirectUrl);
                 response.sendRedirect(redirectUrl);
             }
         }
