@@ -200,6 +200,13 @@ jobs:
             command -v curl > /dev/null
             sudo -n ss -Hltnp "sport = :$APP_PORT" > /dev/null
 
+            process_is_running() {
+              local state
+              state=$(ps -p "$1" -o stat=) || return 1
+              # An exited process may remain in ps until its parent reaps it.
+              [[ "$state" =~ [^[:space:]] && ! "$state" =~ [XZ] ]]
+            }
+
             echo "> 기존 Spring Boot 종료"
 
             # Match the Java executable and its -jar argument, excluding sudo wrappers.
@@ -226,16 +233,24 @@ jobs:
             done
 
             if [ -n "$CURRENT_PIDS" ]; then
-              shutdown_deadline=$((SECONDS + 30))
+              shutdown_deadline=$((SECONDS + 60))
               for pid in $CURRENT_PIDS; do
-                while ps -p "$pid" > /dev/null 2>&1; do
+                while process_is_running "$pid"; do
                   if (( SECONDS >= shutdown_deadline )); then
-                    echo "> 기존 Java PID $pid 가 30초 안에 종료되지 않았습니다." >&2
+                    echo "> 기존 Java PID $pid 가 60초 안에 종료되지 않았습니다." >&2
+                    ps -p "$pid" -o pid,ppid,stat,etime,comm >&2 || true
                     exit 1
                   fi
                   sleep 1
                 done
               done
+            fi
+
+            LISTENERS=$(sudo -n ss -Hltnp "sport = :$APP_PORT")
+            if [ -n "$LISTENERS" ]; then
+              echo "> 포트 $APP_PORT 가 아직 사용 중입니다." >&2
+              printf '%s\n' "$LISTENERS" >&2
+              exit 1
             fi
 
             echo "================================="
@@ -257,7 +272,7 @@ jobs:
             startup_deadline=$((SECONDS + 90))
             HTTP_STATUS=000
             while (( SECONDS < startup_deadline )); do
-              if ! ps -p "$NEW_PID" > /dev/null 2>&1; then
+              if ! process_is_running "$NEW_PID"; then
                 echo "> 새 Java PID $NEW_PID 가 실행 중이 아닙니다. $REPOSITORY/nohup.out 확인" >&2
                 exit 1
               fi
