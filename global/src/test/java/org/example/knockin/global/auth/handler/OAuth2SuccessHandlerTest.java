@@ -7,6 +7,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import jakarta.servlet.http.Cookie;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.example.knockin.global.KnockInProps;
 import org.example.knockin.global.auth.dto.MemberPrincipalDto;
@@ -30,6 +33,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import tools.jackson.databind.ObjectMapper;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("OAuth2 로그인 성공 핸들러")
@@ -116,11 +120,38 @@ class OAuth2SuccessHandlerTest {
 
         successHandler.onAuthenticationSuccess(request, response, authentication);
 
-        assertThat(response.getRedirectedUrl()).isEqualTo("https://client.example/login");
+        assertThat(response.getRedirectedUrl()).startsWith("https://client.example/login?commonResponse=");
+        assertThat(response.getRedirectedUrl()).doesNotContain(ACCESS_TOKEN);
+        String query = URI.create(response.getRedirectedUrl()).getRawQuery();
+        String payload = URLDecoder.decode(query.substring("commonResponse=".length()), StandardCharsets.UTF_8);
+        var commonResponse = new ObjectMapper().readTree(payload);
+        assertThat(commonResponse.get("status").asInt()).isEqualTo(200);
+        assertThat(commonResponse.get("data").get("basicInfo").asBoolean()).isTrue();
+        assertThat(commonResponse.get("data").get("preferenceInfo").asBoolean()).isTrue();
+        assertThat(commonResponse.get("data").get("accessToken").isNull()).isTrue();
         assertThat(response.getHeader(HttpHeaders.SET_COOKIE))
                 .startsWith(TokenConstants.ACCESS_TOKEN_COOKIE_NAME + "=" + ACCESS_TOKEN)
                 .contains("Path=/", "Max-Age=604800", "Secure", "HttpOnly", "SameSite=None");
         verify(authorizationRequestRepository).clearCookies(request, response);
+    }
+
+    @Test
+    void webLoginRedirectIncludesUnavailableMemberStatusWithoutLeakingToken() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        when(knockInProps.getClientSuccessUrl()).thenReturn("https://client.example/login");
+        completeLoginResponse(authResponse(true, "account closed"));
+
+        successHandler.onAuthenticationSuccess(request, response, authentication);
+
+        assertThat(response.getRedirectedUrl()).doesNotContain(ACCESS_TOKEN);
+        String query = URI.create(response.getRedirectedUrl()).getRawQuery();
+        String payload = URLDecoder.decode(query.substring("commonResponse=".length()), StandardCharsets.UTF_8);
+        var commonResponse = new ObjectMapper().readTree(payload);
+        assertThat(commonResponse.get("status").asInt()).isEqualTo(401);
+        assertThat(commonResponse.get("data").get("deleteInfo").get("reason").asString())
+                .isEqualTo("account closed");
+        assertThat(commonResponse.get("data").get("accessToken").isNull()).isTrue();
     }
 
     @Test
